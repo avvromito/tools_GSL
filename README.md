@@ -26,6 +26,16 @@ java/                     servizi per Tomcat 9 (Java 8 o superiore, javax.servle
 anteprime/                bozze grafiche discusse durante la progettazione
 ```
 
+## Provare la pagina sul proprio computer
+
+Si può provare senza server: basta aprire `web/strumenti/index.html` con un doppio clic (Chrome, Edge o Firefox). La pagina lavora in **modalità dimostrativa**:
+
+- usa le tabelle di `dati-iniziali.js`, una copia di `dati-iniziali.json` leggibile anche da file;
+- conserva le correzioni solo in quel browser;
+- non fa aggiornamenti automatici.
+
+Se si modifica `dati-iniziali.json`, va rigenerato anche `dati-iniziali.js`, che contiene lo stesso JSON preceduto da `window.DATI_INIZIALI = `.
+
 ## Installazione (per lo sviluppatore)
 
 1. Copiare `web/strumenti/` nella radice dell'applicazione. La pagina sarà su `/webapp/strumenti/`.

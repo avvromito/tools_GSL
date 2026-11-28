@@ -52,7 +52,9 @@ async function avvia() {
     S.tab = r.tabelle; S.utente = r.utente || ''; S.modo = 'server';
     try { S.registro = (await api('GET', 'registro?limite=500')).voci || []; } catch (e) { S.registro = []; }
   } catch (e) {
-    const r = await fetch(document.body.dataset.datiIniziali || 'dati-iniziali.json').then(x => { if (!x.ok) throw new Error('dati-iniziali.json non trovato'); return x.json(); });
+    let r;
+    try { r = await fetch(document.body.dataset.datiIniziali || 'dati-iniziali.json').then(x => { if (!x.ok) throw new Error('dati-iniziali.json non trovato'); return x.json(); }); }
+    catch (err) { await carica('dati-iniziali.js'); r = window.DATI_INIZIALI; if (!r) throw err; } // pagina aperta dal disco (file://)
     S.tab = r.tabelle; S.modo = 'demo'; S.utente = 'utente dimostrativo';
     const d = caricaDemo();
     d.modifiche.forEach(m => { try { applica(S.tab[m.tab], m.req, m.utente, m.quando); } catch (err) { /* modifica non più applicabile */ } });
