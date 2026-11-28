@@ -1,0 +1,48 @@
+<!--
+  Strumenti forensi: blocchi da aggiungere al WEB-INF/web.xml dell'applicazione (Tomcat 9, Servlet 4.0, javax.servlet).
+  Copiare inoltre:
+    - java/dist/strumenti-forensi-1.0.0.jar  in  WEB-INF/lib/
+    - la cartella web/strumenti/            nella radice dell'applicazione (→ /webapp/strumenti/)
+-->
+
+<!-- Impostazioni: tutte facoltative, i valori indicati sono quelli predefiniti -->
+<context-param>
+  <!-- Cartella dei dati (tabelle, registro, backup). Deve stare FUORI dall'applicazione, per non perderla agli aggiornamenti.
+       Predefinita: ${catalina.base}/dati/strumenti-forensi -->
+  <param-name>strumenti.cartellaDati</param-name>
+  <param-value></param-value>
+</context-param>
+<context-param>
+  <!-- Nome utente per il registro: attributo della sessione HTTP. Accetta anche «oggetto.proprieta»
+       (es. «utente.username» legge session.getAttribute("utente").getUsername()).
+       Se vuoto, si usa request.getRemoteUser(). -->
+  <param-name>strumenti.attributoUtente</param-name>
+  <param-value></param-value>
+</context-param>
+<context-param>
+  <!-- true: senza utente riconosciuto i servizi rispondono 401 e le modifiche non sono ammesse -->
+  <param-name>strumenti.richiediUtente</param-name>
+  <param-value>true</param-value>
+</context-param>
+<context-param>
+  <!-- Aggiornamento automatico giornaliero di tassi BCE e indice FOI, e ora in cui avviene (fuso Europe/Rome) -->
+  <param-name>strumenti.aggiornamentoAutomatico</param-name>
+  <param-value>true</param-value>
+</context-param>
+<context-param>
+  <param-name>strumenti.oraAggiornamento</param-name>
+  <param-value>6</param-value>
+</context-param>
+
+<listener>
+  <listener-class>it.gsl.strumenti.Avvio</listener-class>
+</listener>
+
+<servlet>
+  <servlet-name>strumentiForensi</servlet-name>
+  <servlet-class>it.gsl.strumenti.StrumentiServlet</servlet-class>
+</servlet>
+<servlet-mapping>
+  <servlet-name>strumentiForensi</servlet-name>
+  <url-pattern>/strumenti/api/*</url-pattern>
+</servlet-mapping>

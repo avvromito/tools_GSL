@@ -1,0 +1,172 @@
+package it.gsl.strumenti;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.net.URI;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
+
+/**
+ * Servizi usati dalla pagina degli strumenti (tutte le risposte sono JSON):
+ *   GET  tabelle                       tutte le tabelle e il nome dell'utente
+ *   GET  registro?tabella=&limite=     voci del registro, dalla più recente
+ *   POST tabelle/{id}/righe            modifica manuale: {azione, id, v, nota}
+ *   POST aggiorna/{id}                 aggiornamento immediato di una tabella automatica (bce, foi)
+ */
+public class StrumentiServlet extends HttpServlet {
+    private static final long serialVersionUID = 1L;
+    private static final Logger LOG = Logger.getLogger(StrumentiServlet.class.getName());
+    private static final int MAX_CORPO = 1 << 20;
+
+    private Archivio archivio() { return (Archivio) getServletContext().getAttribute(Avvio.ARCHIVIO); }
+    private Aggiornatore aggiornatore() { return (Aggiornatore) getServletContext().getAttribute(Avvio.AGGIORNATORE); }
+    private Configurazione cfg() { return (Configurazione) getServletContext().getAttribute(Avvio.CONFIG); }
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
+        try {
+            Archivio a = pronto();
+            String p = percorso(req);
+            if (p.equals("tabelle")) {
+                String utente = utente(req);
+                if (utente == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto: accedi al software e riprova"); return; }
+                StringBuilder b = new StringBuilder("{\"utente\":").append(Json.scrivi(utente == null ? "" : utente)).append(",\"tabelle\":").append(a.tabelleJson()).append('}');
+                invia(res, 200, b.toString());
+            } else if (p.equals("registro")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                int limite = 200;
+                try { limite = Math.max(1, Math.min(5000, Integer.parseInt(req.getParameter("limite")))); } catch (Exception e) { /* valore predefinito */ }
+                Map<String, Object> o = new LinkedHashMap<String, Object>();
+                o.put("voci", a.registro(req.getParameter("tabella"), limite));
+                invia(res, 200, Json.scrivi(o));
+            } else errore(res, 404, "Servizio inesistente");
+        } catch (IllegalStateException e) {
+            errore(res, 503, e.getMessage());
+        } catch (Exception e) {
+            LOG.log(Level.WARNING, "Strumenti forensi: errore", e);
+            errore(res, 500, "Errore interno: " + e.getMessage());
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse res) throws IOException {
+        try {
+            Archivio a = pronto();
+            if (!stessaOrigine(req)) { errore(res, 403, "Richiesta da un'origine non ammessa"); return; }
+            String ct = req.getContentType();
+            if (ct == null || !ct.toLowerCase().startsWith("application/json")) { errore(res, 415, "Formato della richiesta non valido"); return; }
+            String utente = utente(req);
+            if (utente == null) {
+                if (cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto: le modifiche richiedono l'accesso al software"); return; }
+                utente = "utente sconosciuto";
+            }
+            String[] p = percorso(req).split("/");
+            if (p.length == 3 && p[0].equals("tabelle") && p[2].equals("righe")) {
+                Map<String, Object> corpo = Json.oggetto(leggiCorpo(req));
+                Map<String, Object> voce = a.modifica(p[1], corpo, utente);
+                invia(res, 200, "{\"tabella\":" + a.tabellaJson(p[1]) + ",\"voce\":" + Json.scrivi(voce) + "}");
+            } else if (p.length == 2 && p[0].equals("aggiorna")) {
+                Aggiornatore ag = aggiornatore();
+                if (!ag.automatica(p[1])) { errore(res, 400, "Questa tabella si aggiorna solo a mano"); return; }
+                Archivio.Esito es = ag.aggiorna(p[1]);
+                Map<String, Object> o = new LinkedHashMap<String, Object>();
+                o.put("esito", es.testo()); o.put("voci", es.voci);
+                invia(res, 200, "{\"tabella\":" + a.tabellaJson(p[1]) + "," + Json.scrivi(o).substring(1));
+            } else errore(res, 404, "Servizio inesistente");
+        } catch (IllegalArgumentException e) {
+            errore(res, 400, e.getMessage());
+        } catch (IllegalStateException e) {
+            errore(res, 503, e.getMessage());
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Strumenti forensi: errore", e);
+            errore(res, 502, "Operazione non riuscita: " + e.getMessage());
+        } catch (Exception e) {
+            LOG.log(Level.WARNING, "Strumenti forensi: errore", e);
+            errore(res, 500, "Errore interno: " + e.getMessage());
+        }
+    }
+
+    private Archivio pronto() {
+        Archivio a = archivio();
+        if (a == null) throw new IllegalStateException("Archivio non disponibile: controlla il log di Tomcat (Strumenti forensi)");
+        return a;
+    }
+
+    private static String percorso(HttpServletRequest req) {
+        String p = req.getPathInfo();
+        if (p == null) return "";
+        while (p.startsWith("/")) p = p.substring(1);
+        while (p.endsWith("/")) p = p.substring(0, p.length() - 1);
+        return p;
+    }
+
+    /** Nome dell'utente collegato: attributo di sessione configurato (anche «oggetto.proprieta»), poi l'utente del container. */
+    String utente(HttpServletRequest req) {
+        String attr = cfg().attributoUtente;
+        if (!attr.isEmpty()) {
+            HttpSession s = req.getSession(false);
+            if (s != null) {
+                String[] parti = attr.split("\\.");
+                Object o = s.getAttribute(parti[0]);
+                for (int k = 1; k < parti.length && o != null; k++) o = proprieta(o, parti[k]);
+                if (o != null && !o.toString().trim().isEmpty()) return o.toString().trim();
+            }
+        }
+        if (req.getRemoteUser() != null) return req.getRemoteUser();
+        if (req.getUserPrincipal() != null) return req.getUserPrincipal().getName();
+        return null;
+    }
+
+    @SuppressWarnings("rawtypes")
+    private static Object proprieta(Object o, String nome) {
+        if (o instanceof Map) return ((Map) o).get(nome);
+        String n = Character.toUpperCase(nome.charAt(0)) + nome.substring(1);
+        for (String m : new String[] { "get" + n, "is" + n, nome }) {
+            try { Method mt = o.getClass().getMethod(m); return mt.invoke(o); } catch (Exception e) { /* provo il successivo */ }
+        }
+        return null;
+    }
+
+    private static boolean stessaOrigine(HttpServletRequest req) {
+        String origin = req.getHeader("Origin");
+        if (origin == null || origin.equals("null")) return origin == null;
+        try {
+            URI u = new URI(origin);
+            String host = req.getHeader("Host");
+            if (host == null) return true;
+            String h = u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "");
+            return host.equalsIgnoreCase(h) || host.equalsIgnoreCase(u.getHost());
+        } catch (Exception e) { return false; }
+    }
+
+    private static String leggiCorpo(HttpServletRequest req) throws IOException {
+        req.setCharacterEncoding("UTF-8");
+        StringBuilder b = new StringBuilder();
+        try (BufferedReader r = req.getReader()) {
+            char[] buf = new char[8192]; int n;
+            while ((n = r.read(buf)) > 0) { b.append(buf, 0, n); if (b.length() > MAX_CORPO) throw new IllegalArgumentException("Richiesta troppo grande"); }
+        }
+        return b.toString();
+    }
+
+    private static void invia(HttpServletResponse res, int stato, String json) throws IOException {
+        res.setStatus(stato);
+        res.setContentType("application/json;charset=UTF-8");
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.getWriter().write(json);
+    }
+
+    private static void errore(HttpServletResponse res, int stato, String msg) throws IOException {
+        Map<String, Object> o = new LinkedHashMap<String, Object>();
+        o.put("errore", msg);
+        invia(res, stato, Json.scrivi(o));
+    }
+}

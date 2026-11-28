@@ -1,0 +1,57 @@
+package it.gsl.strumenti;
+
+import java.io.InputStream;
+import java.util.Calendar;
+import java.util.TimeZone;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.servlet.ServletContext;
+import javax.servlet.ServletContextEvent;
+import javax.servlet.ServletContextListener;
+
+/** Avvia l'archivio all'avvio dell'applicazione e programma l'aggiornamento automatico giornaliero. */
+public class Avvio implements ServletContextListener {
+    private static final Logger LOG = Logger.getLogger(Avvio.class.getName());
+    static final String ARCHIVIO = Avvio.class.getName() + ".archivio";
+    static final String AGGIORNATORE = Avvio.class.getName() + ".aggiornatore";
+    static final String CONFIG = Avvio.class.getName() + ".config";
+    private ScheduledExecutorService pianificatore;
+
+    @Override
+    public void contextInitialized(ServletContextEvent ev) {
+        ServletContext ctx = ev.getServletContext();
+        Configurazione cfg = new Configurazione(ctx);
+        try (InputStream iniziali = ctx.getResourceAsStream(cfg.datiIniziali)) {
+            Archivio archivio = new Archivio(cfg.cartellaDati, iniziali);
+            FontiUfficiali fonti = new FontiUfficiali(cfg.serieBce, cfg.flussoIstat, cfg.chiaveIstat, cfg.baseIstat, cfg.timeoutSecondi);
+            final Aggiornatore agg = new Aggiornatore(archivio, fonti, "ISTAT, flusso " + cfg.flussoIstat);
+            ctx.setAttribute(ARCHIVIO, archivio);
+            ctx.setAttribute(AGGIORNATORE, agg);
+            ctx.setAttribute(CONFIG, cfg);
+            LOG.info("Strumenti forensi: archivio in " + cfg.cartellaDati);
+            if (cfg.aggiornamentoAutomatico) {
+                pianificatore = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "strumenti-forensi-aggiornamento"); t.setDaemon(true); return t; });
+                pianificatore.schedule(agg::aggiornaTutto, 5, TimeUnit.MINUTES);
+                pianificatore.scheduleAtFixedRate(agg::aggiornaTutto, minutiFinoAlle(cfg.oraAggiornamento), 24 * 60, TimeUnit.MINUTES);
+            }
+        } catch (Exception e) {
+            LOG.log(Level.SEVERE, "Strumenti forensi: avvio non riuscito: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void contextDestroyed(ServletContextEvent ev) {
+        if (pianificatore != null) pianificatore.shutdownNow();
+    }
+
+    private static long minutiFinoAlle(int ora) {
+        Calendar ora0 = Calendar.getInstance(TimeZone.getTimeZone("Europe/Rome"));
+        Calendar c = (Calendar) ora0.clone();
+        c.set(Calendar.HOUR_OF_DAY, ora); c.set(Calendar.MINUTE, 0); c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0);
+        if (!c.after(ora0)) c.add(Calendar.DAY_OF_MONTH, 1);
+        return Math.max(1, (c.getTimeInMillis() - ora0.getTimeInMillis()) / 60000);
+    }
+}
