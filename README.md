@@ -1,15 +1,17 @@
 # Strumenti forensi per GSL
 
-Pagina con 10 calcolatori per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
+Pagina con 34 calcolatori per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
 
 Ogni strumento ha il pulsante **Riferimenti**, che apre una finestra per correggere le sole tabelle usate da quello strumento. La scheda **Tabelle di riferimento** raccoglie tutte le tabelle, con stato, registro delle modifiche ed esportazione in PDF, DOCX e XLSX.
 
 | Categoria | Strumenti |
 |---|---|
-| Termini | Termini processuali (avanti e a ritroso, sospensione feriale, proroga), giorni tra due date |
-| Interessi | Interessi legali, interessi moratori (D.Lgs. 231/2002), rivalutazione ISTAT con interessi |
-| Compensi | Giudiziale civile (29 competenze), stragiudiziale, penale (D.M. 55/2014 agg. D.M. 147/2022) |
-| Spese | Fattura avvocato (diretta e scorporo, ordinario e forfettario), contributo unificato |
+| Termini | Termini processuali, giorni tra due date, impugnazioni (civile, amministrativo, tributario), memorie e udienze (rito ordinario, decisione, semplificato, famiglia, appello, vecchio rito), termini delle esecuzioni, termini della CTU, prescrizione dei diritti |
+| Interessi e rivalutazione | Interessi legali, moratori, in corso di causa (art. 1284 c. 4), con acconti (art. 1194); rivalutazione e devalutazione ISTAT; aggiornamento del canone di locazione; assegni periodici rivalutati |
+| Compensi | Giudiziale civile, stragiudiziale, penale, preventivo scritto, fattura, spese di trasferta, CTU, curatore, delegato alle vendite |
+| Spese e atti | Fattura avvocato, contributo unificato, pignorabilità di stipendi e pensioni, requisito di reddito per il gratuito patrocinio |
+| Successioni | Quote ereditarie (legittima e riserva), usufrutto e nuda proprietà, imposte di successione, grado di parentela |
+| Penale | Prescrizione del reato, aumenti e riduzioni di pena, ragguaglio tra pene |
 
 ## Contenuto del repository
 
@@ -80,6 +82,7 @@ Se serve un proxy, si imposta nella JVM di Tomcat con `-Dhttps.proxyHost=… -Dh
 | Tasso legale | Manuale; a dicembre la pagina ricorda di inserire il nuovo tasso | D.M. MEF |
 | Parametri forensi civili, stragiudiziali e penali | Manuale | D.M. 55/2014 agg. D.M. 147/2022 |
 | Contributo unificato, aliquote fattura, festività, sospensione feriale | Manuale | Norme indicate in ciascuna tabella |
+| Termini di legge, prescrizioni, parametri vari (assegno sociale, CTU, curatore, delegati, pene, usufrutto, successioni), soglie del gratuito patrocinio, scaglioni del curatore, compensi dei delegati, aliquote di successione, usufrutto per età | Manuale; l'assegno sociale va aggiornato ogni gennaio | Norme indicate in ciascuna tabella |
 
 Regole:
 

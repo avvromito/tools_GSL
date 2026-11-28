@@ -151,6 +151,62 @@ const inSosp = d => { const md = iso(d).slice(5); return sospensioni().some(r =>
 function nonUtile(d, sab) { const h = festivo(d); if (h) return 'festivo (' + h + ')'; const w = d.getUTCDay(); if (w === 0) return 'domenica'; if (sab && w === 6) return 'sabato'; return null; }
 const rateAt = (sr, d) => { let x = null; for (const r of sr) { if (d >= r.s) x = r; else break; } return x; };
 
+/* motore dei termini: verso «avanti», «ritroso» o «liberi» (a ritroso, esclusi il giorno iniziale e quello finale) */
+function termine(start, n, unit, verso, fer, sab) {
+  const note = []; let sosp = 0, end; const indietro = verso !== 'avanti', step = indietro ? -1 : 1;
+  if (unit === 'giorni') { const tot = verso === 'liberi' ? n + 1 : n; let d = start, c = 0; while (c < tot) { d = add(d, step); if (fer && inSosp(d)) { sosp++; continue; } c++; } end = d; }
+  else {
+    const mesi = unit === 'mesi' ? n : n * 12, rng = sospensioni(), len = r => giorni(P('2001-' + r.dal), P('2001-' + r.al)) + 1;
+    if (!indietro) {
+      let s = start;
+      if (fer && inSosp(s)) { const md = iso(s).slice(5), r = rng.find(r => r.dal <= md && md <= r.al); s = P(s.getUTCFullYear() + '-' + r.al); note.push({ t: 'Il giorno di partenza cade nel periodo di sospensione: il termine decorre dal giorno successivo alla sua fine.' }); }
+      end = addMonths(s, mesi);
+      if (fer) { const fatti = new Set(); let ch = true; while (ch) { ch = false; for (let y = s.getUTCFullYear(); y <= end.getUTCFullYear(); y++) rng.forEach(r => { const k = y + r.dal; if (fatti.has(k)) return; const a1 = P(y + '-' + r.dal); if (a1 > s && a1 <= end) { fatti.add(k); end = add(end, len(r)); sosp += len(r); ch = true; } }); } }
+    } else {
+      end = addMonths(start, -mesi);
+      if (fer) { const fatti = new Set(); let ch = true; while (ch) { ch = false; for (let y = end.getUTCFullYear(); y <= start.getUTCFullYear(); y++) rng.forEach(r => { const k = y + r.al; if (fatti.has(k)) return; const a2 = P(y + '-' + r.al); if (a2 < start && a2 >= end) { fatti.add(k); end = add(end, -len(r)); sosp += len(r); ch = true; } }); } }
+    }
+  }
+  let fin = end, r; const spost = [];
+  while ((r = nonUtile(fin, sab))) { spost.push(fS(fin) + ': ' + r); fin = add(fin, step); }
+  return { fin, end, sosp, spost, note };
+}
+const termRows = g => righe('termini_legge').filter(r => r.v.gruppo === g).map(r => r.v);
+const descrTermine = t => `${t.quantita} ${t.quantita === 1 ? (t.unita === 'mesi' ? 'mese' : 'giorno') : t.unita} ${t.verso === 'avanti' ? 'dopo' : 'prima'}${t.verso === 'liberi' ? ' (liberi)' : ''}`;
+const par = (g, k) => memo('par', () => { const m = {}; righe('parametri').forEach(r => m[r.v.gruppo + '|' + r.v.voce_id] = Number(r.v.valore)); return m; })[g + '|' + k];
+
+/* interessi semplici per periodi: tipo «legale», «moratorio» (BCE + maggiorazione) o «fisso» */
+function periodiInteresse(C, a, b, tipo, fisso, magg) {
+  const sr = tipo === 'legale' ? serie('tasso_legale', 'dal', 'tasso') : tipo === 'moratorio' ? serie('bce', 'dal', 'tasso') : [];
+  const cuts = new Set([a.getTime(), b.getTime()]); for (let y = a.getUTCFullYear() + 1; y <= b.getUTCFullYear(); y++) cuts.add(Date.UTC(y, 0, 1));
+  sr.forEach(r => { if (r.s > a && r.s < b) cuts.add(r.s.getTime()); });
+  const pts = [...cuts].sort((x, y) => x - y).map(t => new Date(t)), out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const s = pts[i], e = pts[i + 1], g = giorni(s, e), ref = tipo === 'fisso' ? null : rateAt(sr, s);
+    if (tipo !== 'fisso' && !ref) throw new Error('La tabella dei tassi non copre il ' + fS(s));
+    const r = tipo === 'fisso' ? fisso : tipo === 'moratorio' ? ref.r + (magg == null ? 8 : magg) : ref.r;
+    out.push({ s, e, g, r, o: tipo === 'fisso' ? 'Tasso fisso' : etichettaOrigine(ref.riga), it: C * r * g / 36500 });
+  }
+  return out;
+}
+
+/* indici FOI: mese disponibile più vicino e coefficiente tra due mesi */
+function meseFoi(m) { const F = foi(); if (F.m.has(m)) return m; if (F.ultimo && m > F.ultimo) return F.ultimo; return null; }
+const coeffFoi = (da, a) => { const F = foi(); return F.m.get(a).n / F.m.get(da).n; };
+const mesePrima = d => meseDi(addMonths(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)), -1));
+
+/* frazioni esatte per le quote ereditarie */
+const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+const Fr = (n, d) => { d = d || 1; const g = gcd(n, d) || 1; return { n: n / g, d: d / g }; };
+const fAdd = (a, b) => Fr(a.n * b.d + b.n * a.d, a.d * b.d), fSub = (a, b) => Fr(a.n * b.d - b.n * a.d, a.d * b.d), fMul = (a, b) => Fr(a.n * b.n, a.d * b.d), fDiv = (a, k) => Fr(a.n, a.d * k);
+const fVal = a => a.n / a.d, fTxt = a => a.n === 0 ? '0' : a.d === 1 ? String(a.n) : a.n + '/' + a.d;
+const fLess = (a, b) => a.n * b.d < b.n * a.d;
+
+/* pena in giorni (anno = 12 mesi, mese = 30 giorni) */
+const penaGiorni = (a, m, g) => (a || 0) * 360 + (m || 0) * 30 + (g || 0);
+const penaTxt = gg => { const a = Math.floor(gg / 360), m = Math.floor((gg % 360) / 30), d = gg % 30; const p = []; if (a) p.push(a + (a === 1 ? ' anno' : ' anni')); if (m) p.push(m + (m === 1 ? ' mese' : ' mesi')); if (d || !p.length) p.push(d + (d === 1 ? ' giorno' : ' giorni')); return p.join(', '); };
+const frazione = s => { s = String(s || '').trim().replace(',', '.'); const m = s.match(/^(\d+)\s*\/\s*(\d+)$/); if (m) return +m[1] / +m[2]; const p = s.match(/^(\d+(?:\.\d+)?)\s*%$/); if (p) return +p[1] / 100; const x = parseFloat(s); return isFinite(x) ? x : NaN; };
+
 /* FOI: valori riportati all’ultima base con i coefficienti di raccordo */
 function foi() {
   return memo('foi', () => {
@@ -229,30 +285,14 @@ const TOOLS = [
     calcola(v) {
       const start = P(v.start), n = Math.round(num(v.n));
       if (!start || !(n > 0)) return { errore: 'Inserisci una data e una durata maggiore di zero.' };
-      const note = [], cal = [['Data di partenza', fS(start), '']]; let end, sosp = 0; const step = v.dir === 'avanti' ? 1 : -1;
-      if (v.unit === 'giorni') { let d = start, c = 0; while (c < n) { d = add(d, step); if (v.fer && inSosp(d)) { sosp++; continue; } c++; } end = d; }
-      else {
-        const mesi = v.unit === 'mesi' ? n : n * 12; const rng = sospensioni();
-        const len = r => giorni(P('2001-' + r.dal), P('2001-' + r.al)) + 1;
-        if (v.dir === 'avanti') {
-          let s = start;
-          if (v.fer && inSosp(s)) { const r = rng.find(r => { const md = iso(s).slice(5); return r.dal <= md && md <= r.al; }); s = P(s.getUTCFullYear() + '-' + r.al); note.push({ t: 'Il giorno di partenza cade nel periodo di sospensione: il termine decorre dal giorno successivo alla sua fine.' }); }
-          end = addMonths(s, mesi);
-          if (v.fer) { const fatti = new Set(); let ch = true; while (ch) { ch = false; for (let y = s.getUTCFullYear(); y <= end.getUTCFullYear(); y++) rng.forEach(r => { const k = y + r.dal; if (fatti.has(k)) return; const a1 = P(y + '-' + r.dal); if (a1 > s && a1 <= end) { fatti.add(k); end = add(end, len(r)); sosp += len(r); ch = true; } }); } }
-        } else {
-          end = addMonths(start, -mesi);
-          if (v.fer) { const fatti = new Set(); let ch = true; while (ch) { ch = false; for (let y = end.getUTCFullYear(); y <= start.getUTCFullYear(); y++) rng.forEach(r => { const k = y + r.al; if (fatti.has(k)) return; const a2 = P(y + '-' + r.al); if (a2 < start && a2 >= end) { fatti.add(k); end = add(end, -len(r)); sosp += len(r); ch = true; } }); } }
-        }
-      }
-      cal.push(['Scadenza calcolata', fS(end), '']);
-      let fin = end, r; const spost = [];
-      while ((r = nonUtile(fin, v.sat))) { spost.push(fS(fin) + ': ' + r); fin = add(fin, step); }
-      if (sosp) note.push({ t: `Esclusi ${sosp} giorni di sospensione feriale.` });
-      if (spost.length) { note.push({ t: `Scadenza ${v.dir === 'avanti' ? 'prorogata' : 'anticipata'} perché ${spost.join('; ')}.` }); cal.push([v.dir === 'avanti' ? 'Proroga al primo giorno utile' : 'Anticipo al giorno utile precedente', fS(fin), 'hl']); }
+      const T0 = termine(start, n, v.unit, v.dir, v.fer, v.sat), note = T0.note.slice();
+      const cal = [['Data di partenza', fS(start), ''], ['Scadenza calcolata', fS(T0.end), '']];
+      if (T0.sosp) note.push({ t: `Esclusi ${T0.sosp} giorni di sospensione feriale.` });
+      if (T0.spost.length) { note.push({ t: `Scadenza ${v.dir === 'avanti' ? 'prorogata' : 'anticipata'} perché ${T0.spost.join('; ')}.` }); cal.push([v.dir === 'avanti' ? 'Proroga al primo giorno utile' : 'Anticipo al giorno utile precedente', fS(T0.fin), 'hl']); }
       else { note.push({ t: 'La scadenza cade in un giorno utile.', ok: 1 }); cal[cal.length - 1][2] = 'hl'; }
       const unitL = n === 1 ? { giorni: 'giorno', mesi: 'mese', anni: 'anno' }[v.unit] : v.unit;
-      return { k: v.dir === 'avanti' ? 'Scadenza' : 'Ultimo giorno utile', v: cap(fL(fin)), sub: `${n} ${unitL} ${v.dir === 'avanti' ? 'dal' : 'prima del'} ${fS(start)}`,
-        kv: [['Giorni di calendario', fmtI(Math.abs(giorni(start, fin)))], ['Giorni di sospensione esclusi', fmtI(sosp)], ['Sabato come festivo', v.sat ? 'Sì' : 'No']], note,
+      return { k: v.dir === 'avanti' ? 'Scadenza' : 'Ultimo giorno utile', v: cap(fL(T0.fin)), sub: `${n} ${unitL} ${v.dir === 'avanti' ? 'dal' : 'prima del'} ${fS(start)}`,
+        kv: [['Giorni di calendario', fmtI(Math.abs(giorni(start, T0.fin)))], ['Giorni di sospensione esclusi', fmtI(T0.sosp)], ['Sabato come festivo', v.sat ? 'Sì' : 'No']], note,
         dett: { titolo: 'Calcolo della scadenza', col: [{ l: 'Passaggio' }, { l: 'Data' }], righe: cal.map(x => [x[0], x[1]]), cls: cal.map(x => x[2]) } };
     } },
   { id: 'giorni', cat: 'termini', titolo: 'Giorni tra due date', norma: 'Contagiorni', tabelle: ['festivita', 'sospensione_feriale'],
@@ -416,11 +456,393 @@ const TOOLS = [
       let dett;
       if (isCog) { const h = v.tipo === 'mon' ? .5 : 1; const rr = SCAG_CU.map(s => { const r = righe('contributo_unificato').find(q => q.id === s[1]); const b = cu(s[1]) * h; return [r ? r.v.voce.replace('Cognizione, ', '') : s[1], fmtE(b), fmtE(b * 1.5), fmtE(b * 2)]; }); const bi = cu('cog_ind') * h; rr.push(['Valore indeterminabile', fmtE(bi), fmtE(bi * 1.5), fmtE(bi * 2)]); const idx = v.ind ? rr.length - 1 : SCAG_CU.findIndex(q => x <= q[0]); dett = { titolo: 'Tabella degli importi', col: [{ l: 'Valore' }, { l: 'Primo grado', n: 1 }, { l: 'Appello', n: 1 }, { l: 'Cassazione', n: 1 }], righe: rr, cls: rr.map((q, i) => i === idx ? 'hl' : '') }; }
       return { k: 'Contributo unificato', v: fmtE(amt), sub: lbl, kv: [['Contributo', fmtE(amt)], ['Anticipazione forfettaria', fmtE(ant)], ['Totale da versare', fmtE(amt + ant)]], note, dett };
+    } },
+  /* ======================= AMPLIAMENTO ======================= */
+  /* ---------- TERMINI ---------- */
+  { id: 'impugnazioni', cat: 'termini', titolo: 'Impugnazioni', norma: 'c.p.c. · c.p.a. · D.Lgs. 546/1992', tabelle: ['termini_legge', 'festivita', 'sospensione_feriale'],
+    campi: [
+      { id: 'giur', l: 'Giurisdizione', tipo: 'seg', opz: [['imp_civ', 'Civile'], ['imp_amm', 'Amministrativa'], ['imp_trib', 'Tributaria']], val: 'imp_civ', larga: 1 },
+      { id: 'atto', l: 'Impugnazione', tipo: 'select', larga: 1, opz: v => termRows(v.giur).map(t => [t.codice, `${t.atto} (${t.quantita} ${t.unita})`]), val: 'civ_appello_breve' },
+      { id: 'data', l: v => { const t = termRows(v.giur).find(x => x.codice === v.atto); return 'Data di ' + (t ? t.da : 'decorrenza'); }, tipo: 'data', val: '2026-07-14' },
+      { id: 'fer', l: 'Sospensione feriale', tipo: 'check', val: true, disab: v => { const t = termRows(v.giur).find(x => x.codice === v.atto); return !t || t.feriale === 'no'; } },
+      { id: 'adesione', l: 'Istanza di accertamento con adesione (+90 giorni)', tipo: 'check', val: false, mostra: v => v.atto === 'trib_ricorso' }],
+    cambio(id, v) { if (id === 'giur') { const r = termRows(v.giur); if (!r.some(x => x.codice === v.atto) && r[0]) v.atto = r[0].codice; } },
+    calcola(v) {
+      const rows = termRows(v.giur), t = rows.find(x => x.codice === v.atto) || rows[0], d0 = P(v.data);
+      if (!t || !d0) return { errore: 'Scegli l’impugnazione e inserisci la data.' };
+      const fer = v.fer && t.feriale === 'si', extra = v.adesione && t.codice === 'trib_ricorso' ? 90 : 0;
+      const T0 = termine(d0, t.quantita + (t.unita === 'giorni' ? extra : 0), t.unita, 'avanti', fer, true);
+      const note = T0.note.slice(); if (t.unita === 'mesi' && extra) note.push({ t: 'Aggiunti 90 giorni per l’accertamento con adesione.' });
+      let fin = T0.fin; if (t.unita === 'mesi' && extra) { const T1 = termine(T0.end, 90, 'giorni', 'avanti', fer, true); fin = T1.fin; }
+      if (t.feriale === 'no') note.push({ t: 'Per questo termine la sospensione feriale non si applica.' }); else if (T0.sosp) note.push({ t: `Esclusi ${T0.sosp} giorni di sospensione feriale.` });
+      if (extra && t.unita === 'giorni') note.push({ t: 'Aggiunti 90 giorni di sospensione per l’istanza di accertamento con adesione.' });
+      if (T0.spost.length) note.push({ t: 'Scadenza prorogata perché ' + T0.spost.join('; ') + '.' });
+      const tutte = rows.map(x => { const r = termine(d0, x.quantita, x.unita, 'avanti', v.fer && x.feriale === 'si', true); return [x.atto, `${x.quantita} ${x.unita}`, x.da, fS(r.fin), x.norma]; });
+      return { k: 'Ultimo giorno per ' + t.atto.toLowerCase(), v: cap(fL(fin)), sub: `${t.quantita} ${t.unita} dalla ${t.da} (${fS(d0)}) · ${t.norma}`, kv: [['Giorni di calendario', fmtI(giorni(d0, fin))], ['Sospensione feriale', fer ? 'applicata' : 'non applicata']], note,
+        dett: { titolo: 'Tutti i termini della giurisdizione dalla stessa data', col: [{ l: 'Impugnazione' }, { l: 'Durata' }, { l: 'Decorre dalla' }, { l: 'Scadenza' }, { l: 'Norma' }], righe: tutte, cls: rows.map(x => x.codice === t.codice ? 'hl' : '') } };
+    } },
+  { id: 'calendario', cat: 'termini', titolo: 'Memorie e udienze', norma: 'Calendario del processo civile', tabelle: ['termini_legge', 'festivita', 'sospensione_feriale'],
+    campi: [
+      { id: 'rito', l: 'Fase del processo', tipo: 'select', larga: 1, opz: () => Object.entries(colOpz('termini_legge', 'gruppo')).filter(([k]) => !k.startsWith('imp_') && k !== 'esecuzione'), val: 'ordinario' },
+      { id: 'data', l: v => { const r = termRows(v.rito)[0]; return r ? cap(r.da) : 'Data'; }, tipo: 'data', val: '2026-12-15' },
+      { id: 'fer', l: 'Sospensione feriale', tipo: 'check', val: true },
+      { id: 'sat', l: 'Sabato equiparato al festivo', tipo: 'check', val: true }],
+    calcola(v) {
+      const rows = termRows(v.rito), d0 = P(v.data); if (!rows.length || !d0) return { errore: 'Scegli la fase e inserisci la data.' };
+      const g = oggi(); const res = rows.map(t => ({ t, r: termine(d0, t.quantita, t.unita, t.verso, v.fer && t.feriale === 'si', v.sat) }));
+      const fut = res.filter(x => x.r.fin >= g).sort((a, b) => a.r.fin - b.r.fin)[0];
+      const note = [{ t: 'Termini a ritroso: se l’ultimo giorno è festivo o sabato, si anticipa al giorno utile precedente.', ok: 1 }];
+      if (rows.some(t => t.verso === 'liberi')) note.push({ t: 'Termini liberi: non si contano né il giorno della notifica né quello dell’udienza.' });
+      if (v.rito === 'semplificato') note.push({ t: 'Memoria e replica sono indicate nella misura massima: valgono i termini effettivamente concessi dal giudice.' });
+      return { k: fut ? 'Prossima scadenza: ' + fut.t.atto.toLowerCase() : 'Tutte le scadenze sono passate', v: fut ? cap(fL(fut.r.fin)) : fS(d0), sub: `${cap(rows[0].da)}: ${fS(d0)}`, kv: res.map(x => [x.t.atto, fS(x.r.fin)]), note,
+        dett: { titolo: 'Calendario', col: [{ l: 'Atto' }, { l: 'Termine' }, { l: 'Scadenza' }, { l: 'Giorno' }, { l: 'Spostamenti' }, { l: 'Norma' }], righe: res.map(x => [x.t.atto, descrTermine(x.t), fS(x.r.fin), fL(x.r.fin).split(' ')[0], x.r.spost.join('; ') || '—', x.t.norma]), cls: res.map(x => fut && x === fut ? 'hl' : '') } };
+    } },
+  { id: 'esecuzioni', cat: 'termini', titolo: 'Termini delle esecuzioni', norma: 'Libro III c.p.c.', tabelle: ['termini_legge', 'festivita', 'sospensione_feriale'],
+    campi: [
+      { id: 'atto', l: 'Termine', tipo: 'select', larga: 1, opz: () => termRows('esecuzione').map(t => [t.codice, t.atto + ' ' + t.quantita + ' ' + t.unita]), val: 'es_precetto_efficacia' },
+      { id: 'data', l: v => { const t = termRows('esecuzione').find(x => x.codice === v.atto); return 'Data di ' + (t ? t.da : 'decorrenza'); }, tipo: 'data', val: '2026-07-20' },
+      { id: 'fer', l: 'Sospensione feriale', tipo: 'check', val: true }],
+    calcola(v) {
+      const rows = termRows('esecuzione'), t = rows.find(x => x.codice === v.atto), d0 = P(v.data); if (!t || !d0) return { errore: 'Scegli il termine e inserisci la data.' };
+      const stessi = rows.filter(x => x.da === t.da), res = stessi.map(x => ({ x, r: termine(d0, x.quantita, x.unita, 'avanti', v.fer && x.feriale === 'si', true) })), mio = res.find(z => z.x === t);
+      const note = [{ t: 'La sospensione feriale non si applica alle opposizioni all’esecuzione (art. 3 L. 742/1969); verifica il singolo caso.' }];
+      if (mio.r.spost.length) note.push({ t: 'Scadenza prorogata perché ' + mio.r.spost.join('; ') + '.' });
+      return { k: t.atto, v: cap(fL(mio.r.fin)), sub: `${t.quantita} ${t.unita} dalla ${t.da} (${fS(d0)}) · ${t.norma}`, kv: [['Giorni di calendario', fmtI(giorni(d0, mio.r.fin))], ['Sospensione esclusa', fmtI(mio.r.sosp) + ' giorni']], note,
+        dett: { titolo: 'Termini che decorrono dalla ' + t.da, col: [{ l: 'Termine' }, { l: 'Durata' }, { l: 'Data' }, { l: 'Norma' }], righe: res.map(z => [z.x.atto, `${z.x.quantita} ${z.x.unita}`, fS(z.r.fin), z.x.norma]), cls: res.map(z => z === mio ? 'hl' : '') } };
+    } },
+  { id: 'ctu_termini', cat: 'termini', titolo: 'Termini della CTU', norma: 'art. 195 c.p.c.', tabelle: ['festivita', 'sospensione_feriale'],
+    campi: [{ id: 'data', l: 'Inizio delle operazioni peritali', tipo: 'data', val: '2026-06-10' }, { id: 'g1', l: 'Giorni per trasmettere la bozza alle parti', tipo: 'int', val: '60' },
+      { id: 'g2', l: 'Giorni per le osservazioni delle parti', tipo: 'int', val: '15' }, { id: 'g3', l: 'Giorni per il deposito della relazione', tipo: 'int', val: '15' },
+      { id: 'fer', l: 'Sospensione feriale', tipo: 'check', val: true }, { id: 'sat', l: 'Sabato equiparato al festivo', tipo: 'check', val: true }],
+    calcola(v) {
+      const d0 = P(v.data), g = [v.g1, v.g2, v.g3].map(x => Math.round(num(x))); if (!d0 || g.some(x => !(x > 0))) return { errore: 'Inserisci la data e tre durate maggiori di zero.' };
+      const r1 = termine(d0, g[0], 'giorni', 'avanti', v.fer, v.sat), r2 = termine(r1.fin, g[1], 'giorni', 'avanti', v.fer, v.sat), r3 = termine(r2.fin, g[2], 'giorni', 'avanti', v.fer, v.sat);
+      const rr = [['Trasmissione della bozza alle parti', g[0], r1], ['Osservazioni delle parti al consulente', g[1], r2], ['Deposito della relazione, osservazioni e valutazione', g[2], r3]];
+      return { k: 'Deposito della relazione', v: cap(fL(r3.fin)), sub: 'Termini a catena dal ' + fS(d0), kv: rr.map(x => [x[0], fS(x[2].fin)]), note: [{ t: 'I termini sono fissati dal giudice con l’ordinanza di nomina (art. 195 c. 3 c.p.c.): inserisci le durate indicate nel provvedimento.', ok: 1 }],
+        dett: { titolo: 'Calendario della consulenza', col: [{ l: 'Adempimento' }, { l: 'Giorni', n: 1 }, { l: 'Scadenza' }, { l: 'Spostamenti' }], righe: rr.map(x => [x[0], fmtI(x[1]), fS(x[2].fin), x[2].spost.join('; ') || '—']), cls: ['', '', 'hl'] } };
+    } },
+  { id: 'prescrizione', cat: 'termini', titolo: 'Prescrizione dei diritti', norma: 'artt. 2934 ss. c.c.', tabelle: ['prescrizioni'],
+    campi: [{ id: 'dir', l: 'Diritto', tipo: 'select', larga: 1, opz: () => righe('prescrizioni').map(r => [r.id, r.v.voce]), val: 'ordinaria' },
+      { id: 'data', l: 'Giorno in cui il diritto può essere fatto valere', tipo: 'data', val: '2021-03-15' }, { id: 'interr', l: 'Ultimo atto interruttivo (facoltativo)', tipo: 'data', val: '' },
+      { id: 'sosp', l: 'Giorni di sospensione (facoltativo)', tipo: 'int', val: '0' }],
+    calcola(v) {
+      const R = righe('prescrizioni').find(r => r.id === v.dir), d0 = P(v.data), di = P(v.interr), ss = Math.max(0, Math.round(num(v.sosp)) || 0);
+      if (!R || !d0) return { errore: 'Scegli il diritto e inserisci la data di decorrenza.' };
+      if (di && di < d0) return { errore: 'L’atto interruttivo non può precedere la decorrenza.' };
+      const base = di || d0, fine = add(addMonths(base, R.v.mesi), ss), anni = R.v.mesi % 12 ? `${R.v.mesi} mesi` : `${R.v.mesi / 12} ${R.v.mesi === 12 ? 'anno' : 'anni'}`;
+      const note = [{ t: `Durata: ${anni} (${R.v.norma}).`, ok: 1 }];
+      if (di) note.push({ t: 'Dall’atto interruttivo inizia un nuovo periodo di prescrizione (art. 2945 c.c.).' });
+      if (R.v.tipo === 'presuntiva') note.push({ t: 'Prescrizione presuntiva: si vince solo con il giuramento decisorio o l’ammissione del debitore (artt. 2959 e 2960 c.c.).' });
+      if (fine < oggi()) note.push({ t: 'Il termine è già scaduto.' });
+      return { k: 'Il diritto si prescrive il', v: cap(fL(fine)), sub: R.v.voce, kv: [['Decorrenza', fS(base) + (di ? ' (interruzione)' : '')], ['Durata', anni], ['Sospensione aggiunta', ss + ' giorni']], note,
+        dett: { titolo: 'Termini di prescrizione', col: [{ l: 'Diritto' }, { l: 'Durata' }, { l: 'Norma' }, { l: 'Tipo' }], righe: righe('prescrizioni').map(r => [r.v.voce, r.v.mesi % 12 ? r.v.mesi + ' mesi' : r.v.mesi / 12 + ' anni', r.v.norma, r.v.tipo === 'presuntiva' ? 'presuntiva' : 'estintiva']), cls: righe('prescrizioni').map(r => r.id === v.dir ? 'hl' : '') } };
+    } },
+  /* ---------- INTERESSI E RIVALUTAZIONE ---------- */
+  { id: 'acconti', cat: 'interessi', titolo: 'Interessi con acconti', norma: 'art. 1194 c.c.', tabelle: ['tasso_legale', 'bce'],
+    campi: [{ id: 'cap', l: 'Capitale (€)', tipo: 'euro', val: '20.000,00' }, { id: 'tipo', l: 'Tasso', tipo: 'select', opz: [['legale', 'Legale'], ['moratorio', 'Moratorio commerciale (BCE + 8)'], ['fisso', 'Fisso']], val: 'legale' },
+      { id: 'a', l: 'Dal', tipo: 'data', val: '2023-01-10' }, { id: 'b', l: 'Al', tipo: 'data', val: () => iso(oggi()) }, { id: 'fisso', l: 'Tasso annuo (%)', tipo: 'euro', val: '5', mostra: v => v.tipo === 'fisso' },
+      { id: 'pag', l: 'Acconti versati', tipo: 'lista', larga: 1, col: [{ k: 'data', l: 'Data', tipo: 'data' }, { k: 'importo', l: 'Importo (€)', tipo: 'euro' }], val: () => [{ data: '2024-03-01', importo: '5.000,00' }, { data: '2025-06-30', importo: '4.000,00' }] }],
+    calcola(v) {
+      const C0 = num(v.cap), a = P(v.a), b = P(v.b), fx = num(v.fisso); if (!(C0 > 0) || !a || !b || b <= a) return { errore: 'Inserisci un capitale positivo e una data finale successiva a quella iniziale.' };
+      const pag = (v.pag || []).map(p => ({ d: P(p.data), x: num(p.importo) })).filter(p => p.d && p.x > 0 && p.d > a && p.d <= b).sort((x, y) => x.d - y.d);
+      let C = C0, I = 0, t0 = a; const rows = []; let totI = 0;
+      const tratto = (t1, p) => { const seg = periodiInteresse(C, t0, t1, v.tipo, fx); const it = seg.reduce((s, z) => s + z.it, 0); I += it; totI += it; let ai = 0, ac = 0; if (p) { ai = Math.min(p, I); I -= ai; ac = Math.min(p - ai, C); C -= ac; } rows.push([`${fS(t0)} – ${fS(add(t1, -1))}`, fmtI(giorni(t0, t1)), fmtE(seg.length ? C + ac : C), fmtE(it), p ? fmtE(p) : '', p ? fmtE(ai) : '', p ? fmtE(ac) : '', fmtE(C), fmtE(I)]); t0 = t1; };
+      try { pag.forEach(p => tratto(p.d, p.x)); if (t0 < b) tratto(b, 0); } catch (e) { return { errore: e.message }; }
+      const versati = pag.reduce((s, p) => s + p.x, 0), resto = C + I;
+      return { k: 'Residuo dovuto al ' + fS(b), v: fmtE(Math.max(0, resto)), sub: `Capitale ${fmtE(C)} + interessi ${fmtE(I)}`, kv: [['Capitale iniziale', fmtE(C0)], ['Interessi maturati', fmtE(totI)], ['Acconti versati', fmtE(versati)], ['Capitale residuo', fmtE(C)], ['Interessi residui', fmtE(I)]],
+        note: [{ t: 'Ogni acconto copre prima gli interessi maturati e poi il capitale (art. 1194 c.c.). Interessi semplici, giorni su base 365.', ok: 1 }].concat(resto <= 0.004 ? [{ t: 'Il debito risulta estinto.' }] : []),
+        dett: { titolo: 'Svolgimento', col: [{ l: 'Periodo' }, { l: 'Giorni', n: 1 }, { l: 'Capitale', n: 1 }, { l: 'Interessi', n: 1 }, { l: 'Acconto', n: 1 }, { l: 'A interessi', n: 1 }, { l: 'A capitale', n: 1 }, { l: 'Capitale residuo', n: 1 }, { l: 'Interessi residui', n: 1 }], righe: rows, cls: [] } };
+    } },
+  { id: 'corso_causa', cat: 'interessi', titolo: 'Interessi in corso di causa', norma: 'art. 1284 c. 4 c.c.', tabelle: ['tasso_legale', 'bce'],
+    campi: [{ id: 'cap', l: 'Capitale (€)', tipo: 'euro', val: '15.000,00' }, { id: 'a', l: 'Interessi dal (scadenza o messa in mora)', tipo: 'data', val: '2023-02-01' },
+      { id: 'dom', l: 'Data della domanda giudiziale', tipo: 'data', val: '2024-05-20' }, { id: 'b', l: 'Al', tipo: 'data', val: () => iso(oggi()) }],
+    calcola(v) {
+      const C = num(v.cap), a = P(v.a), d = P(v.dom), b = P(v.b); if (!(C > 0) || !a || !d || !b || b <= a) return { errore: 'Controlla capitale e date.' };
+      const soglia = P('2014-12-11'), conMora = d >= soglia, rows = []; let tL = 0, tM = 0;
+      try {
+        const fine1 = d < b ? (d > a ? d : a) : b; if (fine1 > a) periodiInteresse(C, a, fine1, 'legale').forEach(z => { tL += z.it; rows.push([`${fS(z.s)} – ${fS(add(z.e, -1))}`, 'legale', fmtI(z.g), fmtP(z.r), fmtE(z.it)]); });
+        const ini2 = d > a ? d : a; if (ini2 < b) periodiInteresse(C, ini2, b, conMora ? 'moratorio' : 'legale').forEach(z => { tM += z.it; rows.push([`${fS(z.s)} – ${fS(add(z.e, -1))}`, conMora ? 'art. 1284 c. 4' : 'legale', fmtI(z.g), fmtP(z.r), fmtE(z.it)]); });
+      } catch (e) { return { errore: e.message }; }
+      return { k: 'Interessi totali', v: fmtE(tL + tM), sub: `Capitale ${fmtE(C)} · totale dovuto ${fmtE(C + tL + tM)}`, kv: [['Interessi legali fino alla domanda', fmtE(tL)], ['Interessi dalla domanda', fmtE(tM)], ['Totale dovuto', fmtE(C + tL + tM)]],
+        note: [{ t: conMora ? 'Dalla domanda giudiziale si applica il tasso dei ritardi nelle transazioni commerciali (BCE + 8 punti), se le parti non hanno pattuito la misura degli interessi.' : 'Domanda anteriore all’11 dicembre 2014: si applica il solo tasso legale.', ok: 1 }],
+        dett: { titolo: 'Dettaglio', col: [{ l: 'Periodo' }, { l: 'Regime' }, { l: 'Giorni', n: 1 }, { l: 'Tasso', n: 1 }, { l: 'Interessi', n: 1 }], righe: rows, cls: [] } };
+    } },
+  { id: 'devalutazione', cat: 'interessi', titolo: 'Devalutazione monetaria', norma: 'Indice FOI', tabelle: ['foi', 'foi_raccordi'],
+    campi: [{ id: 'imp', l: 'Importo (€)', tipo: 'euro', val: '50.000,00' }, { id: 'da', l: 'Data a cui si riferisce l’importo', tipo: 'data', val: () => iso(oggi()) }, { id: 'a', l: 'Esprimi il valore alla data', tipo: 'data', val: '2015-01-15' }],
+    calcola(v) {
+      const x = num(v.imp), d1 = P(v.da), d2 = P(v.a); if (!(x > 0) || !d1 || !d2) return { errore: 'Inserisci importo e date.' };
+      const m1 = meseFoi(meseDi(d1)), m2 = meseFoi(meseDi(d2)), F = foi(); if (!m1 || !m2) return { errore: 'La tabella FOI parte da ' + fMese(F.primo) + '.' };
+      const k = Math.round(coeffFoi(m1, m2) * 1000) / 1000, y = x * k;
+      return { k: 'Valore a ' + fMese(m2), v: fmtE(y), sub: `${fmtE(x)} di ${fMese(m1)} · coefficiente ${nf(k, 3)}`, kv: [['Indice di partenza', `${fMese(m1)}: ${nf(F.m.get(m1).indice, 1)} (base ${F.m.get(m1).base})`], ['Indice di arrivo', `${fMese(m2)}: ${nf(F.m.get(m2).indice, 1)} (base ${F.m.get(m2).base})`], ['Differenza', fmtE(y - x)]],
+        note: [{ t: d2 < d1 ? 'Devalutazione: importo riportato al potere d’acquisto della data più vecchia.' : 'Rivalutazione: importo riportato al potere d’acquisto della data più recente.', ok: 1 }].concat(m1 !== meseDi(d1) || m2 !== meseDi(d2) ? [{ t: 'Per i mesi non ancora pubblicati è usato l’ultimo indice disponibile (' + fMese(F.ultimo) + ').' }] : []) };
+    } },
+  { id: 'canone', cat: 'interessi', titolo: 'Aggiornamento ISTAT del canone', norma: 'art. 32 L. 392/1978', tabelle: ['foi', 'foi_raccordi'],
+    campi: [{ id: 'can', l: 'Canone mensile iniziale (€)', tipo: 'euro', val: '850,00' }, { id: 'perc', l: 'Percentuale della variazione', tipo: 'seg', opz: [['75', '75%'], ['100', '100%']], val: '75' },
+      { id: 'dec', l: 'Decorrenza del contratto', tipo: 'data', val: '2020-10-01' }, { id: 'al', l: 'Calcola fino al', tipo: 'data', val: () => iso(oggi()) }],
+    calcola(v) {
+      let c = num(v.can); const p = num(v.perc) / 100, d0 = P(v.dec), d1 = P(v.al); if (!(c > 0) || !d0 || !d1 || d1 <= d0) return { errore: 'Inserisci canone e date.' };
+      const F = foi(), rows = [[fS(d0), '—', '—', '—', fmtE(c), fmtE(c * 12)]], note = [];
+      for (let k = 1; ; k++) {
+        const ann = addMonths(d0, 12 * k); if (ann > d1) break;
+        const mN = mesePrima(ann), mV = meseDi(addMonths(P(mN + '-01'), -12)), mN2 = meseFoi(mN);
+        if (!F.m.has(mV) || !mN2) { note.push({ t: 'Indici non disponibili per l’adeguamento del ' + fS(ann) + '.' }); break; }
+        if (mN2 !== mN) note.push({ t: `Per l’adeguamento del ${fS(ann)} è usato l’ultimo indice pubblicato (${fMese(mN2)}).` });
+        const vr = coeffFoi(mV, mN2) - 1; c = c * (1 + vr * p);
+        rows.push([fS(ann), `${fMese(mV)} → ${fMese(mN2)}`, fmtP(vr * 100, 1), fmtP(vr * p * 100, 2), fmtE(c), fmtE(c * 12)]);
+      }
+      note.unshift({ t: 'Variazione annua dell’indice FOI del mese precedente la scadenza annuale; l’aggiornamento spetta se previsto dal contratto e richiesto dal locatore, e non con la cedolare secca.', ok: 1 });
+      return { k: 'Canone mensile aggiornato', v: fmtE(c), sub: `Canone annuo ${fmtE(c * 12)}`, kv: [['Canone iniziale', fmtE(num(v.can))], ['Aumento complessivo', fmtE(c - num(v.can))], ['Aggiornamenti applicati', String(rows.length - 1)]], note,
+        dett: { titolo: 'Aggiornamenti annuali', col: [{ l: 'Dal' }, { l: 'Indici' }, { l: 'Variazione ISTAT', n: 1 }, { l: 'Applicata', n: 1 }, { l: 'Canone mensile', n: 1 }, { l: 'Canone annuo', n: 1 }], righe: rows, cls: rows.map((x, i) => i === rows.length - 1 ? 'hl' : '') } };
+    } },
+  { id: 'assegni', cat: 'interessi', titolo: 'Assegni periodici rivalutati', norma: 'Adeguamento annuale ISTAT', tabelle: ['foi', 'foi_raccordi'],
+    campi: [{ id: 'imp', l: 'Assegno mensile iniziale (€)', tipo: 'euro', val: '600,00' }, { id: 'perc', l: 'Percentuale della variazione', tipo: 'seg', opz: [['100', '100%'], ['75', '75%']], val: '100' },
+      { id: 'dec', l: 'Decorrenza', tipo: 'data', val: '2021-02-01' }, { id: 'al', l: 'Fino al', tipo: 'data', val: () => iso(oggi()) }],
+    calcola(v) {
+      let x = num(v.imp); const p = num(v.perc) / 100, d0 = P(v.dec), d1 = P(v.al); if (!(x > 0) || !d0 || !d1 || d1 <= d0) return { errore: 'Inserisci importo e date.' };
+      const rows = [], note = []; let tot = 0, mesiTot = 0;
+      for (let k = 0; ; k++) {
+        const s = addMonths(d0, 12 * k); if (s > d1) break; const e = addMonths(d0, 12 * (k + 1));
+        if (k > 0) { const mN = meseFoi(mesePrima(s)), mV = meseDi(addMonths(P(mesePrima(s) + '-01'), -12)); if (mN && foi().m.has(mV)) x = x * (1 + (coeffFoi(mV, mN) - 1) * p); else note.push({ t: 'Indice mancante per il ' + fS(s) + ': importo non adeguato.' }); }
+        let m = 0; for (let q = 0; q < 12; q++) { if (addMonths(s, q) <= d1) m++; }
+        tot += x * m; mesiTot += m; rows.push([`${fS(s)} – ${fS(add(e < d1 ? e : add(d1, 1), -1))}`, fmtI(m), fmtE(x), fmtE(x * m)]);
+      }
+      note.unshift({ t: 'Mensilità dovute dal giorno di decorrenza, una per mese; adeguamento ogni anno con la variazione FOI del mese precedente.', ok: 1 });
+      return { k: 'Totale dovuto nel periodo', v: fmtE(tot), sub: `${mesiTot} mensilità · importo attuale ${fmtE(x)}`, kv: [['Importo iniziale', fmtE(num(v.imp))], ['Importo attuale', fmtE(x)], ['Mensilità', fmtI(mesiTot)]], note,
+        dett: { titolo: 'Importi per anno', col: [{ l: 'Periodo' }, { l: 'Mesi', n: 1 }, { l: 'Assegno mensile', n: 1 }, { l: 'Totale', n: 1 }], righe: rows.concat([['Totale', fmtI(mesiTot), '', fmtE(tot)]]), cls: rows.map(() => '').concat(['tot']) } };
+    } },
+  /* ---------- SPESE E ATTI ---------- */
+  { id: 'pignorabilita', cat: 'spese', titolo: 'Pignoramento di stipendi e pensioni', norma: 'art. 545 c.p.c.', tabelle: ['parametri'],
+    campi: [{ id: 'tipo', l: 'Somma', tipo: 'seg', opz: [['stipendio', 'Stipendio'], ['pensione', 'Pensione']], val: 'stipendio' }, { id: 'netto', l: 'Importo netto mensile (€)', tipo: 'euro', val: '1.850,00' },
+      { id: 'cred', l: 'Creditore', tipo: 'select', opz: [['ordinario', 'Ordinario'], ['alimentare', 'Crediti alimentari'], ['fisco', 'Agente della riscossione']], val: 'ordinario' },
+      { id: 'quota', l: 'Quota stabilita dal giudice (%)', tipo: 'euro', val: '33', mostra: v => v.cred === 'alimentare' },
+      { id: 'giac', l: 'Somme già accreditate sul conto prima del pignoramento (€)', tipo: 'euro', val: '0', larga: 1 }],
+    filtroRif: () => ({ parametri: 'pignorabilita' }),
+    calcola(v) {
+      const n = num(v.netto); if (!(n > 0)) return { errore: 'Inserisci l’importo netto mensile.' };
+      const AS = par('pignorabilita', 'assegno_sociale'), imp = v.tipo === 'pensione' ? Math.max(par('pignorabilita', 'molt_pensione') * AS, par('pignorabilita', 'minimo_pensione')) : 0, base = Math.max(0, n - imp);
+      let q; if (v.cred === 'ordinario') q = par('pignorabilita', 'quota') / 100; else if (v.cred === 'alimentare') q = num(v.quota) / 100; else q = (n <= 2500 ? par('pignorabilita', 'fisco_2500') : n <= 5000 ? par('pignorabilita', 'fisco_5000') : par('pignorabilita', 'fisco_oltre')) / 100;
+      if (!(q >= 0 && q <= 1)) return { errore: 'Indica una quota tra 0 e 100.' };
+      const rata = base * q, g = num(v.giac) || 0, giac = Math.max(0, g - par('pignorabilita', 'molt_giacenza') * AS);
+      const kv = [['Importo netto', fmtE(n)]].concat(v.tipo === 'pensione' ? [['Parte impignorabile (minimo vitale)', fmtE(imp)], ['Eccedenza pignorabile', fmtE(base)]] : []).concat([['Quota applicata', fmtP(q * 100)]]).concat(g ? [['Somme sul conto pignorabili subito', fmtE(giac)]] : []);
+      const note = [{ t: v.tipo === 'pensione' ? `La pensione è impignorabile fino al doppio dell’assegno sociale (${fmtE(AS)}), con un minimo di ${fmtE(par('pignorabilita', 'minimo_pensione'))}.` : 'Sullo stipendio la quota si applica all’intero netto.', ok: 1 }];
+      if (v.cred === 'fisco') note.push({ t: 'Agente della riscossione: 1/10 fino a € 2.500, 1/7 fino a € 5.000, 1/5 oltre (art. 72-ter D.P.R. 602/1973).' });
+      if (g) note.push({ t: `Le somme già accreditate sul conto sono pignorabili per la parte che supera il triplo dell’assegno sociale (${fmtE(par('pignorabilita', 'molt_giacenza') * AS)}).` });
+      note.push({ t: 'Se concorrono crediti di natura diversa, il pignoramento non può superare la metà del netto.' });
+      return { k: 'Rata mensile pignorabile', v: fmtE(rata), sub: v.tipo === 'pensione' ? 'Calcolata sull’eccedenza rispetto al minimo vitale' : 'Calcolata sul netto mensile', kv, note };
+    } },
+  { id: 'patrocinio', cat: 'spese', titolo: 'Gratuito patrocinio: requisito di reddito', norma: 'artt. 76 e 92 D.P.R. 115/2002', tabelle: ['patrocinio'],
+    campi: [{ id: 'proc', l: 'Procedimento', tipo: 'seg', opz: [['civile', 'Civile, amministrativo, tributario'], ['penale', 'Penale']], val: 'civile', larga: 1 },
+      { id: 'red', l: 'Reddito del richiedente (€)', tipo: 'euro', val: '9.000,00' }, { id: 'fam', l: 'Redditi dei familiari conviventi (€)', tipo: 'euro', val: '4.000,00', disab: v => v.pers },
+      { id: 'nfam', l: 'Numero di familiari conviventi', tipo: 'int', val: '1' },
+      { id: 'pers', l: 'Diritti della personalità o conflitto d’interessi con i familiari: conta solo il reddito personale', tipo: 'check', val: false }],
+    calcola(v) {
+      const sr = righe('patrocinio').map(r => r.v).filter(r => P(r.dal) <= oggi()).sort((a, b) => a.dal < b.dal ? 1 : -1)[0] || righe('patrocinio')[0].v;
+      const r = num(v.red) || 0, f = v.pers ? 0 : (num(v.fam) || 0), nf2 = Math.max(0, Math.round(num(v.nfam)) || 0);
+      const soglia = sr.soglia + (v.proc === 'penale' ? nf2 * sr.aumento_penale : 0), tot = r + f, ok = tot <= soglia;
+      return { k: ok ? 'Requisito di reddito rispettato' : 'Reddito oltre la soglia', v: ok ? 'Ammissibile' : 'Non ammissibile', sub: `Reddito considerato ${fmtE(tot)} · soglia ${fmtE(soglia)}`,
+        kv: [['Soglia ordinaria (dal ' + fIso(sr.dal) + ')', fmtE(sr.soglia)]].concat(v.proc === 'penale' ? [['Aumento per familiari conviventi', fmtE(nf2 * sr.aumento_penale)]] : []).concat([['Reddito considerato', fmtE(tot)], [ok ? 'Margine' : 'Eccedenza', fmtE(Math.abs(soglia - tot))]]),
+        note: [{ t: 'Si considera il reddito imponibile dell’ultima dichiarazione, compresi i redditi esenti o soggetti a ritenuta o imposta sostitutiva.', ok: 1 }, { t: 'Il calcolo verifica solo il reddito, non le altre cause di esclusione.' }] };
+    } },
+  /* ---------- COMPENSI ---------- */
+  { id: 'preventivo', cat: 'compensi', titolo: 'Preventivo scritto', norma: 'art. 13 c. 5 L. 247/2012', tabelle: ['parametri_civili', 'parametri_stragiudiziali', 'aliquote'],
+    campi: [{ id: 'cliente', l: 'Cliente', tipo: 'testo', val: 'Mario Rossi' }, { id: 'oggetto', l: 'Oggetto dell’incarico', tipo: 'testo', val: 'Recupero credito da fornitura' },
+      { id: 'tipoP', l: 'Attività', tipo: 'seg', opz: [['civile', 'Giudiziale civile'], ['strag', 'Stragiudiziale']], val: 'civile', larga: 1 },
+      { id: 'comp', l: 'Competenza', tipo: 'select', larga: 1, opz: () => Object.entries(colOpz('parametri_civili', 'competenza')), val: '110', mostra: v => v.tipoP === 'civile' },
+      { id: 'val', l: 'Valore (€)', tipo: 'euro', val: '30.000,00' }, { id: 'ind', l: 'Oppure', tipo: 'select', opz: [['', 'Valore determinato'], ['901', 'Indeterminabile, bassa complessità'], ['902', 'Indeterminabile, media complessità'], ['903', 'Indeterminabile, alta complessità']], val: '', mostra: v => v.tipoP === 'civile' },
+      { id: 'liv', l: 'Valore dei parametri', tipo: 'seg', opz: OPZ_LIV, val: '1' },
+      { id: 'fasi', l: 'Fasi previste', tipo: 'checks', mostra: v => v.tipoP === 'civile', opz: v => { const sc = scagCiv(v); return ((civMap()[v.comp + '|' + sc] || []).map(x => [String(x[0]), colOpz('parametri_civili', 'fase')[x[0]] || ('Fase ' + x[0])])); } },
+      { id: 'spese', l: 'Spese esenti stimate (€)', tipo: 'euro', val: '545,00', hint: 'Contributo unificato, notifiche, marche' }].concat(campiFiscali),
+    calcola(v) {
+      const w = Object.assign({}, v, { parti: '1', conc: false, fasi: v.fasi || new Set() });
+      const R = v.tipoP === 'civile' ? TOOL('civile').calcola(w) : TOOL('stragiudiziale').calcola(w); if (R.errore) return R;
+      const sp = num(v.spese) || 0, righeD = R.dett.righe.slice(), cls = R.dett.cls.slice(); let tot = 0; righeD.forEach(r => { if (r[0] === 'Totale parcella') tot = num(r[1].replace('€', '')); });
+      if (sp) { righeD.push(['Spese esenti stimate', fmtE(sp)]); cls.push(''); righeD.push(['Totale preventivo', fmtE(tot + sp)]); cls.push('hl'); }
+      return { k: 'Preventivo per ' + (v.cliente || 'il cliente'), v: fmtE(tot + sp), sub: (v.oggetto || '') + ' · ' + R.sub, kv: [['Compenso e accessori', fmtE(tot)], ['Spese esenti stimate', fmtE(sp)]],
+        note: [{ t: 'Preventivo redatto ai sensi dell’art. 13 c. 5 L. 247/2012: indica il prevedibile costo della prestazione, distinto tra oneri, spese e compenso.', ok: 1 }, { t: 'Il compenso può variare in base alla complessità effettiva e alle fasi svolte; le spese vive sono indicate in via presuntiva.' }],
+        dett: { titolo: 'Voci del preventivo', col: R.dett.col, righe: righeD, cls } };
+    } },
+  { id: 'trasferta', cat: 'compensi', titolo: 'Spese di trasferta', norma: 'art. 27 D.M. 55/2014', tabelle: ['parametri'],
+    campi: [{ id: 'km', l: 'Chilometri (andata e ritorno)', tipo: 'euro', val: '240' }, { id: 'carb', l: 'Prezzo del carburante (€ al litro)', tipo: 'euro', val: '1,78' },
+      { id: 'ped', l: 'Pedaggi e parcheggi (€)', tipo: 'euro', val: '32,40' }, { id: 'mezzi', l: 'Treno, aereo e altri mezzi (€)', tipo: 'euro', val: '0' },
+      { id: 'hotel', l: 'Albergo, fino a quattro stelle (€)', tipo: 'euro', val: '120,00' }, { id: 'vitto', l: 'Vitto (€)', tipo: 'euro', val: '45,00' },
+      { id: 'ind', l: 'Indennità di trasferta (€)', tipo: 'euro', val: '0', hint: 'Se riconosciuta o liquidata dal giudice' }],
+    filtroRif: () => ({ parametri: 'trasferta' }),
+    calcola(v) {
+      const km = num(v.km) || 0, c = num(v.carb) || 0, fr = par('trasferta', 'carburante') / 100, acc = par('trasferta', 'accessorie') / 100;
+      const voci = [['Indennità chilometrica', km * c * fr, `${fmtI(km)} km × ${fmtE(c)} × ${nf(fr * 100, 0)}%`], ['Pedaggi e parcheggi', num(v.ped) || 0, ''], ['Altri mezzi di trasporto', num(v.mezzi) || 0, ''], ['Albergo', num(v.hotel) || 0, ''], ['Spese accessorie albergo', (num(v.hotel) || 0) * acc, nf(acc * 100, 0) + '% dell’albergo'], ['Vitto', num(v.vitto) || 0, ''], ['Indennità di trasferta', num(v.ind) || 0, '']].filter(x => x[1]);
+      const tot = voci.reduce((s, x) => s + x[1], 0);
+      return { k: 'Rimborso della trasferta', v: fmtE(tot), sub: 'Somma delle voci documentate e forfettarie', kv: voci.map(x => [x[0], fmtE(x[1])]),
+        note: [{ t: 'Il rimborso della trasferta non rientra nel 15% di spese generali (art. 2 D.M. 55/2014).', ok: 1 }],
+        dett: { titolo: 'Voci', col: [{ l: 'Voce' }, { l: 'Calcolo' }, { l: 'Importo', n: 1 }], righe: voci.map(x => [x[0], x[2], fmtE(x[1])]).concat([['Totale', '', fmtE(tot)]]), cls: voci.map(() => '').concat(['tot']) } };
+    } },
+  { id: 'ctu', cat: 'compensi', titolo: 'Compenso del CTU', norma: 'L. 319/1980 · D.P.R. 115/2002', tabelle: ['parametri'],
+    campi: [{ id: 'vac', l: 'Numero di vacazioni (2 ore ciascuna)', tipo: 'int', val: '24' }, { id: 'gg', l: 'Giorni di lavoro', tipo: 'int', val: '6', hint: 'Per controllare il massimo di vacazioni al giorno' },
+      { id: 'urg', l: 'Termine fissato dal giudice', tipo: 'select', opz: [['', 'Ordinario'], ['15', 'Non superiore a 15 giorni (+50%)'], ['5', 'Non superiore a 5 giorni (+100%)']], val: '' },
+      { id: 'tab', l: 'Onorario tabellare (€)', tipo: 'euro', val: '0', hint: 'Se liquidato a percentuale o a importo fisso' }, { id: 'aum', l: 'Aumento o riduzione (%)', tipo: 'euro', val: '0', hint: 'Fino a +100% per eccezionale importanza (art. 52); −33% per ritardo' },
+      { id: 'spese', l: 'Spese documentate (€)', tipo: 'euro', val: '180,00' }, { id: 'cassa', l: 'Contributo previdenziale (%)', tipo: 'euro', val: '4' }, { id: 'iva', l: 'IVA (%)', tipo: 'euro', val: '22' }],
+    filtroRif: () => ({ parametri: 'ctu' }),
+    calcola(v) {
+      const n = Math.round(num(v.vac)) || 0, gg = Math.round(num(v.gg)) || 0, va = par('ctu', 'vacazione'), mx = par('ctu', 'max_giorno');
+      const u = v.urg === '5' ? par('ctu', 'urgenza5') : v.urg === '15' ? par('ctu', 'urgenza15') : 0;
+      const ov = n * va * (1 + u / 100), tab = num(v.tab) || 0, a = (num(v.aum) || 0) / 100, onor = (ov + tab) * (1 + a), cs = onor * (num(v.cassa) || 0) / 100, iva = (onor + cs) * (num(v.iva) || 0) / 100, sp = num(v.spese) || 0, tot = onor + cs + iva + sp;
+      const note = [{ t: `Vacazione di due ore a ${fmtE(va)}; dal 13/02/2025 anche le successive alla prima sono pagate per intero (Corte cost. 16/2025).`, ok: 1 }];
+      if (gg && n > gg * mx) note.push({ t: `Attenzione: ${n} vacazioni in ${gg} giorni superano il massimo di ${mx} al giorno.` });
+      const rr = [['Onorario a vacazioni', fmtE(n * va)]].concat(u ? [['Aumento per urgenza (+' + u + '%)', fmtE(n * va * u / 100)]] : []).concat(tab ? [['Onorario tabellare', fmtE(tab)]] : []).concat(a ? [['Variazione ' + fmtP(a * 100, 0), fmtE((ov + tab) * a)]] : []).concat([['Onorario', fmtE(onor)], ['Contributo previdenziale', fmtE(cs)], ['IVA', fmtE(iva)], ['Spese documentate', fmtE(sp)], ['Totale', fmtE(tot)]]);
+      return { k: 'Totale da liquidare', v: fmtE(tot), sub: `${n} vacazioni`, kv: [['Onorario', fmtE(onor)], ['Spese', fmtE(sp)]], note, dett: { titolo: 'Liquidazione', col: [{ l: 'Voce' }, { l: 'Importo', n: 1 }], righe: rr, cls: rr.map(x => x[0] === 'Onorario' ? 'tot' : x[0] === 'Totale' ? 'hl' : '') } };
+    } },
+  { id: 'curatore', cat: 'compensi', titolo: 'Compenso del curatore', norma: 'D.M. 30/2012', tabelle: ['curatore_scaglioni', 'parametri'],
+    campi: [{ id: 'att', l: 'Attivo realizzato (€)', tipo: 'euro', val: '350.000,00' }, { id: 'pas', l: 'Passivo accertato (€)', tipo: 'euro', val: '900.000,00' }, { id: 'liv', l: 'Misura', tipo: 'seg', opz: [['0', 'Minimo'], ['0.5', 'Medio'], ['1', 'Massimo']], val: '0.5', larga: 1 }],
+    filtroRif: () => ({ parametri: 'curatore' }),
+    calcola(v) {
+      const k = parseFloat(v.liv), rr = []; let totA = 0, totP = 0;
+      const scala = (base, x) => { let prec = 0, t = 0; righe('curatore_scaglioni').map(r => r.v).filter(r => r.base === base).sort((a, b) => a.fino_a - b.fino_a).forEach(s => { if (x <= prec) return; const q = Math.min(x, s.fino_a) - prec, pc = s.min + (s.max - s.min) * k, c = q * pc / 100; t += c; rr.push([base === 'attivo' ? 'Attivo' : 'Passivo', s.fino_a > 1e11 ? 'oltre ' + fmtE(prec) : `${fmtE(prec)} – ${fmtE(s.fino_a)}`, fmtE(q), fmtP(pc, 3), fmtE(c)]); prec = s.fino_a; }); return t; };
+      const A = num(v.att) || 0, Ps = num(v.pas) || 0; if (!(A >= 0) || !(Ps >= 0) || A + Ps === 0) return { errore: 'Inserisci attivo e passivo.' };
+      totA = scala('attivo', A); totP = scala('passivo', Ps);
+      const min = par('curatore', 'minimo'), comp = Math.max(min, totA + totP), forf = comp * par('curatore', 'forfettario') / 100;
+      return { k: 'Compenso del curatore', v: fmtE(comp), sub: `più rimborso forfettario ${fmtE(forf)}`, kv: [['Sull’attivo', fmtE(totA)], ['Sul passivo', fmtE(totP)], ['Rimborso spese forfettario', fmtE(forf)], ['Totale', fmtE(comp + forf)]],
+        note: [{ t: 'Percentuali applicate per scaglioni, nella misura scelta tra minimo e massimo. Restano esclusi esercizio provvisorio, spese vive, contributo previdenziale e IVA.', ok: 1 }].concat(comp === min ? [{ t: 'Applicato il compenso minimo.' }] : []),
+        dett: { titolo: 'Calcolo per scaglioni', col: [{ l: 'Base' }, { l: 'Scaglione' }, { l: 'Importo', n: 1 }, { l: 'Percentuale', n: 1 }, { l: 'Compenso', n: 1 }], righe: rr, cls: [] } };
+    } },
+  { id: 'delegati', cat: 'compensi', titolo: 'Compenso del delegato alle vendite', norma: 'D.M. 227/2015', tabelle: ['delegati_compensi', 'parametri'],
+    campi: [{ id: 'beni', l: 'Beni', tipo: 'seg', opz: [['immobili', 'Immobili'], ['mobili', 'Mobili registrati']], val: 'immobili' }, { id: 'val', l: 'Prezzo di aggiudicazione o valore (€)', tipo: 'euro', val: '180.000,00' },
+      { id: 'fasi', l: 'Fasi svolte', tipo: 'checks', opz: v => righe('delegati_compensi').filter(r => r.v.beni === v.beni).map(r => [r.v.fase, colOpz('delegati_compensi', 'fase')[r.v.fase]]) },
+      { id: 'deb', l: 'Numero di debitori (fase di distribuzione)', tipo: 'int', val: '1' }, { id: 'var', l: 'Aumento o riduzione (%)', tipo: 'euro', val: '0', hint: 'Da −25% a +60%' },
+      { id: 'reg', l: 'Spese di registrazione, trascrizione e voltura (€)', tipo: 'euro', val: '0' }],
+    filtroRif: () => ({ parametri: 'delegati' }),
+    calcola(v) {
+      const x = num(v.val); if (!(x > 0)) return { errore: 'Inserisci il valore.' };
+      const fasce = v.beni === 'immobili' ? [100000, 500000] : [25000, 40000], f = x <= fasce[0] ? 'f1' : x <= fasce[1] ? 'f2' : 'f3';
+      const vr = Math.max(-par('delegati', 'riduzione_max'), Math.min(par('delegati', 'aumento_max'), num(v.var) || 0)) / 100, deb = Math.max(1, Math.round(num(v.deb)) || 1), FA = colOpz('delegati_compensi', 'fase');
+      const rr = []; let base = 0, trasf = 0;
+      righe('delegati_compensi').filter(r => r.v.beni === v.beni && v.fasi.has(r.v.fase)).forEach(r => { const m = r.v.fase === 'distribuzione' ? deb : 1, c = r.v[f] * m; base += c; if (r.v.fase === 'trasferimento') trasf = c; rr.push([FA[r.v.fase] + (m > 1 ? ` (× ${m} debitori)` : ''), fmtE(c)]); });
+      if (!rr.length) return { errore: 'Seleziona almeno una fase.' };
+      let comp = base * (1 + vr); if (vr) rr.push(['Variazione ' + fmtP(vr * 100, 0), fmtE(base * vr)]);
+      const lim = x * par('delegati', v.beni === 'immobili' ? 'limite_immobili' : 'limite_mobili') / 100, limitato = comp > lim; if (limitato) comp = lim;
+      const sg = comp * par('delegati', 'spese_generali') / 100, regs = num(v.reg) || 0, aggiud = (trasf * (1 + vr)) * 0.5 * (1 + par('delegati', 'spese_generali') / 100) + regs;
+      rr.push(['Compenso', fmtE(comp)], ['Spese generali', fmtE(sg)], ['Spese di registrazione', fmtE(regs)], ['Totale', fmtE(comp + sg + regs)]);
+      return { k: 'Totale del delegato', v: fmtE(comp + sg + regs), sub: `Fascia ${f === 'f1' ? '1' : f === 'f2' ? '2' : '3'} · valore ${fmtE(x)}`, kv: [['Compenso', fmtE(comp)], ['Spese generali', fmtE(sg)], ['A carico dell’aggiudicatario', fmtE(aggiud)]],
+        note: [{ t: 'A carico dell’aggiudicatario: metà del compenso per il trasferimento con le spese generali, più le spese di registrazione, trascrizione e voltura.', ok: 1 }].concat(limitato ? [{ t: 'Il compenso è stato ridotto al limite massimo sul valore di vendita.' }] : []),
+        dett: { titolo: 'Liquidazione', col: [{ l: 'Voce' }, { l: 'Importo', n: 1 }], righe: rr, cls: rr.map(r => r[0] === 'Compenso' ? 'tot' : r[0] === 'Totale' ? 'hl' : '') } };
+    } },
+  /* ---------- SUCCESSIONI ---------- */
+  { id: 'quote_ereditarie', cat: 'successioni', titolo: 'Quote ereditarie', norma: 'artt. 536 ss. e 565 ss. c.c.', tabelle: [],
+    campi: [{ id: 'modo', l: 'Calcolo', tipo: 'seg', opz: [['legittima', 'Successione senza testamento'], ['riserva', 'Quote riservate ai legittimari']], val: 'legittima', larga: 1 },
+      { id: 'con', l: 'Coniuge o unito civilmente superstite', tipo: 'check', val: true }, { id: 'figli', l: 'Figli', tipo: 'int', val: '2' },
+      { id: 'asc', l: 'Genitori o altri ascendenti', tipo: 'int', val: '0' }, { id: 'frg', l: 'Fratelli e sorelle germani', tipo: 'int', val: '0', mostra: v => v.modo === 'legittima' },
+      { id: 'fru', l: 'Fratelli e sorelle unilaterali', tipo: 'int', val: '0', mostra: v => v.modo === 'legittima' }, { id: 'asse', l: 'Valore dell’asse (€, facoltativo)', tipo: 'euro', val: '300.000,00' }],
+    calcola(v) {
+      const c = !!v.con, F = Math.max(0, Math.round(num(v.figli)) || 0), A = Math.max(0, Math.round(num(v.asc)) || 0), G = v.modo === 'legittima' ? Math.max(0, Math.round(num(v.frg)) || 0) : 0, U = v.modo === 'legittima' ? Math.max(0, Math.round(num(v.fru)) || 0) : 0, X = num(v.asse);
+      const q = []; const put = (chi, n, tot, nota) => { if (n > 0) q.push({ chi, n, tot, each: fDiv(tot, n), nota }); };
+      const note = [];
+      if (v.modo === 'legittima') {
+        if (F) { if (c) { const fc = F === 1 ? Fr(1, 2) : Fr(1, 3); put('Coniuge', 1, fc, 'art. 581'); put('Figli', F, fSub(Fr(1), fc), 'art. 581'); } else put('Figli', F, Fr(1), 'art. 566'); }
+        else {
+          const resto = c ? (A + G + U ? Fr(1, 3) : Fr(0)) : Fr(1); if (c) put('Coniuge', 1, fSub(Fr(1), resto), A + G + U ? 'art. 582' : 'art. 583');
+          if (resto.n) {
+            if (A && !(G + U)) put('Ascendenti', A, resto, c ? 'art. 582' : 'art. 568-569');
+            else if (!A && (G + U)) { const w = 2 * G + U; put('Fratelli germani', G, fMul(resto, Fr(2 * G, w)), c ? 'art. 582' : 'art. 570'); put('Fratelli unilaterali', U, fMul(resto, Fr(U, w)), 'art. 570'); }
+            else if (A) {
+              const w = 2 * A + 2 * G + U; let qa = fMul(resto, Fr(2 * A, w)); const min = c ? Fr(1, 4) : Fr(1, 2);
+              if (fLess(qa, min)) { qa = min; note.push({ t: c ? 'Agli ascendenti spetta comunque un quarto dell’eredità (art. 582 c.c.).' : 'Ai genitori spetta comunque la metà dell’eredità (art. 571 c.c.).' }); }
+              const rf = fSub(resto, qa), wf = 2 * G + U; put('Ascendenti', A, qa, c ? 'art. 582' : 'art. 571'); put('Fratelli germani', G, fMul(rf, Fr(2 * G, wf)), 'art. 571'); put('Fratelli unilaterali', U, fMul(rf, Fr(U, wf)), 'art. 571');
+            }
+          }
+          if (!c && !A && !(G + U)) return { errore: 'Senza coniuge, figli, ascendenti o fratelli succedono gli altri parenti fino al sesto grado e, in mancanza, lo Stato (artt. 572 e 586 c.c.).' };
+        }
+        note.unshift({ t: 'I fratelli unilaterali ricevono metà della quota dei germani (art. 570 c.c.). Non è considerata la rappresentazione dei discendenti premorti.', ok: 1 });
+      } else {
+        if (!c && !F && !A) return { errore: 'Senza coniuge, figli o ascendenti non ci sono legittimari: il testatore può disporre di tutto.' };
+        if (F) { if (c) { if (F === 1) { put('Coniuge', 1, Fr(1, 3), 'art. 542'); put('Figli', 1, Fr(1, 3), 'art. 542'); } else { put('Coniuge', 1, Fr(1, 4), 'art. 542'); put('Figli', F, Fr(1, 2), 'art. 542'); } } else put('Figli', F, F === 1 ? Fr(1, 2) : Fr(2, 3), 'art. 537'); }
+        else if (c && A) { put('Coniuge', 1, Fr(1, 2), 'art. 544'); put('Ascendenti', A, Fr(1, 4), 'art. 544'); }
+        else if (c) put('Coniuge', 1, Fr(1, 2), 'art. 540');
+        else put('Ascendenti', A, Fr(1, 3), 'art. 538');
+        const ris = q.reduce((s, x) => fAdd(s, x.tot), Fr(0)); q.push({ chi: 'Quota disponibile', n: 1, tot: fSub(Fr(1), ris), each: fSub(Fr(1), ris), nota: 'libera' });
+        if (c) note.push({ t: 'Al coniuge spettano anche i diritti di abitazione sulla casa familiare e di uso dei mobili (art. 540 c.c.).' });
+        note.unshift({ t: 'Fratelli e sorelle non sono legittimari.', ok: 1 });
+      }
+      const rr = q.map(x => [x.chi, String(x.n), fTxt(x.tot), fTxt(x.each), nf(fVal(x.each) * 100, 2) + '%', X > 0 ? fmtE(fVal(x.each) * X) : '—', x.nota]);
+      return { k: v.modo === 'legittima' ? 'Quote di eredità' : 'Quote di riserva', v: q.map(x => `${x.chi === 'Quota disponibile' ? 'Disponibile' : x.chi.split(' ')[0]} ${fTxt(x.each)}`).join(' · '), sub: X > 0 ? 'Asse ereditario ' + fmtE(X) : '', kv: q.map(x => [x.chi + (x.n > 1 ? ` (${x.n}, ciascuno)` : ''), fTxt(x.each) + (X > 0 ? ' = ' + fmtE(fVal(x.each) * X) : '')]), note,
+        dett: { titolo: 'Ripartizione', col: [{ l: 'Chi' }, { l: 'Numero', n: 1 }, { l: 'Quota complessiva', n: 1 }, { l: 'Quota ciascuno', n: 1 }, { l: '%', n: 1 }, { l: 'Valore ciascuno', n: 1 }, { l: 'Norma' }], righe: rr, cls: [] } };
+    } },
+  { id: 'usufrutto', cat: 'successioni', titolo: 'Usufrutto e nuda proprietà', norma: 'artt. 46 e 48 D.P.R. 131/1986', tabelle: ['usufrutto_eta', 'parametri'],
+    campi: [{ id: 'pp', l: 'Valore della piena proprietà (€)', tipo: 'euro', val: '250.000,00' }, { id: 'tipo', l: 'Usufrutto', tipo: 'seg', opz: [['vita', 'Vitalizio'], ['termine', 'A termine']], val: 'vita' },
+      { id: 'eta', l: 'Età dell’usufruttuario', tipo: 'int', val: '68', mostra: v => v.tipo === 'vita' }, { id: 'anni', l: 'Durata in anni', tipo: 'int', val: '10', mostra: v => v.tipo === 'termine' }],
+    filtroRif: () => ({ parametri: 'usufrutto' }),
+    calcola(v) {
+      const pp = num(v.pp); if (!(pp > 0)) return { errore: 'Inserisci il valore della piena proprietà.' };
+      const tab = righe('usufrutto_eta').map(r => r.v).sort((a, b) => a.eta_da - b.eta_da), i = par('usufrutto', 'saggio') / 100; let perc, note = [];
+      if (v.tipo === 'vita') { const e = Math.round(num(v.eta)); const r = tab.find(x => e >= x.eta_da && e <= x.eta_a); if (!r) return { errore: 'Età fuori tabella (0–99).' }; perc = r.percentuale / 100; note.push({ t: `Età ${e}: usufrutto pari al ${nf(r.percentuale, 0)}% della piena proprietà (coefficiente ${nf(r.percentuale / 100 / i, 2)} al saggio del ${fmtP(i * 100)}).`, ok: 1 }); }
+      else { const n = Math.round(num(v.anni)); if (!(n > 0)) return { errore: 'Inserisci la durata.' }; perc = 1 - Math.pow(1 + i, -n); note.push({ t: `Valore attuale di una rendita pari al ${fmtP(i * 100)} della piena proprietà per ${n} anni.`, ok: 1 }); note.push({ t: 'L’usufrutto a termine non può valere più di quello vitalizio dell’usufruttuario.' }); }
+      return { k: 'Valore dell’usufrutto', v: fmtE(pp * perc), sub: `Nuda proprietà ${fmtE(pp * (1 - perc))}`, kv: [['Usufrutto', fmtP(perc * 100) + ' = ' + fmtE(pp * perc)], ['Nuda proprietà', fmtP((1 - perc) * 100) + ' = ' + fmtE(pp * (1 - perc))]], note,
+        dett: v.tipo === 'vita' ? { titolo: 'Percentuali per età', col: [{ l: 'Età' }, { l: 'Usufrutto', n: 1 }, { l: 'Nuda proprietà', n: 1 }], righe: tab.map(x => [`${x.eta_da}–${x.eta_a}`, fmtP(x.percentuale, 0), fmtP(100 - x.percentuale, 0)]), cls: tab.map(x => x.percentuale / 100 === perc ? 'hl' : '') } : null };
+    } },
+  { id: 'imposte_successione', cat: 'successioni', titolo: 'Imposte di successione', norma: 'D.Lgs. 346/1990', tabelle: ['successione_aliquote', 'parametri'],
+    campi: [{ id: 'quota', l: 'Valore netto ricevuto dal beneficiario (€)', tipo: 'euro', val: '1.400.000,00' }, { id: 'cat', l: 'Beneficiario', tipo: 'select', larga: 1, opz: () => righe('successione_aliquote').map(r => [r.id, r.v.descrizione]), val: 'linea_retta' },
+      { id: 'dis', l: 'Beneficiario con disabilità grave (L. 104/1992)', tipo: 'check', val: false },
+      { id: 'imm', l: 'Valore catastale degli immobili ricevuti (€)', tipo: 'euro', val: '180.000,00' }, { id: 'pc', l: 'Agevolazione prima casa', tipo: 'check', val: false }],
+    filtroRif: () => ({ parametri: 'successione' }),
+    calcola(v) {
+      const x = num(v.quota) || 0, r = righe('successione_aliquote').find(q => q.id === v.cat); if (!r) return { errore: 'Scegli il beneficiario.' };
+      const fr = v.dis ? par('successione', 'franchigia_disabili') : r.v.franchigia, imp = Math.max(0, x - fr) * r.v.aliquota / 100, im = num(v.imm) || 0;
+      let ipo = 0, cat = 0; if (im > 0) { if (v.pc) { ipo = cat = par('successione', 'fisso_prima_casa'); } else { const mn = par('successione', 'minimo_ipocat'); ipo = Math.max(mn, im * par('successione', 'ipotecaria') / 100); cat = Math.max(mn, im * par('successione', 'catastale') / 100); } }
+      return { k: 'Imposte dovute', v: fmtE(imp + ipo + cat), sub: r.v.descrizione, kv: [['Franchigia', fr ? fmtE(fr) : 'nessuna'], ['Base imponibile', fmtE(Math.max(0, x - fr))], ['Imposta di successione ' + fmtP(r.v.aliquota, 0), fmtE(imp)], ['Imposta ipotecaria', fmtE(ipo)], ['Imposta catastale', fmtE(cat)]],
+        note: [{ t: 'Calcolo per un singolo beneficiario. Le imposte ipotecaria e catastale si pagano una volta sugli immobili caduti in successione: indica il valore di quelli trasferiti.', ok: 1 }] };
+    } },
+  { id: 'parentela', cat: 'successioni', titolo: 'Grado di parentela', norma: 'artt. 74–78 c.c.', tabelle: [],
+    campi: [{ id: 'linea', l: 'Linea', tipo: 'seg', opz: [['retta', 'Retta'], ['coll', 'Collaterale']], val: 'coll', larga: 1 },
+      { id: 'a', l: v => v.linea === 'retta' ? 'Generazioni tra le due persone' : 'Generazioni dalla prima persona all’antenato comune', tipo: 'int', val: '2' },
+      { id: 'b', l: 'Generazioni dalla seconda persona all’antenato comune', tipo: 'int', val: '2', mostra: v => v.linea === 'coll' },
+      { id: 'aff', l: 'Affinità: il rapporto è con il coniuge del parente', tipo: 'check', val: false }],
+    calcola(v) {
+      const a = Math.max(0, Math.round(num(v.a)) || 0), b = v.linea === 'coll' ? Math.max(0, Math.round(num(v.b)) || 0) : 0; if (!a || (v.linea === 'coll' && !b)) return { errore: 'Inserisci il numero di generazioni.' };
+      const g = a + b, es = [['Genitore e figlio', 'retta', 1], ['Nonno e nipote (figlio del figlio)', 'retta', 2], ['Bisnonno e pronipote', 'retta', 3], ['Fratelli e sorelle', 'collaterale', 2], ['Zio e nipote (figlio del fratello)', 'collaterale', 3], ['Cugini primi', 'collaterale', 4], ['Prozio e pronipote', 'collaterale', 4], ['Figli di cugini primi', 'collaterale', 5], ['Cugini di secondo grado', 'collaterale', 6]];
+      const note = [{ t: v.linea === 'retta' ? 'In linea retta si contano le generazioni, escluso il capostipite (art. 76 c.c.).' : 'In linea collaterale si contano le generazioni risalendo all’antenato comune e discendendo all’altro parente, escluso l’antenato (art. 76 c.c.).', ok: 1 }];
+      if (v.aff) note.push({ t: 'Nell’affinità il grado è quello che lega il coniuge al proprio parente (art. 78 c.c.).' });
+      if (g > 6) note.push({ t: 'La legge non riconosce la parentela oltre il sesto grado (art. 77 c.c.).' });
+      return { k: v.aff ? 'Grado di affinità' : 'Grado di parentela', v: g + '° grado', sub: (v.aff ? 'Affini in linea ' : 'Parenti in linea ') + (v.linea === 'retta' ? 'retta' : 'collaterale'), kv: [['Linea', v.linea === 'retta' ? 'retta' : 'collaterale'], ['Grado', String(g)]], note,
+        dett: { titolo: 'Esempi', col: [{ l: 'Rapporto' }, { l: 'Linea' }, { l: 'Grado', n: 1 }], righe: es.map(x => [x[0], x[1], String(x[2])]), cls: es.map(x => x[2] === g && (x[1] === 'retta') === (v.linea === 'retta') ? 'hl' : '') } };
+    } },
+  /* ---------- PENALE ---------- */
+  { id: 'prescrizione_reati', cat: 'penale', titolo: 'Prescrizione del reato', norma: 'artt. 157–161 c.p.', tabelle: [],
+    campi: [{ id: 'tipo', l: 'Reato', tipo: 'seg', opz: [['delitto', 'Delitto'], ['contr', 'Contravvenzione']], val: 'delitto' }, { id: 'pena', l: 'Pena massima edittale (anni)', tipo: 'euro', val: '5', hint: 'Con le aggravanti a effetto speciale' },
+      { id: 'data', l: 'Data del fatto', tipo: 'data', val: '2019-04-12' }, { id: 'aum', l: 'Aumento per interruzioni', tipo: 'select', opz: [['0.25', 'Un quarto (ordinario)'], ['0.5', 'Metà (recidiva aggravata, art. 99 c. 2)'], ['0.6667', 'Due terzi (recidiva reiterata, art. 99 c. 4)'], ['1', 'Il doppio (abituali e professionali)']], val: '0.25', larga: 1 },
+      { id: 'dop', l: 'Termine raddoppiato (art. 157 c. 6)', tipo: 'check', val: false }, { id: 'sosp', l: 'Giorni di sospensione (artt. 159)', tipo: 'int', val: '0' }],
+    calcola(v) {
+      const p = num(v.pena), d = P(v.data), s = Math.max(0, Math.round(num(v.sosp)) || 0), au = parseFloat(v.aum); if (!(p > 0) || !d) return { errore: 'Inserisci la pena massima e la data del fatto.' };
+      let base = Math.max(p, v.tipo === 'delitto' ? 6 : 4); if (v.dop) base *= 2;
+      const mesi = Math.round(base * 12), mesiMax = Math.round(base * (1 + au) * 12), ord = add(addMonths(d, mesi), s), max = add(addMonths(d, mesiMax), s);
+      return { k: 'Prescrizione massima (con interruzioni)', v: cap(fL(max)), sub: `Termine ordinario: ${fL(ord)}`, kv: [['Termine base', `${nf(base, base % 1 ? 1 : 0)} anni`], ['Con interruzioni', `${nf(base * (1 + au), 2)} anni`], ['Sospensioni aggiunte', s + ' giorni']],
+        note: [{ t: `Il termine non può essere inferiore a ${v.tipo === 'delitto' ? 'sei anni per i delitti' : 'quattro anni per le contravvenzioni'} (art. 157 c. 1).`, ok: 1 }, { t: 'Verifica le cause di sospensione e le regole intertemporali (riforme 2017, 2019 e 2021) applicabili alla data del fatto; i reati puniti con l’ergastolo sono imprescrittibili.' }] };
+    } },
+  { id: 'aumenti_pena', cat: 'penale', titolo: 'Aumenti e riduzioni di pena', norma: 'artt. 63–69 e 132–134 c.p.', tabelle: [],
+    campi: [{ id: 'anni', l: 'Pena base: anni', tipo: 'int', val: '3' }, { id: 'mesi', l: 'Mesi', tipo: 'int', val: '0' }, { id: 'giorni', l: 'Giorni', tipo: 'int', val: '0' }, { id: 'multa', l: 'Multa o ammenda (€)', tipo: 'euro', val: '600' },
+      { id: 'ops', l: 'Operazioni, nell’ordine', tipo: 'lista', larga: 1, col: [{ k: 'op', l: 'Operazione', tipo: 'select', opz: [['riduzione', 'Riduzione'], ['aumento', 'Aumento']] }, { k: 'fr', l: 'Frazione (es. 1/3)', tipo: 'testo' }, { k: 'descr', l: 'Motivo', tipo: 'testo' }],
+        val: () => [{ op: 'aumento', fr: '1/3', descr: 'Aggravante comune' }, { op: 'riduzione', fr: '1/3', descr: 'Attenuanti generiche' }, { op: 'riduzione', fr: '1/3', descr: 'Rito abbreviato' }] }],
+    calcola(v) {
+      let gg = penaGiorni(Math.round(num(v.anni)) || 0, Math.round(num(v.mesi)) || 0, Math.round(num(v.giorni)) || 0), mu = Math.floor(num(v.multa) || 0);
+      if (!(gg > 0) && !(mu > 0)) return { errore: 'Inserisci la pena base.' };
+      const rr = [['Pena base', '', penaTxt(gg), mu ? fmtE(mu) : '']];
+      for (const o of (v.ops || [])) { const f = frazione(o.fr); if (!(f > 0)) continue; const s = o.op === 'aumento' ? 1 : -1; gg = Math.max(0, Math.floor(gg + s * gg * f)); mu = Math.max(0, Math.floor(mu + s * mu * f)); rr.push([(o.descr || (o.op === 'aumento' ? 'Aumento' : 'Riduzione')), (s > 0 ? '+ ' : '− ') + o.fr, penaTxt(gg), mu ? fmtE(mu) : '']); }
+      return { k: 'Pena finale', v: penaTxt(gg) + (mu ? ' e ' + fmtE(mu) : ''), sub: `${fmtI(gg)} giorni di pena detentiva`, kv: [['Detentiva', penaTxt(gg)], ['Pecuniaria', fmtE(mu)]],
+        note: [{ t: 'Calcolo con anno di 12 mesi e mese di 30 giorni; a ogni passaggio si eliminano le frazioni di giorno e di euro (art. 134 c.p.).', ok: 1 }],
+        dett: { titolo: 'Passaggi', col: [{ l: 'Operazione' }, { l: 'Frazione' }, { l: 'Pena detentiva' }, { l: 'Pena pecuniaria', n: 1 }], righe: rr, cls: rr.map((x, i) => i === rr.length - 1 ? 'hl' : '') } };
+    } },
+  { id: 'ragguaglio', cat: 'penale', titolo: 'Ragguaglio tra pene', norma: 'art. 135 c.p. · art. 56-quater L. 689/1981', tabelle: ['parametri'],
+    campi: [{ id: 'dir', l: 'Converti', tipo: 'seg', opz: [['det', 'Da detentiva a pecuniaria'], ['pec', 'Da pecuniaria a detentiva']], val: 'det', larga: 1 },
+      { id: 'gg', l: 'Giorni di pena detentiva', tipo: 'int', val: '90', mostra: v => v.dir === 'det' }, { id: 'euro', l: 'Pena pecuniaria (€)', tipo: 'euro', val: '5.000', mostra: v => v.dir === 'pec' },
+      { id: 'quota', l: 'Quota giornaliera per la pena pecuniaria sostitutiva (€)', tipo: 'euro', val: '50', mostra: v => v.dir === 'det' }],
+    filtroRif: () => ({ parametri: 'penale' }),
+    calcola(v) {
+      const R = par('penale', 'ragguaglio'), qm = par('penale', 'quota_min'), qM = par('penale', 'quota_max');
+      if (v.dir === 'det') { const g = Math.round(num(v.gg)); if (!(g > 0)) return { errore: 'Inserisci i giorni.' }; const q = Math.min(qM, Math.max(qm, num(v.quota) || qm));
+        return { k: 'Pena pecuniaria corrispondente', v: fmtE(g * R), sub: `${fmtI(g)} giorni × ${fmtE(R)}`, kv: [['Ragguaglio art. 135 c.p.', fmtE(g * R)], [`Sostitutiva a ${fmtE(q)} al giorno`, fmtE(g * q)]], note: [{ t: `Pena pecuniaria sostitutiva: quota giornaliera tra ${fmtE(qm)} e ${fmtE(qM)}, fissata dal giudice secondo le condizioni economiche del condannato.`, ok: 1 }] }; }
+      const e = num(v.euro); if (!(e > 0)) return { errore: 'Inserisci l’importo.' }; const g = Math.floor(e / R);
+      return { k: 'Pena detentiva corrispondente', v: penaTxt(g), sub: `${fmtE(e)} ÷ ${fmtE(R)} = ${fmtI(g)} giorni`, kv: [['Giorni', fmtI(g)]], note: [{ t: `Un giorno di pena detentiva equivale a ${fmtE(R)} (art. 135 c.p.); le frazioni inferiori a un giorno si trascurano.`, ok: 1 }] };
     } }
 ];
 function scagCiv(v) { if (v.ind) return v.ind; const x = num(v.val); if (!(x > 0)) return null; return SCAG_CIV.find(s => x <= s[0])[1]; }
 const TOOL = id => TOOLS.find(t => t.id === id);
-const CATS = [['termini', 'Termini'], ['interessi', 'Interessi'], ['compensi', 'Compensi'], ['spese', 'Spese'], ['tabelle', 'Tabelle di riferimento']];
+const CATS = [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi'], ['spese', 'Spese e atti'], ['successioni', 'Successioni'], ['penale', 'Penale'], ['tabelle', 'Tabelle di riferimento']];
 const ORIG = { automatico: 'Automatico', manuale: 'Corretto a mano', provvisorio: 'Provvisorio', iniziale: 'Caricamento iniziale' };
 const etichettaOrigine = r => r ? (ORIG[r.origine] || r.origine) : '';
 const badgeOrigine = r => `<span class="src src-${esc(r.origine)}">${esc(etichettaOrigine(r))}</span>`;
@@ -464,6 +886,14 @@ function campoHTML(c, v) {
   if (c.tipo === 'check') return `<label class="check"${dis ? ' style="opacity:.55"' : ''}><input type="checkbox" id="${id}"${v[c.id] ? ' checked' : ''}${dis}> ${L}</label>`;
   if (c.tipo === 'checks') { const o = opzioni(c, v); return `<div class="f larga" data-campo="${c.id}"><span class="lbl">${L}</span><div class="checks">${o.map(([k, l]) => `<label class="check"><input type="checkbox" data-fase="${esc(k)}"${!v[c.id] || v[c.id].has(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('') || '<span class="hint">Nessuna fase prevista per questa scelta.</span>'}</div></div>`; }
   const wrap = x => `<div class="f${c.larga ? ' larga' : ''}">${c.tipo === 'seg' ? `<span class="lbl" id="${id}-l">${L}</span>` : `<label for="${id}">${L}</label>`}${x}${hint}</div>`;
+  if (c.tipo === 'lista') {
+    const rows = v[c.id] || [];
+    const cella = (k, x, i) => k.tipo === 'select' ? `<select class="cell-in" data-k="${k.k}" aria-label="${esc(k.l)}" style="width:auto">${k.opz.map(([o, l]) => `<option value="${esc(o)}"${String(x) === o ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+      : k.tipo === 'data' ? `<input class="cell-in" type="date" data-k="${k.k}" aria-label="${esc(k.l)}" value="${esc(x || '')}" style="width:150px">`
+      : `<input class="cell-in${k.tipo === 'euro' ? ' n' : ''}" type="text" data-k="${k.k}" aria-label="${esc(k.l)}" value="${esc(x || '')}"${k.tipo === 'euro' ? ' inputmode="decimal"' : ' style="width:200px"'}>`;
+    return `<div class="f larga" data-lista="${c.id}"><span class="lbl">${L}</span><div class="tbl"><table><thead><tr>${c.col.map(k => `<th>${esc(k.l)}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r, i) => `<tr>${c.col.map(k => `<td>${cella(k, r[k.k], i)}</td>`).join('')}<td class="n"><button type="button" class="ic" data-lista-del="${c.id}" data-i="${i}" aria-label="Rimuovi la riga">${svg('i-del')}</button></td></tr>`).join('') || `<tr><td colspan="${c.col.length + 1}" class="vuoto">Nessuna riga.</td></tr>`}</tbody></table></div><div><button type="button" class="btn b-light b-sm" data-lista-add="${c.id}">+ Aggiungi riga</button></div></div>`;
+  }
+  if (c.tipo === 'testo') return wrap(`<input type="text" id="${id}" value="${esc(v[c.id])}"${dis}>`);
   if (c.tipo === 'data') return wrap(`<input type="date" id="${id}" value="${esc(v[c.id])}"${dis}>`);
   if (c.tipo === 'select') return wrap(`<select id="${id}"${dis}>${opzioni(c, v).map(([k, l]) => `<option value="${esc(k)}"${String(v[c.id]) === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
   if (c.tipo === 'seg') return wrap(`<div class="seg" role="group" aria-labelledby="${id}-l" id="${id}">${opzioni(c, v).map(([k, l]) => `<button type="button" data-v="${esc(k)}" aria-pressed="${String(v[c.id]) === String(k)}">${esc(l)}</button>`).join('')}</div>`);
@@ -472,6 +902,7 @@ function campoHTML(c, v) {
 function leggi(t, v) {
   t.campi.forEach(c => {
     const el = $('c-' + c.id);
+    if (c.tipo === 'lista') { const box = document.querySelector(`[data-lista="${c.id}"]`); if (box) v[c.id] = [...box.querySelectorAll('tbody tr')].filter(tr => tr.querySelector('[data-k]')).map(tr => { const o = {}; tr.querySelectorAll('[data-k]').forEach(i => o[i.dataset.k] = i.value); return o; }); return; }
     if (c.tipo === 'checks') { const box = document.querySelector(`[data-campo="${c.id}"]`); if (box) { const s = new Set(); box.querySelectorAll('input[data-fase]').forEach(i => { if (i.checked) s.add(i.dataset.fase); }); v[c.id] = s; } }
     else if (!el) return;
     else if (c.tipo === 'check') v[c.id] = el.checked;
@@ -512,16 +943,21 @@ function vistaTool(t) {
   campi.dataset.firma = '';
   campi.addEventListener('input', e => { const id = (e.target.id || '').replace(/^c-/, ''); if (e.target.type === 'text') { leggi(t, v); calcolaTool(t, v); } else ricalcola(id || null); });
   campi.addEventListener('change', e => { if (e.target.type !== 'text') return; ricalcola((e.target.id || '').replace(/^c-/, '')); });
-  campi.addEventListener('click', e => { const b = e.target.closest('.seg button'); if (!b) return; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); ricalcola(b.parentElement.id.replace(/^c-/, '')); });
+  campi.addEventListener('click', e => {
+    const ad = e.target.closest('[data-lista-add]'), de = e.target.closest('[data-lista-del]');
+    if (ad || de) { leggi(t, v); const k = (ad || de).dataset[ad ? 'listaAdd' : 'listaDel']; if (ad) v[k].push({}); else v[k].splice(+de.dataset.i, 1); disegnaCampi(t, v); calcolaTool(t, v); if (ad) { const r = campi.querySelectorAll(`[data-lista="${k}"] tbody tr`); const x = r[r.length - 1] && r[r.length - 1].querySelector('[data-k]'); if (x) x.focus(); } return; }
+    const b = e.target.closest('.seg button'); if (!b) return; b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); ricalcola(b.parentElement.id.replace(/^c-/, '')); });
   $('apri-rif').onclick = () => apriRiferimenti(t, v);
+  if (!t.tabelle.length) $('apri-rif').hidden = true;
   ricalcola(null);
 }
 const chev = () => `<button class="chev" type="button" aria-label="Chiudi o apri il pannello" data-chev>${svg('i-chev')}</button>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-chev]'); if (b) b.closest('.card').classList.toggle('chiuso'); });
 
 function calcolaTool(t, v) {
+  if (!t.tabelle.length) { $('refline').textContent = 'Calcolo basato sulle norme di legge, senza tabelle di riferimento.'; }
   const refs = t.tabelle.map(id => { const u = ultimoAgg(id), st = statoTab(id); return `${esc(T(id).titolo)}: agg. ${u ? fIso(u.data) : '—'}${st.warn ? ` <span class="badge bg-w">${esc(st.testo)}</span>` : ''}`; });
-  $('refline').innerHTML = 'Riferimenti: ' + refs.join(' · ');
+  if (t.tabelle.length) $('refline').innerHTML = 'Riferimenti: ' + refs.join(' · ');
   let R; try { R = t.calcola(v); } catch (err) { R = { errore: 'Calcolo non riuscito: ' + err.message }; }
   if (R.errore) { $('risultato').innerHTML = `<p class="errore">${esc(R.errore)}</p>`; $('dettaglio').innerHTML = ''; $('dett-n').textContent = ''; S.ultimo = null; return; }
   $('risultato').innerHTML = `<div class="big-k">${esc(R.k)}</div><div class="big">${esc(R.v)}</div>${R.sub ? `<div class="hint" style="color:var(--gray);margin-top:4px">${esc(R.sub)}</div>` : ''}
@@ -707,14 +1143,16 @@ function docTool() {
   const info = t.campi.filter(c => !(c.mostra && !c.mostra(v))).map(c => {
     let x = v[c.id];
     if (c.tipo === 'check') x = x ? 'Sì' : 'No';
+    else if (c.tipo === 'lista') x = (x || []).map(r => c.col.map(k => k.tipo === 'data' ? fIso(r[k.k]) : k.opz ? ((k.opz.find(o => o[0] === r[k.k]) || [0, r[k.k]])[1]) : (r[k.k] || '')).filter(Boolean).join(' ')).join('; ');
     else if (c.tipo === 'checks') x = opzioni(c, v).filter(o => x && x.has(o[0])).map(o => o[1]).join(', ');
+    else if (c.tipo === 'select' && x === '') return null;
     else if (c.tipo === 'select' || c.tipo === 'seg') { const o = opzioni(c, v).find(o => String(o[0]) === String(x)); x = o ? o[1] : x; }
     else if (c.tipo === 'data') x = fIso(x);
     return [lab(c, v), String(x == null ? '' : x)];
-  }).filter(r => r[1] !== '' && r[0] !== 'Termini ricorrenti');
+  }).filter(r => r && r[1] !== '' && r[0] !== 'Termini ricorrenti');
   const sez = [{ titolo: 'Risultato', col: [{ l: 'Voce' }, { l: 'Valore', n: 1 }], righe: [[R.k, R.v]].concat(R.sub ? [['', R.sub]] : []).concat(R.kv || []) }];
   if (R.dett) sez.push({ titolo: R.dett.titolo, col: R.dett.col, righe: R.dett.righe });
-  sez.push({ titolo: 'Tabelle di riferimento usate', col: [{ l: 'Tabella' }, { l: 'Fonte' }, { l: 'Ultimo aggiornamento' }, { l: 'Stato' }], righe: t.tabelle.map(id => { const u2 = ultimoAgg(id); return [T(id).titolo, T(id).fonte, u2 ? fIso(u2.data) + ' (' + (u2.utente || '') + ')' : '', statoTab(id).testo]; }) });
+  if (t.tabelle.length) sez.push({ titolo: 'Tabelle di riferimento usate', col: [{ l: 'Tabella' }, { l: 'Fonte' }, { l: 'Ultimo aggiornamento' }, { l: 'Stato' }], righe: t.tabelle.map(id => { const u2 = ultimoAgg(id); return [T(id).titolo, T(id).fonte, u2 ? fIso(u2.data) + ' (' + (u2.utente || '') + ')' : '', statoTab(id).testo]; }) });
   return { titolo: t.titolo, sottotitolo: t.norma, info, sezioni: sez, note: (R.note || []).map(n => n.t) };
 }
 function docTabella(id, rows) {
