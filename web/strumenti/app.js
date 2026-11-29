@@ -48,7 +48,7 @@ const fQuando = s => { if (!s) return ''; const [d, t] = String(s).split('T'); r
 function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 5000 : 2600); }
 
 /* ======================= stato e dati ======================= */
-const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, lei: {}, leiNome: {}, codici: null, cod: null, ultimo: null, vista: null, tabVista: null };
+const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, lei: {}, codici: null, cod: null, ultimo: null, vista: null, tabVista: null };
 const API = (document.body.dataset.api || 'api').replace(/\/$/, '');
 const CHIAVE_DEMO = 'strumenti-forensi-demo-v1';
 /* «utente»: strumenti in sola lettura; «gestione»: solo tabelle di riferimento, modificabili dal gestore */
@@ -697,57 +697,42 @@ const TOOLS = [
       return { k: 'Codice fiscale', v: cf, sub: `${v.cognome.trim()} ${v.nome.trim()} · nata/o il ${fS(d)} · luogo di nascita: ${L.nome}${L.prov ? ' (' + L.prov + ')' : ''}`,
         kv: [['Cognome', cg], ['Nome', nm], ['Anno e mese', String(y % 100).padStart(2, '0') + MESI_CF[d.getUTCMonth()] + ` (${MESI_IT[d.getUTCMonth()]} ${y})`], ['Giorno e sesso', String(gg).padStart(2, '0') + (v.sesso === 'F' ? ' (giorno + 40: femmina)' : ' (maschio)')], ['Luogo', `${L.codice} · ${L.nome}${L.prov ? ' (' + L.prov + ')' : ''}${L.estero ? ' · Stato estero' : ''}`], ['Carattere di controllo', cf[15]]], note };
     } },
-  { id: 'partita_iva', cat: 'verifiche', titolo: 'Verifica partita IVA e impresa', norma: 'art. 35 D.P.R. 633/1972 · VIES · GLEIF', tabelle: [],
+  { id: 'partita_iva', cat: 'verifiche', titolo: 'Verifica partita IVA', norma: 'art. 35 D.P.R. 633/1972 · VIES', tabelle: [],
     campi: [{ id: 'paese', l: 'Paese', tipo: 'select', opz: () => PAESI_IVA, val: 'IT' },
-      { id: 'piva', l: 'Partita IVA o codice fiscale dell’impresa', tipo: 'testo', val: '00484960588', hint: 'Anche con il prefisso del paese (es. IT00484960588).' },
-      { id: 'nome', l: 'Oppure cerca per denominazione', tipo: 'testo', val: '', larga: 1, hint: 'Ricerca nella banca dati pubblica dei codici LEI (almeno 3 lettere).' }],
+      { id: 'piva', l: 'Partita IVA', tipo: 'testo', val: '00484960588', hint: 'Anche con il prefisso del paese (es. IT00484960588).' }],
     calcola(v) {
-      let n = String(v.piva || '').toUpperCase().replace(/[\s.\-]/g, ''), paese = v.paese, nome = String(v.nome || '').trim();
+      let n = String(v.piva || '').toUpperCase().replace(/[\s.\-]/g, ''), paese = v.paese;
       if (/^[A-Z]{2}/.test(n) && PAESI_IVA.some(p => p[0] === n.slice(0, 2))) { paese = n.slice(0, 2); n = n.slice(2); }
-      if (!n && nome.length < 3) return { errore: 'Inserisci la partita IVA o almeno 3 lettere della denominazione.' };
-      const kv = [], note = []; let esito = 'Ricerca per denominazione', ok = null, dett = null;
-      if (n) {
-        kv.push(['Paese', (PAESI_IVA.find(p => p[0] === paese) || [paese, paese])[1]], ['Numero', paese + ' ' + n]);
-        esito = 'Formato da verificare nell’archivio VIES';
-        if (paese === 'IT') {
-          const c = controlloPIVA(n); ok = c.ok; esito = c.ok ? 'Formalmente corretta' : 'Non valida';
-          kv.push(['Cifra di controllo', c.cc === null ? '—' : `${n[10] || '—'} (attesa ${c.cc})`], ['Codice dell’ufficio', c.uff || '—']);
-          c.msg.forEach(t => note.push({ t, ok: c.ok ? 1 : 0 }));
-        } else note.push({ t: 'Per le partite IVA estere il controllo formale non è disponibile: valgono VIES e banca dati LEI.' });
-        const vr = S.vies[paese + n];
-        if (vr) {
-          if (vr.errore) note.push({ t: 'VIES: ' + vr.errore });
-          else kv.push(['VIES', vr.valido ? 'Attiva per operazioni intracomunitarie' : 'Non iscritta o non attiva nel VIES'], ['Denominazione (VIES)', vr.nome || '—'], ['Indirizzo (VIES)', vr.indirizzo || '—'], ['VIES verificato il', vr.data || '']);
-        }
-        if (ok !== false) {
-          const L = S.lei[paese + n];
-          if (!L) cercaLei(paese, n);
-          if (!L || L.stato === 'carico') kv.push(['Banca dati LEI', 'ricerca in corso…']);
-          else if (L.stato === 'errore') note.push({ t: 'Banca dati LEI non raggiungibile: ' + L.msg });
-          else if (L.stato === 'nessuno') kv.push(['Banca dati LEI', 'nessun codice LEI per questo numero']);
-          else {
-            kv.push(['Denominazione (LEI)', L.nome], ['Forma giuridica', L.forma || '—'], ['Stato dell’impresa', L.statoEnt === 'ACTIVE' ? 'attiva' : L.statoEnt === 'INACTIVE' ? 'non attiva' : (L.statoEnt || '—')],
-              ['Registro', (L.reg === 'RA000407' ? 'Registro delle imprese' : (L.reg || '—')) + (L.regN ? ', n. ' + L.regN : '')], ['Sede legale', L.sede || '—']);
-            if (L.dir && L.dir !== L.sede) kv.push(['Sede della direzione', L.dir]);
-            if (L.costituz) kv.push(['Costituzione', dRoma(L.costituz)]);
-            if (L.padre) kv.push(['Società controllante diretta', L.padre]);
-            if (L.figli && L.figli.n) kv.push(['Società controllate dirette', L.figli.n + ': ' + L.figli.nomi.join('; ') + (L.figli.n > L.figli.nomi.length ? '…' : '')]);
-            kv.push(['Codice LEI', L.lei], ['Stato del LEI', (STATI_LEI[L.statoLei] || L.statoLei) + (L.rinnovo ? ', rinnovo entro il ' + dRoma(L.rinnovo) : '')], ['Dati LEI aggiornati al', dRoma(L.agg)]);
-            if (L.statoLei === 'LAPSED') note.push({ t: 'Il codice LEI non è stato rinnovato: i dati potrebbero non essere aggiornati.' });
-          }
+      if (!n) return { errore: 'Inserisci la partita IVA.' };
+      const kv = [['Paese', (PAESI_IVA.find(p => p[0] === paese) || [paese, paese])[1]], ['Numero', paese + ' ' + n]], note = [];
+      let esito = 'Formato da verificare nell’archivio VIES', ok = null;
+      if (paese === 'IT') {
+        const c = controlloPIVA(n); ok = c.ok; esito = c.ok ? 'Formalmente corretta' : 'Non valida';
+        kv.push(['Cifra di controllo', c.cc === null ? '—' : `${n[10] || '—'} (attesa ${c.cc})`], ['Codice dell’ufficio', c.uff || '—']);
+        c.msg.forEach(t => note.push({ t, ok: c.ok ? 1 : 0 }));
+      } else note.push({ t: 'Per le partite IVA estere la pagina controlla solo l’esistenza nell’archivio VIES.' });
+      const viesK = paese + n, vr = S.vies[viesK];
+      if (vr) {
+        if (vr.errore) note.push({ t: 'VIES: ' + vr.errore });
+        else { kv.push(['VIES', vr.valido ? 'Attiva per operazioni intracomunitarie' : 'Non attiva nell’archivio VIES'], ['Denominazione (VIES)', vr.nome || '—'], ['Indirizzo (VIES)', vr.indirizzo || '—'], ['Verificata il', vr.data || '']); }
+      }
+      if (ok) {
+        const L = S.lei[paese + n];
+        if (!L) cercaLei(paese, n);
+        else if (L.stato === 'ok') {
+          kv.push(['Denominazione', L.nome], ['Forma giuridica', L.forma || '—'], ['Stato dell’impresa', L.statoEnt === 'ACTIVE' ? 'attiva' : L.statoEnt === 'INACTIVE' ? 'non attiva' : (L.statoEnt || '—')],
+            ['Registro', (L.reg === 'RA000407' ? 'Registro delle imprese' : (L.reg || '—')) + (L.regN ? ', n. ' + L.regN : '')], ['Sede legale', L.sede || '—']);
+          if (L.dir && L.dir !== L.sede) kv.push(['Sede della direzione', L.dir]);
+          if (L.costituz) kv.push(['Costituzione', dRoma(L.costituz)]);
+          if (L.padre) kv.push(['Società controllante diretta', L.padre]);
+          if (L.figli && L.figli.n) kv.push(['Società controllate dirette', L.figli.n + ': ' + L.figli.nomi.join('; ') + (L.figli.n > L.figli.nomi.length ? '…' : '')]);
+          kv.push(['Codice LEI', L.lei], ['Stato del LEI', (STATI_LEI[L.statoLei] || L.statoLei) + (L.rinnovo ? ', rinnovo entro il ' + dRoma(L.rinnovo) : '')], ['Dati LEI aggiornati al', dRoma(L.agg)]);
+          note.push({ t: 'Dati dell’impresa tratti dalla banca dati pubblica dei codici LEI (GLEIF).', ok: 1 });
+          if (L.statoLei === 'LAPSED') note.push({ t: 'Il codice LEI non è stato rinnovato: i dati potrebbero non essere aggiornati.' });
         }
       }
-      if (nome.length >= 3) {
-        const R = S.leiNome[paese + '|' + nome.toLowerCase()];
-        if (!R) cercaLeiNome(paese, nome);
-        if (!R || R.stato === 'carico') { if (!n) kv.push(['Ricerca', 'in corso…']); }
-        else if (R.stato === 'errore') note.push({ t: 'Ricerca per denominazione non riuscita: ' + R.msg });
-        else dett = { titolo: `Imprese con codice LEI per «${nome}» (${R.tot > R.righe.length ? 'prime ' + R.righe.length + ' di ' + R.tot : R.tot})`, col: [{ l: 'Denominazione' }, { l: 'Codice fiscale / n. registro' }, { l: 'Comune' }, { l: 'Stato' }, { l: 'Codice LEI' }], righe: R.righe };
-        if (!n) { esito = R && R.stato === 'ok' ? R.tot + ' imprese trovate' : 'Ricerca per denominazione'; }
-      }
-      note.push({ t: 'La banca dati LEI (GLEIF) è pubblica e gratuita ma contiene solo le imprese con codice LEI, di solito società di capitali: le ditte individuali e molte piccole imprese non ci sono.' });
-      note.push({ t: 'Per sapere se la partita IVA è attiva in Italia e chi ne è titolare usa la verifica dell’Agenzia delle Entrate: il numero viene copiato e basta incollarlo.' });
-      return { k: 'Esito', v: esito, sub: n ? paese + ' ' + n : 'Denominazione: ' + nome, kv, note, dett, extra: (n ? viesBox(paese, n, S.vies[paese + n]) : '') + linkVerifiche(paese, n, nome) };
+      note.push({ t: 'Il controllo formale verifica la cifra di controllo, non che la partita IVA sia attiva. L’Agenzia delle Entrate offre la verifica ufficiale sul proprio sito.' });
+      return { k: 'Esito', v: esito, sub: paese + ' ' + n, kv, note, extra: viesBox(paese, n, vr) };
     } },
   { id: 'iban', cat: 'verifiche', titolo: 'Verifica IBAN', norma: 'ISO 13616', tabelle: [],
     campi: [{ id: 'iban', l: 'IBAN', tipo: 'testo', val: 'IT60 X054 2811 1010 0000 0123 456', larga: 1 }],
@@ -966,8 +951,7 @@ function controlloPIVA(n) {
 }
 const PAESI_IVA = [['IT', 'Italia'], ['AT', 'Austria'], ['BE', 'Belgio'], ['BG', 'Bulgaria'], ['CY', 'Cipro'], ['HR', 'Croazia'], ['DK', 'Danimarca'], ['EE', 'Estonia'], ['FI', 'Finlandia'], ['FR', 'Francia'], ['DE', 'Germania'], ['EL', 'Grecia'], ['IE', 'Irlanda'], ['XI', 'Irlanda del Nord'], ['LV', 'Lettonia'], ['LT', 'Lituania'], ['LU', 'Lussemburgo'], ['MT', 'Malta'], ['NL', 'Paesi Bassi'], ['PL', 'Polonia'], ['PT', 'Portogallo'], ['CZ', 'Repubblica Ceca'], ['RO', 'Romania'], ['SK', 'Slovacchia'], ['SI', 'Slovenia'], ['ES', 'Spagna'], ['SE', 'Svezia'], ['HU', 'Ungheria']];
 function viesBox(paese, n, vr) {
-  const sito = 'https://ec.europa.eu/taxation_customs/vies/#/vat-validation';
-  if (S.modo !== 'server') return `<p class="hint" style="margin-top:10px">Verifica nell’archivio europeo VIES: <a href="${sito}" target="_blank" rel="noopener">apri il sito della Commissione europea</a>. Dalla versione installata sul server la verifica si fa direttamente da qui.</p>`;
+  if (S.modo !== 'server') return '';
   return `<div style="margin-top:10px"><button class="btn b-info b-sm" type="button" data-vies="${esc(paese)}|${esc(n)}">${svg('i-sync')}${vr ? 'Verifica di nuovo nel VIES' : 'Verifica nell’archivio VIES'}</button></div>`;
 }
 document.addEventListener('click', async e => {
@@ -1007,38 +991,12 @@ async function cercaLei(paese, n) {
   } catch (err) { S.lei[key] = { stato: 'errore', msg: err.message }; }
   ricalcolaVista();
 }
-let attesaNome = null;
-function cercaLeiNome(paese, nome) {
-  const key = paese + '|' + nome.toLowerCase(); clearTimeout(attesaNome);
-  attesaNome = setTimeout(async () => {
-    if (S.leiNome[key]) return; S.leiNome[key] = { stato: 'carico' };
-    try {
-      const j = await gleif(`/lei-records?filter[fulltext]=${encodeURIComponent(nome)}&filter[entity.legalAddress.country]=${paeseGl(paese)}&page[size]=25`);
-      S.leiNome[key] = { stato: 'ok', tot: j ? j.meta.pagination.total : 0, righe: (j ? j.data : []).map(x => { const e = x.attributes.entity; return [e.legalName.name, e.registeredAs || '—', e.legalAddress ? e.legalAddress.city : '', e.status === 'ACTIVE' ? 'attiva' : e.status === 'INACTIVE' ? 'non attiva' : (e.status || ''), x.attributes.lei]; }) };
-    } catch (err) { S.leiNome[key] = { stato: 'errore', msg: err.message }; }
-    ricalcolaVista();
-  }, 600);
-}
-const VERIFICHE = [
-  { t: 'Agenzia delle Entrate', d: 'attività e titolare', url: 'https://telemanagrafici.agenziaentrate.gov.it/VerificaPIVA/Scegli.do?parameter=verificaPiva', solo: 'IT' },
-  { t: 'Registro imprese', d: 'dati camerali di base', url: 'https://www.registroimprese.it/', solo: 'IT' },
-  { t: 'INI-PEC', d: 'PEC dell’impresa', url: 'https://www.inipec.gov.it/cerca-pec', solo: 'IT' },
-  { t: 'Portale europeo e-Justice', d: 'registri UE', url: 'https://e-justice.europa.eu/topics/registers-business-insolvency-land/business-registers-search-company-eu/general-information-find-company_it' }];
-function linkVerifiche(paese, n, nome) {
-  const val = n ? (paese === 'IT' ? n : paese + n) : nome;
-  return `<div class="verifiche-man"><div class="hint">Verifiche manuali gratuite: ${n ? 'il numero viene copiato' : 'la denominazione viene copiata'}, poi si incolla nel modulo che si apre.</div><div class="vm-btns">${VERIFICHE.filter(x => !x.solo || x.solo === paese).map(x => `<a class="btn b-light b-sm" href="${x.url}" target="_blank" rel="noopener" data-copia="${esc(val)}">${esc(x.t)}<small>${esc(x.d)}</small></a>`).join('')}</div></div>`;
-}
-document.addEventListener('click', e => {
-  const a = e.target.closest('[data-copia]'); if (!a) return;
-  const v = a.dataset.copia; if (!v) return;
-  try { navigator.clipboard.writeText(v).then(() => toast('Copiato: ' + v + ' — incollalo nel modulo'), () => toast('Copia non riuscita: scrivi ' + v, true)); } catch (x) { toast('Copia non riuscita: scrivi ' + v, true); }
-});
 function mod97(s) { let r = 0; for (const ch of s) { const v = /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55); for (const d of v) r = (r * 10 + +d) % 97; } return r; }
 const IBAN_LUNGHEZZE = { AD: 24, AE: 23, AL: 28, AT: 20, AZ: 28, BA: 20, BE: 16, BG: 22, BH: 22, BR: 29, BY: 28, CH: 21, CR: 22, CY: 28, CZ: 24, DE: 22, DK: 18, DO: 28, EE: 20, EG: 29, ES: 24, FI: 18, FO: 18, FR: 27, GB: 22, GE: 22, GI: 23, GL: 18, GR: 27, GT: 28, HR: 21, HU: 28, IE: 22, IL: 23, IQ: 23, IS: 26, IT: 27, JO: 30, KW: 30, KZ: 20, LB: 28, LC: 32, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MD: 24, ME: 22, MK: 19, MR: 27, MT: 31, MU: 30, NL: 18, NO: 15, PK: 24, PL: 28, PS: 29, PT: 25, QA: 29, RO: 24, RS: 22, SA: 24, SC: 31, SE: 24, SI: 19, SK: 24, SM: 27, ST: 25, SV: 28, TL: 23, TN: 24, TR: 26, UA: 29, VA: 22, VG: 24, XK: 20 };
 const NOMI_PAESI = Object.assign(Object.fromEntries(PAESI_IVA), { GR: 'Grecia', CH: 'Svizzera', GB: 'Regno Unito', SM: 'San Marino', VA: 'Città del Vaticano', MC: 'Monaco', NO: 'Norvegia', LI: 'Liechtenstein', IS: 'Islanda', AL: 'Albania', RS: 'Serbia', TR: 'Turchia', UA: 'Ucraina' });
 function scagCiv(v) { if (v.ind) return v.ind; const x = num(v.val); if (!(x > 0)) return null; return SCAG_CIV.find(s => x <= s[0])[1]; }
 const TOOL = id => TOOLS.find(t => t.id === id);
-const META = {"termini": ["ic-termini", "Scadenze in avanti e a ritroso"], "giorni": ["ic-giorni", "Anche liberi e lavorativi"], "impugnazioni": ["ic-impugnazioni", "Civile, amministrativo, tributario"], "interessi": ["ic-interessi", "Anche con acconti"], "moratori": ["ic-moratori", "BCE + 8 punti"], "rivalutazione": ["ic-rivalutazione", "Indice FOI con interessi"], "devalutazione": ["ic-devalutazione", "Valore a un’altra data"], "istat": ["ic-istat", "Canoni e assegni periodici"], "civile": ["ic-civile", "D.M. 55/2014, per fasi"], "stragiudiziale": ["ic-stragiudiziale", "Tabella 25"], "penale": ["ic-penale", "Tabella 15, per fasi"], "fattura": ["ic-fattura", "Diretta e scorporo"], "contributo": ["ic-contributo", "Civile, amministrativo, tributario"], "quote_ereditarie": ["ic-quote", "Legittima e riserva"], "usufrutto": ["ic-usufrutto", "Vitalizio e a termine"], "codice_fiscale": ["ic-cf", "Calcolo e decodifica"], "partita_iva": ["ic-piva", "VIES, banca dati LEI, verifiche"], "iban": ["ic-iban", "Controllo formale, ABI e CAB"], "registro": ["ic-registro", "Sentenze, compravendite, locazioni"]};
+const META = {"termini": ["ic-termini", "Scadenze in avanti e a ritroso"], "giorni": ["ic-giorni", "Anche liberi e lavorativi"], "impugnazioni": ["ic-impugnazioni", "Civile, amministrativo, tributario"], "interessi": ["ic-interessi", "Anche con acconti"], "moratori": ["ic-moratori", "BCE + 8 punti"], "rivalutazione": ["ic-rivalutazione", "Indice FOI con interessi"], "devalutazione": ["ic-devalutazione", "Valore a un’altra data"], "istat": ["ic-istat", "Canoni e assegni periodici"], "civile": ["ic-civile", "D.M. 55/2014, per fasi"], "stragiudiziale": ["ic-stragiudiziale", "Tabella 25"], "penale": ["ic-penale", "Tabella 15, per fasi"], "fattura": ["ic-fattura", "Diretta e scorporo"], "contributo": ["ic-contributo", "Civile, amministrativo, tributario"], "quote_ereditarie": ["ic-quote", "Legittima e riserva"], "usufrutto": ["ic-usufrutto", "Vitalizio e a termine"], "codice_fiscale": ["ic-cf", "Calcolo e decodifica"], "partita_iva": ["ic-piva", "Controllo e archivio VIES"], "iban": ["ic-iban", "Controllo formale, ABI e CAB"], "registro": ["ic-registro", "Sentenze, compravendite, locazioni"]};
 TOOLS.forEach(t => { const m = META[t.id]; if (m) { t.icona = m[0]; t.descr = m[1]; } });
 
 const CATS = MODO === 'gestione' ? [['tabelle', 'Tabelle di riferimento']] : [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi e spese'], ['verifiche', 'Verifiche']];
