@@ -43,19 +43,46 @@ public class Archivio {
         Map<String, Object> iniziali = datiIniziali == null ? null : Json.oggetto(leggiTutto(datiIniziali));
         if (Files.exists(fileTabelle)) {
             dati = Json.oggetto(new String(Files.readAllBytes(fileTabelle), StandardCharsets.UTF_8));
-            // tabelle nuove introdotte da una versione successiva della pagina
-            if (iniziali != null) {
-                Map<String, Object> mie = tabelle(), nuove = (Map<String, Object>) iniziali.get("tabelle");
-                boolean cambiato = false;
-                for (Map.Entry<String, Object> e : nuove.entrySet()) if (!mie.containsKey(e.getKey())) { mie.put(e.getKey(), e.getValue()); cambiato = true; }
-                if (cambiato) salva();
-            }
+            if (iniziali != null && allinea((Map<String, Object>) iniziali.get("tabelle"))) salva();
         } else {
             if (iniziali == null) throw new IOException("Manca il file dei dati iniziali");
             dati = iniziali;
             salva();
             LOG.info("Strumenti forensi: creato l'archivio delle tabelle in " + fileTabelle);
         }
+    }
+
+    /**
+     * Allinea l'archivio a una versione nuova della pagina: aggiunge le tabelle e le righe nuove, aggiorna la struttura
+     * (titolo, fonte, colonne…) e rimuove le tabelle non più usate. I valori e le correzioni delle righe esistenti restano.
+     */
+    private boolean allinea(Map<String, Object> nuove) {
+        Map<String, Object> mie = tabelle();
+        boolean cambiato = false;
+        for (Iterator<String> it = mie.keySet().iterator(); it.hasNext(); ) {
+            String id = it.next();
+            if (!nuove.containsKey(id)) { it.remove(); cambiato = true; LOG.info("Strumenti forensi: rimossa la tabella non piu' usata " + id); }
+        }
+        for (Map.Entry<String, Object> e : nuove.entrySet()) {
+            Map<String, Object> n = (Map<String, Object>) e.getValue(), m = (Map<String, Object>) mie.get(e.getKey());
+            if (m == null) { mie.put(e.getKey(), n); cambiato = true; continue; }
+            for (Map.Entry<String, Object> k : n.entrySet()) {
+                if (k.getKey().equals("righe")) continue;
+                if (!Json.scrivi(k.getValue()).equals(Json.scrivi(m.get(k.getKey())))) { m.put(k.getKey(), k.getValue()); cambiato = true; }
+            }
+            List<Map<String, Object>> righe = (List<Map<String, Object>>) m.get("righe");
+            java.util.Set<String> previste = new java.util.HashSet<String>();
+            for (Map<String, Object> r : (List<Map<String, Object>>) n.get("righe")) previste.add(String.valueOf(r.get("id")));
+            // righe di partenza non più previste: rimosse; quelle aggiunte o corrette a mano restano
+            for (Iterator<Map<String, Object>> it = righe.iterator(); it.hasNext(); ) {
+                Map<String, Object> r = it.next();
+                if ("iniziale".equals(r.get("origine")) && !previste.contains(String.valueOf(r.get("id")))) { it.remove(); cambiato = true; }
+            }
+            for (Map<String, Object> r : (List<Map<String, Object>>) n.get("righe")) {
+                if (trova(righe, String.valueOf(r.get("id"))) == null) { righe.add(r); cambiato = true; }
+            }
+        }
+        return cambiato;
     }
 
     private static String leggiTutto(InputStream in) throws IOException {

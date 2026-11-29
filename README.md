@@ -1,17 +1,15 @@
 # Strumenti forensi per GSL
 
-Pagina con 34 calcolatori per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
+Pagina con 15 calcolatori per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
 
 Ogni strumento ha il pulsante **Riferimenti**, che apre una finestra per correggere le sole tabelle usate da quello strumento. La scheda **Tabelle di riferimento** raccoglie tutte le tabelle, con stato, registro delle modifiche ed esportazione in PDF, DOCX e XLSX.
 
 | Categoria | Strumenti |
 |---|---|
-| Termini | Termini processuali, giorni tra due date, impugnazioni (civile, amministrativo, tributario), memorie e udienze (rito ordinario, decisione, semplificato, famiglia, appello, vecchio rito), termini delle esecuzioni, termini della CTU, prescrizione dei diritti |
-| Interessi e rivalutazione | Interessi legali, moratori, in corso di causa (art. 1284 c. 4), con acconti (art. 1194); rivalutazione e devalutazione ISTAT; aggiornamento del canone di locazione; assegni periodici rivalutati |
-| Compensi | Giudiziale civile, stragiudiziale, penale, preventivo scritto, fattura, spese di trasferta, CTU, curatore, delegato alle vendite |
-| Spese e atti | Fattura avvocato, contributo unificato, pignorabilità di stipendi e pensioni, requisito di reddito per il gratuito patrocinio |
-| Successioni | Quote ereditarie (legittima e riserva), usufrutto e nuda proprietà, imposte di successione, grado di parentela |
-| Penale | Prescrizione del reato, aumenti e riduzioni di pena, ragguaglio tra pene |
+| Termini | Termini processuali, giorni tra due date (anche liberi), impugnazioni civili, amministrative e tributarie |
+| Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
+| Compensi | Giudiziale civile, stragiudiziale e penale (variazione percentuale per fase, parti e controparti, voci fiscali modificabili, preventivo scritto facoltativo), proforma di fattura, contributo unificato civile, amministrativo e tributario |
+| Successioni | Quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 
 ## Contenuto del repository
 
@@ -82,7 +80,7 @@ Se serve un proxy, si imposta nella JVM di Tomcat con `-Dhttps.proxyHost=… -Dh
 | Tasso legale | Manuale; a dicembre la pagina ricorda di inserire il nuovo tasso | D.M. MEF |
 | Parametri forensi civili, stragiudiziali e penali | Manuale | D.M. 55/2014 agg. D.M. 147/2022 |
 | Contributo unificato, aliquote fattura, festività, sospensione feriale | Manuale | Norme indicate in ciascuna tabella |
-| Termini di legge, prescrizioni, parametri vari (assegno sociale, CTU, curatore, delegati, pene, usufrutto, successioni), soglie del gratuito patrocinio, scaglioni del curatore, compensi dei delegati, aliquote di successione, usufrutto per età | Manuale; l'assegno sociale va aggiornato ogni gennaio | Norme indicate in ciascuna tabella |
+| Termini di impugnazione, usufrutto per età e saggio | Manuale | Norme indicate in ciascuna tabella |
 
 Regole:
 
@@ -96,7 +94,11 @@ File nella cartella dei dati:
 - `registro.jsonl`: una modifica per riga, mai riscritto;
 - `backup/tabelle-AAAAMMGG.json`: una copia al giorno, al primo salvataggio, conservata per 30 giorni.
 
-Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. Se una versione successiva della pagina aggiunge tabelle nuove, vengono aggiunte senza toccare quelle esistenti.
+Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio l'archivio si allinea alla versione della pagina installata:
+
+- aggiunge le tabelle e le righe nuove e aggiorna la struttura delle tabelle (titoli, fonti, colonne);
+- toglie le tabelle non più usate e le righe di partenza non più previste;
+- conserva sempre i valori modificati, le righe aggiunte a mano e il registro.
 
 ## Servizi (`/webapp/strumenti/api/…`, JSON)
 
