@@ -58,6 +58,19 @@
   <param-value></param-value>
 </context-param>
 
+<!-- CAP con Openapi Geocoding (facoltativo). Il token NON va scritto qui: si mette nella variabile d'ambiente
+     STRUMENTI_OPENAPI_TOKEN di Tomcat oppure in un file di testo (predefinito: openapi-token.txt nella cartella dei dati).
+     Il token deve avere l'autorizzazione POST:geocoding.openapi.it/geocode. Raggiunto il limite mensile, la pagina usa OpenStreetMap. -->
+<context-param>
+  <param-name>strumenti.openapi.fileToken</param-name>
+  <param-value></param-value>
+</context-param>
+<context-param>
+  <!-- Richieste al mese da non superare (il piano gratuito di Openapi ne comprende 1000; oltre sono a pagamento) -->
+  <param-name>strumenti.openapi.limiteMensile</param-name>
+  <param-value>1000</param-value>
+</context-param>
+
 <listener>
   <listener-class>it.gsl.strumenti.Avvio</listener-class>
 </listener>

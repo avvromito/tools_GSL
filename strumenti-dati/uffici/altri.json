@@ -1,0 +1,18 @@
+{
+  "tar": {
+    "fonte": "L. 6/12/1971 n. 1034, art. 1 (TAR con sede nel capoluogo di regione); D.P.R. 18/04/1975 n. 277, tabella (sezioni staccate); sezione staccata di Latina per le province di Latina e Frosinone; Tribunale regionale di giustizia amministrativa di Trento e sezione autonoma di Bolzano",
+    "sezioni": {"Brescia": ["Brescia", "Bergamo", "Cremona", "Mantova"], "Parma": ["Parma", "Piacenza", "Reggio Emilia"], "Pescara": ["Pescara", "Chieti"], "Salerno": ["Salerno", "Avellino"], "Lecce": ["Lecce", "Brindisi", "Taranto"], "Reggio Calabria": ["Reggio Calabria"], "Catania": ["Catania", "Enna", "Messina", "Ragusa", "Siracusa"], "Latina": ["Latina", "Frosinone"]}
+  },
+  "capoluoghi": {"Piemonte": "Torino", "Valle d'Aosta/Vallée d'Aoste": "Aosta", "Lombardia": "Milano", "Trentino-Alto Adige/Südtirol": "Trento", "Veneto": "Venezia", "Friuli-Venezia Giulia": "Trieste", "Liguria": "Genova", "Emilia-Romagna": "Bologna", "Toscana": "Firenze", "Umbria": "Perugia", "Marche": "Ancona", "Lazio": "Roma", "Abruzzo": "L'Aquila", "Molise": "Campobasso", "Campania": "Napoli", "Puglia": "Bari", "Basilicata": "Potenza", "Calabria": "Catanzaro", "Sicilia": "Palermo", "Sardegna": "Cagliari"},
+  "imprese": {
+    "fonte": "D.Lgs. 27/06/2003 n. 168, artt. 1 e 4",
+    "distretti_propri": ["Brescia", "Catania", "Bolzano"],
+    "valle_aosta": "Torino",
+    "estere": {"Bari": ["Bari", "Lecce", "Taranto", "Potenza"], "Cagliari": ["Cagliari", "Sassari"], "Catania": ["Caltanissetta", "Catania", "Catanzaro", "Messina", "Palermo", "Reggio Calabria"], "Genova": ["Bologna", "Genova"], "Milano": ["Brescia", "Milano"], "Napoli": ["Campobasso", "Napoli", "Salerno"], "Roma": ["Ancona", "Firenze", "L'Aquila", "Perugia", "Roma"], "Torino": ["Torino"], "Venezia": ["Trieste", "Venezia"], "Trento": ["Trento"], "Bolzano": ["Bolzano"]},
+    "antitrust": {"Milano": ["Brescia", "Milano", "Bologna", "Genova", "Torino", "Trieste", "Venezia", "Trento", "Bolzano"], "Roma": ["Ancona", "Firenze", "L'Aquila", "Perugia", "Roma", "Cagliari", "Sassari"], "Napoli": ["Campobasso", "Napoli", "Salerno", "Bari", "Lecce", "Taranto", "Potenza", "Caltanissetta", "Catania", "Catanzaro", "Messina", "Palermo", "Reggio Calabria"]}
+  },
+  "usi_civici": {
+    "fonte": "Ministero della giustizia, glossario: commissari per la liquidazione degli usi civici (L. 16/06/1927 n. 1766); reclamo alla Corte d'appello di Roma, sezione specializzata usi civici (per la Sicilia, Corte d'appello di Palermo)",
+    "sedi": {"Torino": ["Piemonte", "Liguria", "Valle d'Aosta/Vallée d'Aoste"], "Milano": ["Lombardia"], "Venezia": ["Veneto"], "Trento": ["Trentino-Alto Adige/Südtirol"], "Trieste": ["Friuli-Venezia Giulia"], "Bologna": ["Emilia-Romagna", "Marche"], "Roma": ["Lazio", "Toscana", "Umbria"], "L'Aquila": ["Abruzzo"], "Napoli": ["Campania", "Molise"], "Bari": ["Puglia"], "Potenza": ["Basilicata"], "Catanzaro": ["Calabria"], "Palermo": ["Sicilia"], "Cagliari": ["Sardegna"]}
+  }
+}

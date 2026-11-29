@@ -774,6 +774,7 @@ const TOOLS = [
       kv.push([trib.length > 1 ? 'Tribunali' : 'Tribunale', trib.join(' · ') || '—']);
       if (rec && rec.p && rec.l && rec.l.length && !integ) kv.push(['Per la tabella di legge', rec.l.map(i => U[i]).join(' · ')]);
       kv.push( [gdp.length > 1 ? 'Giudici di pace' : 'Giudice di pace', gdp.join(' · ') || '—'], [corti.length > 1 ? 'Corti d’appello' : 'Corte d’appello', corti.join(' · ') || '—']);
+      if (rec && K.altri && !integ) altriUffici(K, rec, cm, kv, note);
       if (trib.length > 1 || gdp.length > 1) note.push({ t: rec && rec.s ? 'Comune costituito con territori di più comuni: la competenza resta quella del comune di provenienza del territorio. Verifica in quale parte si trova il luogo che interessa.' : 'Il comune è diviso tra più uffici: verifica in quale parte si trova il luogo che interessa.' });
       else if (rec && rec.s) note.push({ t: 'Comune nato da fusione o scorporo dopo la riforma: la competenza è ricavata dai comuni di origine, che la legge lascia invariata.', ok: 1 });
       if (rec && rec.p) note.push({ t: K.nota_proroga });
@@ -782,7 +783,7 @@ const TOOLS = [
       note.push({ t: 'Per i giudici di pace verificare eventuali decreti ministeriali più recenti: le correzioni si inseriscono nella tabella «Competenza territoriale: integrazioni».' });
       return { k: trib.length > 1 ? 'Tribunali competenti' : 'Tribunale competente', v: trib.length ? trib.map(t => t.replace(/ \(.*$/, '')).join(' · ') : '—', sub: etichettaLuogo(cm), kv, note };
     } },
-  { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'Wikidata · OpenStreetMap', tabelle: [],
+  { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'Wikidata · Openapi · OpenStreetMap', tabelle: [],
     campi: [{ id: 'comune', l: 'Comune', tipo: 'testo', val: 'Casal Velino (SA)', lista: 'dl-comuni', larga: 1 },
       { id: 'via', l: 'Via e numero civico', tipo: 'testo', val: '', larga: 1, hint: 'Il comune ha CAP diversi per zona: indica la via e il numero civico.', mostra: v => { const i = capComune(v.comune); return !!i && (i.zona || !i.dati); } }],
     calcola(v) {
@@ -804,10 +805,12 @@ const TOOLS = [
       if (!via) return { k: 'CAP', v: '—', sub: etichettaLuogo(i.luogo), kv: kvz, note: [{ t: i.zona ? 'In questo comune il CAP cambia secondo la zona: indica via e numero civico.' : 'CAP del comune non disponibile: indica via e numero civico.' }, fW] };
       if (!R) return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [{ t: 'Premi «Cerca il CAP»: la ricerca parte solo su richiesta.', ok: 1 }, fO], extra: btn };
       if (R.stato === 'carico') return { k: 'CAP', v: 'Ricerca in corso…', sub: via + ', ' + com, kv: kvz, note: [fO] };
-      if (R.stato === 'errore') return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [{ t: 'Ricerca non riuscita: ' + R.msg }, fO], extra: btn };
-      if (!R.ris.length) return { k: 'CAP', v: 'Non trovato', sub: via + ', ' + com, kv: kvz, note: [{ t: 'Indirizzo non trovato: controlla la via o prova senza numero civico.' }, fO], extra: btn };
+      if (R.stato === 'errore') return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Ricerca non riuscita: ' + R.msg }, fO].filter(Boolean), extra: btn };
+      if (!R.ris.length) return { k: 'CAP', v: 'Non trovato', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Indirizzo non trovato: controlla la via o prova senza numero civico.' }, fO].filter(Boolean), extra: btn };
       const nomeCom = normNome(i.luogo.nome), nel = R.ris.filter(r => normNome(r.comune) === nomeCom), lista = nel.length ? nel : R.ris;
-      const p = lista[0], caps = [...new Set(lista.map(r => r.cap).filter(Boolean))], note = [fO];
+      const fR = R.fonte === 'openapi' ? { t: `CAP per indirizzo: Openapi Geocoding (dati HERE, Google Maps o OpenStreetMap). Ricerche gratuite usate questo mese: ${R.usate} di ${R.limite}.` } : fO;
+      const p = lista[0], caps = [...new Set(lista.map(r => r.cap).filter(Boolean))], note = [fR];
+      if (R.avviso) note.unshift({ t: R.avviso });
       if (!nel.length) note.unshift({ t: 'Nessun risultato nel comune indicato: quelli mostrati sono in comuni vicini. Controlla la via o il comune.' });
       if (!p.civico) note.unshift({ t: 'Numero civico non trovato: il CAP è quello della via. Una via lunga può avere più CAP.' });
       if (caps.length > 1) note.unshift({ t: 'Ci sono più risultati con CAP diversi: controlla l’indirizzo nel dettaglio.' });
@@ -1084,6 +1087,44 @@ function capComune(testo) {
   const dati = D.comuni[cod];
   return { luogo: L.r, oggi, dati, zona: !!(dati && dati.z) };
 }
+/* uffici ricavati dal circondario, dal distretto, dalla provincia o dalla regione del comune */
+const ART_REG = { Piemonte: 'del Piemonte', "Valle d'Aosta": "della Valle d'Aosta", Lombardia: 'della Lombardia', Veneto: 'del Veneto', 'Friuli-Venezia Giulia': 'del Friuli-Venezia Giulia', Liguria: 'della Liguria', 'Emilia-Romagna': "dell'Emilia-Romagna", Toscana: 'della Toscana', Umbria: "dell'Umbria", Marche: 'delle Marche', Lazio: 'del Lazio', Abruzzo: "dell'Abruzzo", Molise: 'del Molise', Campania: 'della Campania', Puglia: 'della Puglia', Basilicata: 'della Basilicata', Calabria: 'della Calabria', Sicilia: 'della Sicilia', Sardegna: 'della Sardegna' };
+function altriUffici(K, rec, cm, kv, note) {
+  const A = K.altri, U = K.uffici, uniq = a => [...new Set(a.filter(Boolean))], j = a => uniq(a).join(' · ') || '—';
+  const tt = rec.t.length ? rec.t : [], corti = [...new Set(tt.map(i => K.corte[i]).filter(x => x !== undefined))];
+  const perLegge = i => (rec.p && rec.l && rec.l.length ? rec.l : [i]);   // tribunali in proroga: uffici della tabella di legge
+  const da = (mappa, i) => mappa[i] || perLegge(i).map(x => mappa[x]).find(Boolean) || '';
+  const dist = corti.map(c => A.dist[c]).filter(Boolean), citta = dist.map(d => d.c);
+  const sigla = rec.ps || cm.prov, hp = A.hprov[rec.h || A.hp[sigla]] || {}, reg = rec.rg || A.reg[sigla] || hp.r || '', regN = reg.split('/')[0];
+  const r = [];
+  r.push(['Procura della Repubblica', j(tt.map(i => 'Procura della Repubblica presso il ' + U[i]))]);
+  r.push(['Procura generale', j(corti.map(c => 'Procura generale presso la ' + U[c]))]);
+  r.push(['Tribunale per i minorenni', j(citta.map(c => 'Tribunale per i minorenni di ' + c))]);
+  r.push(['Procura per i minorenni', j(citta.map(c => 'Procura della Repubblica presso il Tribunale per i minorenni di ' + c))]);
+  r.push(['Tribunale di sorveglianza', j(tt.map(i => da(A.tsorv, i))) ]);
+  r.push(['Ufficio di sorveglianza', j(tt.map(i => da(A.sorv, i)))]);
+  const ass = tt.map(i => da(A.assise, i));
+  r.push(['Corte d’assise', ass.some(Boolean) ? j(ass) : 'non indicata nella tabella N: verificare']);
+  r.push(['Corte d’assise d’appello', j(citta.map(c => 'Corte d’assise d’appello di ' + c))]);
+  r.push(['Ufficiali giudiziari (UNEP)', j(tt.map(i => 'UNEP presso il ' + U[i]))]);
+  const regImp = reg.startsWith('Valle') ? 'Torino' : A.capoluoghi[reg];
+  const impSede = i => { const d = A.dist[K.corte[i]] || {}, rt = A.treg[i] || reg; return d.imp || (rt.startsWith('Valle') ? 'Torino' : A.capoluoghi[rt]) || regImp; };
+  r.push(['Sezione specializzata imprese', j(tt.map(i => 'Tribunale di ' + impSede(i)))]);
+  const capo = A.capoluoghi[reg] || '';
+  let tar;
+  if (reg.startsWith('Trentino')) tar = hp.tar === 'Bolzano' ? 'TRGA – sezione autonoma di Bolzano' : 'TRGA di Trento';
+  else tar = (hp.tar && !rec.rg) ? `TAR ${regN} – sezione staccata di ${hp.tar}` : `TAR ${regN} (${capo})`;
+  r.push(['TAR', tar]);
+  r.push(['Giustizia tributaria, 1° grado', hp.cgt ? 'Corte di giustizia tributaria di primo grado di ' + hp.cgt : '—']);
+  r.push(['Giustizia tributaria, 2° grado', reg.startsWith('Trentino') ? 'Corte di giustizia tributaria di secondo grado di ' + (hp.cgt || 'Trento') : 'Corte di giustizia tributaria di secondo grado ' + (ART_REG[regN] || regN)]);
+  const usi = A.usi[reg]; if (usi) r.push(['Usi civici', 'Commissario per la liquidazione degli usi civici di ' + usi]);
+  kv.push(...r);
+  const est = uniq(dist.map(d => d.e)), anti = uniq(dist.map(d => d.a));
+  note.push({ t: `Sezioni specializzate in materia di impresa: per le cause con società con sede all’estero è competente ${est.map(x => 'Tribunale di ' + x).join(' o ')}; per le cause antitrust (art. 3, comma 1, lett. c e d, D.Lgs. 168/2003) ${anti.map(x => 'Tribunale di ' + x).join(' o ')}. In appello, la sezione della corte d’appello della stessa sede.`, ok: 1 });
+  if (rec.rg || (hp.r && reg && hp.r !== reg)) note.push({ t: 'Il comune ha cambiato provincia o regione: per TAR e giustizia tributaria verifica l’ufficio competente.' });
+  note.push({ t: 'Tribunale per i minorenni: dal 18/10/2027 è previsto il passaggio al tribunale per le persone, per i minorenni e per le famiglie (D.Lgs. 149/2022, termine più volte rinviato). Le corti di giustizia tributaria di secondo grado possono avere sezioni staccate (art. 1, comma 2, D.Lgs. 175/2024).' });
+  note.push({ t: 'Fonti degli altri uffici: ' + Object.values(A.fonti).join('; ') + '.', ok: 1 });
+}
 let ultimaRicercaCap = 0;
 async function cercaCap(e) {
   const b = e.target.closest('[data-cap]'); if (!b || (e.type === 'pointerdown' && e.button !== 0)) return;
@@ -1091,14 +1132,30 @@ async function cercaCap(e) {
   if (S.capRis[key] && S.capRis[key].stato === 'carico') return;
   const m = com.match(/^(.*?)\s*\(([a-z]{2})\)/i), comune = (m ? m[1] : com.replace(/\s+–\s+soppresso$/i, '')).trim();
   S.capRis[key] = { stato: 'carico' }; ricalcolaVista();
+  /* dentro GSL: prima Openapi Geocoding (dal server, entro il limite mensile gratuito), poi OpenStreetMap */
+  let avviso = '';
+  if (S.modo === 'server') {
+    try {
+      const o = await api('GET', 'cap?indirizzo=' + encodeURIComponent([via, comune + (m ? ' ' + m[2] : ''), 'Italia'].filter(Boolean).join(', ')));
+      if (o.stato === 'ok' && o.cap) {
+        const ind = [[o.via, o.civico].filter(Boolean).join(' '), [o.cap, o.comune, o.prov].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+        S.capRis[key] = { stato: 'ok', fonte: 'openapi', usate: o.usate, limite: o.limite, ris: [{ cap: o.cap, via: o.via, civico: o.civico, zona: o.zona, comune: o.comune, prov: o.prov, indirizzo: ind }] };
+        ricalcolaVista(); return;
+      }
+      avviso = { esaurito: `Raggiunto il limite mensile di ${o.limite || 1000} ricerche gratuite con Openapi: risultato da OpenStreetMap.`, non_configurato: '', non_trovato: 'Openapi non ha trovato l’indirizzo: risultato da OpenStreetMap.',
+        non_autorizzato: 'Openapi ha rifiutato il token: risultato da OpenStreetMap. Avvisa il gestore.' }[o.stato];
+      if (avviso === undefined) avviso = 'Openapi non disponibile' + (o.messaggio ? ' (' + o.messaggio + ')' : '') + ': risultato da OpenStreetMap.';
+      if (o.stato === 'ok') avviso = 'Openapi non ha indicato il CAP: risultato da OpenStreetMap.';
+    } catch (err) { avviso = 'Openapi non disponibile: risultato da OpenStreetMap.'; }
+  }
   const attesa = Math.max(0, 1100 - (Date.now() - ultimaRicercaCap)); if (attesa) await new Promise(ok => setTimeout(ok, attesa)); ultimaRicercaCap = Date.now();
   try {
     const q = new URLSearchParams({ format: 'jsonv2', addressdetails: '1', countrycodes: 'it', limit: '10', 'accept-language': 'it', q: [via, comune, m ? m[2] : '', 'Italia'].filter(Boolean).join(', ') });
     const r = await fetch('https://nominatim.openstreetmap.org/search?' + q, { headers: { Accept: 'application/json' } });
     if (!r.ok) throw new Error('OpenStreetMap ha risposto ' + r.status);
     const j = await r.json();
-    S.capRis[key] = { stato: 'ok', ris: j.filter(x => x.address).map(x => { const a = x.address; return { cap: a.postcode || '', via: a.road || a.pedestrian || a.square || '', civico: a.house_number || '', zona: a.suburb || a.quarter || a.neighbourhood || a.hamlet || a.village || '', comune: a.city || a.town || a.village || a.municipality || '', prov: a.county || '', indirizzo: x.display_name }; }) };
-  } catch (err) { S.capRis[key] = { stato: 'errore', msg: err.message }; }
+    S.capRis[key] = { stato: 'ok', ris: j.filter(x => x.address).map(x => { const a = x.address; return { cap: a.postcode || '', via: a.road || a.pedestrian || a.square || '', civico: a.house_number || '', zona: a.suburb || a.quarter || a.neighbourhood || a.hamlet || a.village || '', comune: a.city || a.town || a.village || a.municipality || '', prov: a.county || '', indirizzo: x.display_name }; }), avviso };
+  } catch (err) { S.capRis[key] = { stato: 'errore', msg: err.message, avviso }; }
   ricalcolaVista();
 }
 /* pointerdown: parte prima che l'uscita dal campo ridisegni il risultato e faccia perdere il clic */

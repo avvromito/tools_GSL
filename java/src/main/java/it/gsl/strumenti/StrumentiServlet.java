@@ -20,6 +20,7 @@ import javax.servlet.http.HttpSession;
  *   POST tabelle/{id}/righe            modifica manuale: {azione, id, v, nota}
  *   POST aggiorna/{id}                 aggiornamento immediato di una tabella automatica (bce, foi)
  *   GET  vies?paese=&numero=           verifica di una partita IVA nell'archivio europeo VIES
+ *   GET  cap?indirizzo=                CAP di un indirizzo con Openapi Geocoding (entro il limite mensile gratuito)
  */
 public class StrumentiServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -28,6 +29,11 @@ public class StrumentiServlet extends HttpServlet {
 
     private Archivio archivio() { return (Archivio) getServletContext().getAttribute(Avvio.ARCHIVIO); }
     private Aggiornatore aggiornatore() { return (Aggiornatore) getServletContext().getAttribute(Avvio.AGGIORNATORE); }
+    private volatile Geocoding geocoding;
+    private Geocoding geocoding() {
+        if (geocoding == null) { Configurazione c = cfg(); geocoding = new Geocoding(c.openapiFileToken, c.cartellaDati.resolve("openapi-conteggio.json"), c.openapiLimite, Math.min(c.timeoutSecondi, 20)); }
+        return geocoding;
+    }
     private Configurazione cfg() { return (Configurazione) getServletContext().getAttribute(Avvio.CONFIG); }
 
     @Override
@@ -56,6 +62,12 @@ public class StrumentiServlet extends HttpServlet {
                 String numero = String.valueOf(req.getParameter("numero")).trim().toUpperCase().replaceAll("[\\s.\\-]", "");
                 if (!paese.matches("[A-Z]{2}") || !numero.matches("[A-Z0-9+*]{2,14}")) { errore(res, 400, "Paese o numero non validi"); return; }
                 invia(res, 200, Json.scrivi(Vies.verifica(paese, numero, cfg().timeoutSecondi)));
+            } else if (p.equals("cap")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                String ind = String.valueOf(req.getParameter("indirizzo")).replaceAll("[\\p{Cntrl}]", " ").trim();
+                if (ind.length() < 3 || ind.length() > 300) { errore(res, 400, "Indirizzo non valido"); return; }
+                try { invia(res, 200, Json.scrivi(geocoding().cerca(ind))); }
+                catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: Openapi Geocoding non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
             } else errore(res, 404, "Servizio inesistente");
         } catch (IllegalStateException e) {
             errore(res, 503, e.getMessage());

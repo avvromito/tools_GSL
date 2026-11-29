@@ -158,6 +158,157 @@ def giudici_di_pace():
     ultima = {k: v[-1] for k, v in storia.items()}
     return gruppi, ultima, atti
 
+UFF = os.path.join(QUI, 'uffici')
+
+def citta(nome_ufficio):
+    """«Corte d'appello di Lecce, sezione distaccata di Taranto» -> Taranto; «Tribunale di Bolzano/Bozen» -> Bolzano/Bozen."""
+    m = re.search(r'sezione distaccata di (.+)$', nome_ufficio)
+    return m.group(1) if m else re.sub(r"^(Corte d'appello|Tribunale|Giudice di pace) di ", '', nome_ufficio)
+
+def dividi_nomi(testo, noti):
+    """Divide «MESSINA BARCELLONA POZZO DI GOTTO PATTI» nei nomi noti (confronto senza accenti né spazi)."""
+    w = testo.split(); out = []; i = 0
+    while i < len(w):
+        for j in range(len(w), i, -1):
+            k = norm(' '.join(w[i:j]))
+            if k in noti: out.append(noti[k]); i = j; break
+        else: raise SystemExit(f'Nome non riconosciuto in «{testo}»: {w[i]}')
+    return out
+
+def altri_uffici(attuali, soppr, out, uffici, idx, corte_di, legge, attuale):
+    """Uffici ricavati dal tribunale, dal distretto, dalla provincia o dalla regione di ogni comune."""
+    A = json.load(open(os.path.join(UFF, 'altri.json'), encoding='utf-8'))
+    AS = json.load(open(os.path.join(UFF, 'assise.json'), encoding='utf-8'))
+    trib = {norm(citta(u)): idx[u] for u in corte_di}           # città -> indice del tribunale
+    for u in corte_di:                                            # «Napoli Nord in Aversa» anche come «Napoli Nord»
+        m = re.match(r'^(.+) in [A-Z].*$', citta(u))
+        if m: trib.setdefault(norm(m.group(1)), idx[u])
+    problemi = []
+    # --- uffici e tribunale di sorveglianza: Tabella A della L. 354/1975 (testo vigente su Normattiva)
+    t = tabelle('urn:nir:stato:legge:1975-07-26;354', 'Tabelle')
+    t = t[t.index('Tabella A'):]; t = t[:t.index('TABELLA B')]
+    sorv, tsorv = {}, {}
+    gruppi = [[]]
+    for l in t.split('\n'):
+        l = l.strip()
+        if re.match(r'^\+[-=+]+\+?$', l): gruppi.append([]); continue
+        if l.startswith('|') and l.count('|') >= 2 and 'Distretto' not in l and 'Sorveglianza' not in l: gruppi[-1].append(l)
+    for g in gruppi:
+        if not g: continue
+        celle = [(x + '||').split('|') for x in g]
+        nome_d = ' '.join(' '.join(c[1].strip() for c in celle).split())
+        sotto = [[]]
+        for c in celle:
+            if c[2].strip().startswith('-'): sotto.append([]); continue
+            if not nome_d: break
+            sotto[-1].append(c)
+        for sb in sotto:
+            if not sb: continue
+            sede = ' '.join(' '.join(c[2].strip() for c in sb).split()); tt = ' '.join(' '.join(c[3].strip() for c in sb).split())
+            nomi = dividi_nomi(tt, {k: v for k, v in trib.items()}) if tt else []
+            st = trib.get(norm(sede))
+            if st is not None and st not in nomi: nomi.append(st)
+            nd = next((citta(c) for c in set(corte_di.values()) if norm(citta(c)) == norm(nome_d)), titolo(nome_d))
+            ns = citta(uffici[st]) if st is not None else titolo(sede)
+            for i in nomi: sorv[i] = 'Ufficio di sorveglianza di ' + ns; tsorv[i] = 'Tribunale di sorveglianza di ' + nd
+    for u_, i in idx.items():
+        if u_ in corte_di and i not in sorv and not any(u_ == f'Tribunale di {p}' for p in ('Avezzano', 'Lanciano', 'Sulmona', 'Vasto')):
+            problemi.append(f'Sorveglianza: {u_} non indicato nella tabella')
+    # --- corti d'assise: Tabella N del D.P.R. 757/1951 (trascritta in uffici/assise.json)
+    assise = {}
+    for sede, tt in AS['corti'].items():
+        for n in tt:
+            if norm(n) not in trib: raise SystemExit(f'Assise: tribunale «{n}» non trovato')
+            assise[trib[norm(n)]] = "Corte d'assise di " + (citta(uffici[trib[norm(sede)]]) if norm(sede) in trib else sede)
+    for u_, i in idx.items():
+        if u_ in corte_di and i not in assise and not any(u_ == f'Tribunale di {p}' for p in ('Avezzano', 'Lanciano', 'Sulmona', 'Vasto')):
+            problemi.append(f'Corte d\'assise: {u_} non indicato nella tabella N')
+    # --- province storiche (103 province, 1995-2005): sedi delle corti di giustizia tributaria (tabella A del D.Lgs. 175/2024)
+    tt = tabelle('urn:nir:stato:decreto.legislativo:2024-11-14;175', 'Tabelle')
+    tt = tt[tt.index('Tabella A'):]; tt = tt[:tt.index('Tabella B')]
+    cgt = []
+    for l in tt.split('\n'):
+        l = l.strip()
+        if l.startswith('Totali'): break
+        m = re.match(r"^(.+?) \(?\d.*?\)? ?\d+ (.+?) \d+ \d+$", l) or re.match(r"^(.+?) (\d+) (.+?) (\d+) (\d+)$", l)
+        m2 = re.match(r"^([A-Z][^\d]+?) (\d+)$", l)
+        if re.match(r"^(.+?) (\d+) (.+?) (\d+) (\d+)$", l):
+            cgt.append(re.match(r"^(.+?) (\d+) (.+?) (\d+) (\d+)$", l).group(3).strip())
+        elif re.match(r"^(Trento|Bolzano) \(2", l):
+            cgt.append(re.match(r"^(Trento|Bolzano)", l).group(1))
+        elif m2 and not l.startswith(('CORTI', 'Organi', 'Articolo')): cgt.append(m2.group(1).strip())
+    cgt = list(dict.fromkeys(cgt))
+    ALIAS = {"reggionellemilia": "reggioemilia", "reggiodicalabria": "reggiocalabria"}
+    capo = defaultdict(list)
+    for c, v in attuali.items():
+        if v['capo']: capo[v['hp']].append(v['nome'])
+    hp_reg = {}
+    for c, v in attuali.items(): hp_reg.setdefault(v['hp'], Counter())[v['reg']] += 1
+    hprov = {}
+    for hp, nomi in capo.items():
+        cand = [ALIAS.get(norm(n), norm(n)) for n in nomi]
+        trovati = [g for g in cgt if any(norm(g) == k or norm(g).startswith(k) or k.startswith(norm(g)) for k in cand)]
+        hprov[hp] = {'n': nomi}
+        if len(trovati) == 1: hprov[hp]['cgt'] = trovati[0]
+    for hp, v in hprov.items():
+        if 'cgt' not in v and hp_reg.get(hp):
+            # provincia storica senza capoluogo proprio nell'elenco (non dovrebbe accadere)
+            problemi.append(f"Giustizia tributaria: provincia storica {hp} ({', '.join(v['n'])}) senza corte di primo grado")
+    usate = {v.get('cgt') for v in hprov.values()}
+    for g in cgt:
+        if g not in usate: problemi.append(f'Giustizia tributaria: corte di {g} non collegata a una provincia')
+    # --- TAR: sezioni staccate per provincia (nome della provincia storica)
+    tar_sez = {norm(p): sede for sede, pp in A['tar']['sezioni'].items() for p in pp}
+    for hp, v in hprov.items():
+        k = [ALIAS.get(norm(n), norm(n)) for n in v['n']]
+        s = [tar_sez[x] for x in k if x in tar_sez]
+        if s: v['tar'] = s[0]
+        if any(x.startswith('bolzano') for x in k): v['tar'] = 'Bolzano'
+        v['r'] = hp_reg[hp].most_common(1)[0][0]
+        v['n'] = v['n'][0]
+    # provincia storica predefinita per sigla attuale, con eccezioni per comune
+    per_sigla = defaultdict(Counter)
+    for c, v in attuali.items(): per_sigla[v['prov']][v['hp']] += 1
+    hp_def = {s: cc.most_common(1)[0][0] for s, cc in per_sigla.items()}
+    reg_sigla = {}
+    for c, v in attuali.items(): reg_sigla[v['prov']] = v['reg']
+    for c, v in attuali.items():
+        if c in out:
+            if v['hp'] != hp_def[v['prov']]: out[c]['h'] = v['hp']
+            if v['reg'] != hprov[v['hp']]['r']: out[c]['rg'] = v['reg']
+    for c, v in soppr.items():
+        d = attuale(c)
+        if c in out and d in attuali:
+            out[c]['h'] = attuali[d]['hp']; out[c]['ps'] = attuali[d]['prov']
+    # --- distretti: tribunale per i minorenni, corte d'assise d'appello, sezioni per le imprese
+    distretti = sorted(set(corte_di.values()))
+    dist = {}
+    for c in distretti:
+        cc = citta(c).split('/')[0]
+        e = [s for s, dd in A['imprese']['estere'].items() if any(norm(x) == norm(cc) for x in dd)]
+        a = [s for s, dd in A['imprese']['antitrust'].items() if any(norm(x) == norm(cc) for x in dd)]
+        if len(e) != 1 or len(a) != 1: problemi.append(f'Imprese: distretto {c} senza sezione per società estere o antitrust')
+        dist[str(idx[c])] = {'c': citta(c), 'imp': cc if cc in A['imprese']['distretti_propri'] else '', 'e': e[0] if e else '', 'a': a[0] if a else ''}
+    usi = {r: sede for sede, rr in A['usi_civici']['sedi'].items() for r in rr}
+    # regione della sede di ogni tribunale (per le sezioni specializzate in materia di impresa)
+    per_nome = defaultdict(list)
+    for c, v in attuali.items(): per_nome[norm(v['nome'])].append(v['reg'])
+    treg = {}
+    for u_ in corte_di:
+        k = norm(re.sub(r' in [A-Z].*$', '', citta(u_)))
+        k = {'reggioemilia': 'reggionellemilia', 'reggiocalabria': 'reggiodicalabria'}.get(k, k)
+        r = per_nome.get(k) or per_nome.get(norm(citta(u_).split(' in ')[-1]))
+        if k == 'napolinord': r = ['Campania']
+        if r and len(set(r)) == 1: treg[str(idx[u_])] = r[0]
+        else: problemi.append(f'Regione del {u_} non determinata')
+    return {'sorv': {str(k): v for k, v in sorv.items()}, 'tsorv': {str(k): v for k, v in tsorv.items()}, 'assise': {str(k): v for k, v in assise.items()},
+            'hprov': {str(k): v for k, v in hprov.items()}, 'hp': hp_def, 'reg': reg_sigla, 'dist': dist,
+            'capoluoghi': A['capoluoghi'], 'usi': usi, 'treg': treg,
+            'fonti': {'sorv': 'L. 26/07/1975 n. 354, art. 68, art. 70 e Tabella A (testo vigente su Normattiva)', 'assise': AS['fonte'],
+                      'cgt': 'D.Lgs. 14/11/2024 n. 175 (Testo unico della giustizia tributaria), art. 1 e tabella A; province come nel 2008',
+                      'tar': A['tar']['fonte'], 'imprese': A['imprese']['fonte'], 'usi': A['usi_civici']['fonte'],
+                      'minori': 'R.D.L. 20/07/1934 n. 1404 (tribunale per i minorenni in ogni sede di corte d\'appello o sezione distaccata); D.Lgs. 149/2022: dal 18/10/2027 tribunale per le persone, per i minorenni e per le famiglie'}}, problemi
+
 def main():
     oggi = datetime.date.today().isoformat()
     # --- ISTAT: comuni attuali
@@ -166,7 +317,8 @@ def main():
     attuali = {}
     for x in rr:
         if len(x) > 19 and re.match(r'^[A-Z]\d{3}$', x[19].strip()):
-            attuali[x[19].strip()] = {'nome': (x[6] or x[5]).strip(), 'prov': x[14].strip(), 'alt': x[5].strip()}
+            attuali[x[19].strip()] = {'nome': (x[6] or x[5]).strip(), 'prov': x[14].strip(), 'alt': x[5].strip(), 'reg': x[10].strip(),
+                                      'hp': int(x[18].strip() or x[15].strip()) // 1000, 'capo': x[13].strip() == '1'}
     # --- ISTAT SITUAS: soppressi -> confluiti in
     sit = json.loads(curl('https://situas-servizi.istat.it/publish/reportspooljson?pfun=98&pdata=01/01/2026&pdatada=01/01/1991&pdataa=' + datetime.date.today().strftime('%d/%m/%Y')))['resultset']
     soppr = {}
@@ -309,19 +461,20 @@ def main():
             out[c] = rec
         elif dest and dest in out:
             out[c] = dict(out[dest], v=dest)
-    dati = {'aggiornato': oggi, 'fonti': [
+    altri, pa = altri_uffici(attuali, soppr, out, uffici, idx, corte_di, legge, attuale)
+    dati = {'aggiornato': oggi, 'altri': altri, 'fonti': [
         'Normattiva: R.D. 30 gennaio 1941 n. 12 (Ordinamento giudiziario), Tabella A, testo vigente al ' + oggi,
         'D.M. 10 novembre 2014 (G.U. n. 279/2014), allegato 4: Tabella A della L. 374/1991 (giudici di pace e comuni)',
         'Decreti ministeriali e leggi successivi sui giudici di pace, applicati in ordine di data: ' + '; '.join(dict.fromkeys(atti_g)),
         'ISTAT: elenco dei comuni e comuni soppressi (SITUAS), licenza CC-BY 4.0'],
         'uffici': uffici, 'corte': {str(idx[t]): idx[c] for t, c in corte_di.items()}, 'comuni': out,
-        'nota_proroga': NOTA_PROROGA, 'nota_gdp': NOTA_GDP, 'gdp_aggiornato': max(x['data'] for x in json.load(open(os.path.join(GDP, 'modifiche.json'), encoding='utf-8'))['modifiche']), 'problemi': pt + pg, 'senza': senza}
+        'nota_proroga': NOTA_PROROGA, 'nota_gdp': NOTA_GDP, 'gdp_aggiornato': max(x['data'] for x in json.load(open(os.path.join(GDP, 'modifiche.json'), encoding='utf-8'))['modifiche']), 'problemi': pt + pg + pa, 'senza': senza}
     s = json.dumps(dati, ensure_ascii=False, separators=(',', ':'))
     open(os.path.join(OUT, 'competenza-territoriale.json'), 'w', encoding='utf-8').write(s)
     open(os.path.join(OUT, 'competenza-territoriale.js'), 'w', encoding='utf-8').write('window.COMPETENZA_TERRITORIALE = ' + s + ';\n')
     print(f'Tribunali {len(corte_di)}, giudici di pace {len(g_gruppi)}, comuni attuali con dati {len(out)}/{len(attuali)}')
     print(f'Problemi: {len(pt)} tribunali, {len(pg)} giudici di pace; comuni senza dati: {len(senza)}')
-    for p in (pt + pg)[:60]: print('  ', p)
+    for p in (pt + pg + pa)[:80]: print('  ', p)
     print(f'Differenze rispetto alla Tabella A su Normattiva (attese: decreti ministeriali non recepiti): {len(diff_n)}')
     for d in diff_n: print('  ', d)
     print('Senza dati:', senza[:40])

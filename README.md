@@ -15,7 +15,7 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
 | Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario, imposta di registro (sentenze, compravendite, locazioni) |
 | Codici | Codice civile, di procedura civile, penale, di procedura penale, dei contratti pubblici, della strada, del consumo: testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
-| Verifiche | Ufficio giudiziario competente per comune (tribunale, giudice di pace, corte d'appello), CAP per indirizzo, codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES; se la partita IVA è corretta e l'impresa è nella banca dati pubblica dei codici LEI di GLEIF, ne mostra anche i dati), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
+| Verifiche | Uffici giudiziari competenti per comune (tribunale, giudice di pace, corte d'appello, procure, minorenni, sorveglianza, corte d'assise, UNEP, sezione imprese, TAR, giustizia tributaria, usi civici), CAP per indirizzo, codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES; se la partita IVA è corretta e l'impresa è nella banca dati pubblica dei codici LEI di GLEIF, ne mostra anche i dati), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 
 ## Contenuto del repository
 
@@ -144,11 +144,24 @@ I testi non sono salvati nella pagina: il browser dell'utente li chiede al momen
 
 ## Competenza territoriale
 
-`competenza-territoriale.json` è costruito solo da fonti pubbliche, senza usare dati di giustizia.it:
+`competenza-territoriale.json` è costruito solo da fonti pubbliche, senza usare i dati di Giustizia Map:
 
 - Tabella A del R.D. 12/1941 (tribunali), nel testo vigente su Normattiva;
 - per i giudici di pace, la Tabella A della L. 374/1991 come risulta dall'allegato 4 del D.M. 10/11/2014, con tutti i decreti successivi applicati in ordine di data (ripristini del D.M. 27/05/2016, esclusioni, chiusure e accorpamenti fino al D.M. 16/07/2024). La Tabella A su Normattiva non recepisce questi decreti ministeriali, perciò non viene usata direttamente. I testi sono in `strumenti-dati/gdp/` e l'elenco dei decreti in `strumenti-dati/gdp/modifiche.json`. I comuni divisi tra due uffici sono indicati con le zone: Napoli (municipalità VI al giudice di pace di Barra, il resto a Napoli) e Roma (Municipio X a Ostia, il resto a Roma). I testi di legge e degli atti ufficiali non sono protetti dal diritto d'autore;
 - elenco dei comuni, comuni soppressi, cambi di nome e comuni costituiti dell'ISTAT (SITUAS), con licenza CC-BY 4.0.
+
+Gli altri uffici si ricavano dal circondario, dal distretto, dalla provincia o dalla regione del comune (file in `strumenti-dati/uffici/`):
+
+| Ufficio | Fonte |
+|---|---|
+| Procura della Repubblica, UNEP | stesso circondario del tribunale |
+| Procura generale, Tribunale e Procura per i minorenni, Corte d'assise d'appello | sede della corte d'appello o della sezione distaccata (Bolzano, Sassari, Taranto) |
+| Tribunale e Ufficio di sorveglianza | L. 354/1975, art. 68, art. 70 e Tabella A (Normattiva) |
+| Corte d'assise | Tabella N del D.P.R. 757/1951 come sostituita dal D.Lgs. 155/2012 (G.U. 213/2012, S.O. 185, tabella in immagine trascritta in `uffici/assise.json`) e modifiche per Napoli del 2017 e 2018. Rieti e Urbino non compaiono nella tabella: lo strumento chiede di verificare |
+| Sezione specializzata in materia di impresa | D.Lgs. 168/2003, artt. 1 e 4, comprese le regole per società estere e antitrust |
+| TAR | L. 1034/1971 e D.P.R. 277/1975 (sezioni staccate), più Latina; TRGA di Trento e sezione autonoma di Bolzano |
+| Corti di giustizia tributaria | D.Lgs. 175/2024, art. 1 e tabella A (Normattiva); per le province nate dopo il 2005 (BAT, Monza, Fermo, province sarde) vale la provincia di provenienza del comune (codici ISTAT 1995-2005) |
+| Commissario per gli usi civici | elenco dei 14 commissariati (Ministero della giustizia) |
 
 I comuni nati da fusioni o scorpori dopo la riforma prendono la competenza dei comuni di origine, che la legge lascia invariata. Se questi erano in circondari diversi, lo strumento lo segnala. I tribunali di Avezzano, Lanciano, Sulmona e Vasto, soppressi dal D.Lgs. 155/2012 ma ancora operativi per il rinvio della soppressione, sono indicati come competenti con la circoscrizione precedente e con un avviso; accanto è indicato anche il tribunale previsto dalla tabella di legge (L'Aquila o Chieti).
 
@@ -160,7 +173,10 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 
 - Per i comuni con un solo CAP, come Casal Velino, lo strumento «Trova CAP» lo mostra subito, senza chiedere l'indirizzo.
 - Per i comuni con più CAP per le frazioni li mostra tutti.
-- Solo per le 40 città con CAP diversi per zona (Roma, Milano, Napoli, Torino…) compare il campo «Via e numero civico»: la ricerca per indirizzo interroga OpenStreetMap (servizio Nominatim) dal browser dell'utente, solo su richiesta e al massimo una volta al secondo. Dati © OpenStreetMap contributors (licenza ODbL). I computer degli utenti devono poter raggiungere `nominatim.openstreetmap.org`.
+- Solo per le 40 città con CAP diversi per zona (Roma, Milano, Napoli, Torino…) compare il campo «Via e numero civico», e la ricerca parte solo su richiesta:
+  - dentro GSL la pagina chiede prima al server (`GET api/cap`), che interroga **Openapi Geocoding** (dati HERE, Google Maps o OpenStreetMap). Il piano gratuito comprende 1.000 richieste al mese (verificato sul listino Openapi: oltre il limite costano da 0,001 a 0,01 € l'una). Il server conta le richieste del mese in `openapi-conteggio.json` nella cartella dei dati e si ferma al limite impostato (`strumenti.openapi.limiteMensile`, predefinito 1000), così non si paga nulla;
+  - raggiunto il limite, senza token o se Openapi non risponde, la pagina usa OpenStreetMap (servizio Nominatim) dal browser dell'utente, al massimo una volta al secondo, e lo segnala nel risultato. Dati © OpenStreetMap contributors (licenza ODbL). I computer degli utenti devono poter raggiungere `nominatim.openstreetmap.org`.
+- Il token Openapi (con l'autorizzazione `POST:geocoding.openapi.it/geocode`) non va mai scritto nella pagina né in `web.xml`: si mette nella variabile d'ambiente `STRUMENTI_OPENAPI_TOKEN` di Tomcat oppure nel file `openapi-token.txt` nella cartella dei dati. Il server deve poter raggiungere `geocoding.openapi.it`. Il contatore conta anche le richieste non andate a buon fine; le richieste fatte dalla console di Openapi o da altri programmi con lo stesso account non sono contate: in quel caso conviene abbassare il limite.
 
 ## Elenco dei codici catastali
 
@@ -176,6 +192,7 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 | `POST tabelle/{id}/righe` (solo gestore) | `{azione: modifica, nuova, elimina, accetta o mantieni, id, v, nota}` |
 | `POST aggiorna/{id}` (solo gestore) | Aggiornamento immediato di `bce` o `foi` |
 | `GET vies?paese=&numero=` | Verifica di una partita IVA nell'archivio VIES della Commissione europea |
+| `GET cap?indirizzo=` | CAP di un indirizzo con Openapi Geocoding, entro il limite mensile; risposta `{stato: ok, esaurito, non_configurato, non_trovato, non_autorizzato o errore, cap, via, civico, comune, prov, usate, limite}` |
 
 Le richieste `POST` devono avere `Content-Type: application/json` e provenire dalla stessa origine della pagina.
 

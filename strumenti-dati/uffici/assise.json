@@ -1,0 +1,33 @@
+{
+  "fonte": "Tabella N annessa al D.P.R. 30/08/1951 n. 757, come sostituita dall'allegato 3 al D.Lgs. 7/09/2012 n. 155 (G.U. n. 213 del 12/09/2012, S.O. n. 185, pagine 43-48) e modificata per Napoli dal D.M. 2/08/2017 (G.U. n. 252/2017) e dal D.M. 23/03/2018 (G.U. n. 99/2018). Trascrizione manuale della tabella pubblicata in immagine",
+  "corti": {
+    "Ancona": ["Ancona"], "Macerata": ["Ascoli Piceno", "Fermo", "Macerata"], "Pesaro": ["Pesaro"],
+    "Bari": ["Bari"], "Foggia": ["Foggia"], "Trani": ["Trani"],
+    "Bologna": ["Bologna"], "Ferrara": ["Ferrara"], "Forlì": ["Forlì"], "Modena": ["Modena"], "Parma": ["Parma"], "Piacenza": ["Piacenza"], "Ravenna": ["Ravenna"], "Reggio Emilia": ["Reggio Emilia"], "Rimini": ["Rimini"],
+    "Brescia": ["Brescia"], "Bergamo": ["Bergamo"], "Cremona": ["Cremona"], "Mantova": ["Mantova"],
+    "Caltanissetta": ["Caltanissetta", "Enna", "Gela"],
+    "Cagliari": ["Cagliari", "Lanusei", "Oristano"],
+    "Nuoro": ["Nuoro"], "Sassari": ["Sassari", "Tempio Pausania"],
+    "Campobasso": ["Campobasso", "Isernia", "Larino"],
+    "Catania": ["Caltagirone", "Catania"], "Siracusa": ["Ragusa", "Siracusa"],
+    "Catanzaro": ["Catanzaro", "Crotone", "Lamezia Terme", "Vibo Valentia"], "Cosenza": ["Castrovillari", "Cosenza", "Paola"],
+    "Arezzo": ["Arezzo"], "Firenze": ["Firenze", "Pistoia", "Prato"], "Grosseto": ["Grosseto"], "Livorno": ["Livorno"], "Lucca": ["Lucca"], "Pisa": ["Pisa"], "Siena": ["Siena"],
+    "Genova": ["Genova"], "Imperia": ["Imperia"], "La Spezia": ["La Spezia"], "Massa": ["Massa"], "Savona": ["Savona"],
+    "Chieti": ["Chieti", "Pescara"], "L'Aquila": ["L'Aquila"], "Teramo": ["Teramo"],
+    "Brindisi": ["Brindisi"], "Lecce": ["Lecce"],
+    "Taranto": ["Taranto"],
+    "Messina": ["Barcellona Pozzo di Gotto", "Messina", "Patti"],
+    "Busto Arsizio": ["Busto Arsizio"], "Como": ["Como", "Lecco"], "Milano": ["Lodi", "Milano"], "Monza": ["Monza"], "Pavia": ["Pavia"], "Sondrio": ["Sondrio"], "Varese": ["Varese"],
+    "Avellino": ["Avellino"], "Benevento": ["Benevento"], "Napoli": ["Napoli", "Napoli Nord", "Nola", "Torre Annunziata"], "Santa Maria Capua Vetere": ["Santa Maria Capua Vetere"],
+    "Agrigento": ["Agrigento", "Sciacca"], "Palermo": ["Palermo", "Termini Imerese"], "Trapani": ["Marsala", "Trapani"],
+    "Perugia": ["Perugia"], "Terni": ["Spoleto", "Terni"],
+    "Potenza": ["Lagonegro", "Matera", "Potenza"],
+    "Locri": ["Locri"], "Palmi": ["Palmi"], "Reggio Calabria": ["Reggio Calabria"],
+    "Cassino": ["Cassino"], "Frosinone": ["Frosinone", "Velletri"], "Latina": ["Latina"], "Roma": ["Civitavecchia", "Roma", "Tivoli"], "Viterbo": ["Viterbo"],
+    "Salerno": ["Nocera Inferiore", "Salerno", "Vallo della Lucania"],
+    "Alessandria": ["Alessandria"], "Aosta": ["Aosta"], "Asti": ["Asti"], "Cuneo": ["Cuneo"], "Ivrea": ["Ivrea"], "Novara": ["Biella", "Novara", "Verbania", "Vercelli"], "Torino": ["Torino"],
+    "Trento": ["Rovereto", "Trento"], "Bolzano": ["Bolzano"],
+    "Trieste": ["Gorizia", "Trieste"], "Udine": ["Pordenone", "Udine"],
+    "Belluno": ["Belluno"], "Padova": ["Padova"], "Rovigo": ["Rovigo"], "Treviso": ["Treviso"], "Venezia": ["Venezia"], "Verona": ["Verona"], "Vicenza": ["Vicenza"]
+  }
+}

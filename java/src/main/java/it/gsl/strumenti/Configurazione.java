@@ -10,7 +10,8 @@ final class Configurazione {
     final String datiIniziali, attributoUtente, serieBce, flussoIstat, chiaveIstat, baseIstat, ruoloGestore, attributoGestore;
     final java.util.Set<String> valoriGestore, utentiGestori;
     final boolean richiediUtente, aggiornamentoAutomatico;
-    final int oraAggiornamento, timeoutSecondi;
+    final int oraAggiornamento, timeoutSecondi, openapiLimite;
+    final Path openapiFileToken;
 
     Configurazione(ServletContext ctx) {
         String base = System.getProperty("catalina.base", System.getProperty("user.home"));
@@ -29,6 +30,8 @@ final class Configurazione {
         attributoGestore = p(ctx, "strumenti.gestore.attributo", "");
         valoriGestore = elenco(p(ctx, "strumenti.gestore.valore", ""));
         utentiGestori = elenco(p(ctx, "strumenti.gestore.utenti", ""));
+        openapiFileToken = Paths.get(p(ctx, "strumenti.openapi.fileToken", cartellaDati.resolve("openapi-token.txt").toString()));
+        openapiLimite = Integer.parseInt(p(ctx, "strumenti.openapi.limiteMensile", "1000"));
     }
 
     boolean gestoreConfigurato() { return !ruoloGestore.isEmpty() || !attributoGestore.isEmpty() || !utentiGestori.isEmpty(); }
