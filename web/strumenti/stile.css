@@ -179,3 +179,13 @@ tr.editing td{background:var(--edit)}
 .fase-int input[type=range]{flex:1 1 180px;min-width:0;accent-color:var(--primary)}
 .fase-int .cell-in{width:120px}
 @media (max-width:1000px){.grid2{grid-template-columns:minmax(0,1fr)}}
+
+/* fasi: «Intermedio a scelta» per tutte le fasi, con barre di scorrimento */
+.seg-tutte{display:inline-grid;grid-template-columns:repeat(4,auto);border-left-width:1px}
+.seg-tutte button{padding:6px 12px;font-size:13.5px;border-left:1px solid var(--line2)}
+.seg-tutte button:first-child{border-left:0}
+.fase-scorri{display:flex;align-items:center;gap:10px;min-width:0}
+.fase-scorri input[type=range]{flex:1;min-width:0;accent-color:var(--primary)}
+.fase-scorri .estremo{font-size:12.5px;color:var(--gray);font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg-fase{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:520px){.seg-tutte{grid-template-columns:repeat(2,auto)}.seg-tutte button:nth-child(3){border-left:0}}
