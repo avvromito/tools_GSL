@@ -4,8 +4,8 @@ Pagina con 19 calcolatori e la consultazione di 7 codici per lo studio legale. S
 
 Ci sono due pagine:
 
-- **`strumenti/index.html`** è per tutti gli utenti. Si apre su una pagina iniziale con quattro pannelli, uno per categoria, e un'icona per ogni strumento. Dentro lo strumento c'è il pulsante «‹ Strumenti» per tornare alla pagina iniziale. I pulsanti PDF, DOCX e XLSX stanno nella finestra **Risultato**. Le tabelle di riferimento si consultano dal pulsante **Riferimenti**, in sola lettura, e si esportano dalla finestra che si apre. Sul telefono pannelli e finestre sono sempre uno sotto l'altro.
-- **`strumenti/gestione.html`** è per il **gestore** del software. Si apre su quattro pannelli per argomento (Tassi e indici, Compensi, Termini e calendario, Successioni). Ogni tabella ha la sua icona, il tipo e la data dell'ultimo aggiornamento e l'avviso se qualcosa va verificato. Dentro la tabella c'è «‹ Tabelle» per tornare. Dai pulsanti in alto si aprono il registro delle modifiche e il riepilogo dettagliato. I pulsanti PDF, DOCX e XLSX stanno nella barra di ogni tabella, del riepilogo e del registro.
+- **`strumenti/index.html`** è per tutti gli utenti. Si apre su una pagina iniziale con cinque pannelli, uno per categoria, un'icona per ogni strumento e il riquadro dei Codici. Dentro lo strumento c'è il pulsante «‹ Strumenti» per tornare alla pagina iniziale. I pulsanti PDF, DOCX e XLSX stanno nella finestra **Risultato**. Le tabelle di riferimento si consultano dal pulsante **Riferimenti**, in sola lettura, e si esportano dalla finestra che si apre. Sul telefono pannelli e finestre sono sempre uno sotto l'altro.
+- **`strumenti/gestione.html`** è per il **gestore** del software. Si apre su cinque pannelli per argomento (Tassi e indici, Compensi e spese, Termini e calendario, Successioni, Codici e verifiche). Ogni tabella ha la sua icona, il tipo e la data dell'ultimo aggiornamento e l'avviso se qualcosa va verificato. Dentro la tabella c'è «‹ Tabelle» per tornare. Dai pulsanti in alto si aprono il registro delle modifiche e il riepilogo dettagliato. I pulsanti PDF, DOCX e XLSX stanno nella barra di ogni tabella, del riepilogo e del registro.
 
 Quando il gestore modifica una tabella, le pagine degli utenti già aperte si aggiornano da sole: controllano ogni 3 minuti e quando si torna sulla scheda del browser.
 
@@ -50,6 +50,10 @@ Senza server la pagina lavora in **modalità dimostrativa**:
 Senza server la verifica nell'archivio VIES non è disponibile: la pagina offre il collegamento al sito della Commissione europea.
 
 Se si modifica `dati-iniziali.json`, va rigenerato anche `dati-iniziali.js`, che contiene lo stesso JSON preceduto da `window.DATI_INIZIALI = `.
+
+## Provarla online con GitHub Pages
+
+Con GitHub Pages attivo sul repository, l'indirizzo principale apre direttamente la pagina degli strumenti (`index.html` nella cartella principale rimanda a `web/strumenti/`). La pagina del gestore è in `web/strumenti/gestione.html`. Online la pagina lavora in modalità dimostrativa, come aperta dal proprio computer.
 
 ## Installazione (per lo sviluppatore)
 
