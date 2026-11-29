@@ -19,6 +19,22 @@ const oggi = () => { const n = new Date(); return new Date(Date.UTC(n.getFullYea
 const fS = d => d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 const fL = d => d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fIso = s => { const d = P(s); return d ? fS(d) : (s || ''); };
+/* date all'italiana: gg/mm/aaaa a video, aaaa-mm-gg all'interno */
+const isoIt = s => { const d = P(s); return d ? fS(d) : ''; };
+function itIso(t) {
+  t = String(t || '').trim(); if (!t) return '';
+  let m = t.match(/^(\d{1,2})[\/.\-\s](\d{1,2})[\/.\-\s](\d{2}|\d{4})$/) || t.match(/^(\d{2})(\d{2})(\d{4})$/); if (!m) return null;
+  let y = +m[3]; if (m[3].length === 2) y += y < 70 ? 2000 : 1900;
+  const d = new Date(Date.UTC(y, +m[2] - 1, +m[1])); if (d.getUTCDate() !== +m[1] || d.getUTCMonth() !== +m[2] - 1) return null; return iso(d);
+}
+const campoData = (attr, isoVal, extra) => `<span class="data-it"><input type="text" ${attr} inputmode="numeric" autocomplete="off" placeholder="gg/mm/aaaa" maxlength="10" value="${esc(isoIt(isoVal))}"${extra || ''}><button type="button" class="cal" data-cal aria-label="Apri il calendario">${svg('i-cal')}</button><input type="date" class="cal-nat" tabindex="-1" aria-hidden="true"></span>`;
+const gmIt = s => /^\d{2}-\d{2}$/.test(s || '') ? s.slice(3) + '/' + s.slice(0, 2) : s === 'pasqua' ? 'Pasqua (mobile)' : s === 'pasquetta' ? 'Lunedì dell’Angelo (mobile)' : (s || '');
+function itGm(t) { t = String(t || '').trim().toLowerCase(); if (t === 'pasqua' || t === 'pasquetta') return t; const m = t.match(/^(\d{1,2})[\/.\-](\d{1,2})$/); if (!m) return null; const d = new Date(Date.UTC(2024, +m[2] - 1, +m[1])); if (d.getUTCDate() !== +m[1] || d.getUTCMonth() !== +m[2] - 1) return null; return String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0'); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-cal]'); if (!b) return; const w = b.closest('.data-it'), t = w.querySelector('input[type=text]'), n = w.querySelector('.cal-nat'); if (t.disabled) return; n.value = itIso(t.value) || ''; try { n.showPicker(); } catch (err) { n.focus(); n.click(); } });
+document.addEventListener('change', e => {
+  if (e.target.classList && e.target.classList.contains('cal-nat')) { const t = e.target.closest('.data-it').querySelector('input[type=text]'); if (e.target.value) { t.value = isoIt(e.target.value); t.classList.remove('err'); t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); } return; }
+  const w = e.target.closest && e.target.closest('.data-it'); if (w && e.target.type === 'text') { const x = itIso(e.target.value); if (x) e.target.value = isoIt(x); e.target.classList.toggle('err', x === null); }
+}, true);
 const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const fMese = m => { const [y, mm] = String(m).split('-'); return MESI[+mm - 1] ? MESI[+mm - 1] + ' ' + y : m; };
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -701,7 +717,7 @@ function campoHTML(c, v) {
   if (c.tipo === 'lista') {
     const rows = v[c.id] || [];
     const cella = (k, x, i) => k.tipo === 'select' ? `<select class="cell-in" data-k="${k.k}" aria-label="${esc(k.l)}" style="width:auto">${k.opz.map(([o, l]) => `<option value="${esc(o)}"${String(x) === o ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`
-      : k.tipo === 'data' ? `<input class="cell-in" type="date" data-k="${k.k}" aria-label="${esc(k.l)}" value="${esc(x || '')}" style="width:150px">`
+      : k.tipo === 'data' ? campoData(`class="cell-in" data-k="${k.k}" aria-label="${esc(k.l)}" style="width:120px"`, x)
       : `<input class="cell-in${k.tipo === 'euro' ? ' n' : ''}" type="text" data-k="${k.k}" aria-label="${esc(k.l)}" value="${esc(x || '')}"${k.tipo === 'euro' ? ' inputmode="decimal"' : ' style="width:200px"'}>`;
     return `<div class="f larga" data-lista="${c.id}"><span class="lbl">${L}</span><div class="tbl"><table><thead><tr>${c.col.map(k => `<th>${esc(k.l)}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r, i) => `<tr>${c.col.map(k => `<td>${cella(k, r[k.k], i)}</td>`).join('')}<td class="n"><button type="button" class="ic" data-lista-del="${c.id}" data-i="${i}" aria-label="Rimuovi la riga">${svg('i-del')}</button></td></tr>`).join('') || `<tr><td colspan="${c.col.length + 1}" class="vuoto">Nessuna riga.</td></tr>`}</tbody></table></div><div><button type="button" class="btn b-light b-sm" data-lista-add="${c.id}">+ Aggiungi riga</button></div></div>`;
   }
@@ -711,7 +727,7 @@ function campoHTML(c, v) {
       <div class="checks" style="align-items:center"><span class="hint">Da −50% (minimo) a +50% (massimo). Tutte le fasi:</span><button type="button" class="btn b-light b-sm" data-fp-tutte="-50">Minimo</button><button type="button" class="btn b-light b-sm" data-fp-tutte="0">Medio</button><button type="button" class="btn b-light b-sm" data-fp-tutte="50">Massimo</button></div></div>`;
   }
   if (c.tipo === 'testo') return wrap(`<input type="text" id="${id}" value="${esc(v[c.id])}"${dis}>`);
-  if (c.tipo === 'data') return wrap(`<input type="date" id="${id}" value="${esc(v[c.id])}"${dis}>`);
+  if (c.tipo === 'data') return wrap(campoData(`id="${id}"`, v[c.id], dis));
   if (c.tipo === 'select') return wrap(`<select id="${id}"${dis}>${opzioni(c, v).map(([k, l]) => `<option value="${esc(k)}"${String(v[c.id]) === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
   if (c.tipo === 'seg') return wrap(`<div class="seg" role="group" aria-labelledby="${id}-l" id="${id}">${opzioni(c, v).map(([k, l]) => `<button type="button" data-v="${esc(k)}" aria-pressed="${String(v[c.id]) === String(k)}">${esc(l)}</button>`).join('')}</div>`);
   return wrap(`<input type="text" id="${id}" inputmode="${c.tipo === 'int' ? 'numeric' : 'decimal'}" value="${esc(v[c.id])}"${dis}>`);
@@ -720,11 +736,12 @@ function leggi(t, v) {
   t.campi.forEach(c => {
     const el = $('c-' + c.id);
     if (c.tipo === 'fasiPerc') { const box = document.querySelector(`[data-fasiperc="${c.id}"]`); if (box) { const m = {}; box.querySelectorAll('[data-fp-on]').forEach(i => { const k = i.dataset.fpOn, pi = box.querySelector(`[data-fp-p="${CSS.escape(k)}"]`); m[k] = { on: i.checked, p: pi ? (num(pi.value) || 0) : 0 }; }); v[c.id] = m; } return; }
-    if (c.tipo === 'lista') { const box = document.querySelector(`[data-lista="${c.id}"]`); if (box) v[c.id] = [...box.querySelectorAll('tbody tr')].filter(tr => tr.querySelector('[data-k]')).map(tr => { const o = {}; tr.querySelectorAll('[data-k]').forEach(i => o[i.dataset.k] = i.value); return o; }); return; }
+    if (c.tipo === 'lista') { const box = document.querySelector(`[data-lista="${c.id}"]`); if (box) v[c.id] = [...box.querySelectorAll('tbody tr')].filter(tr => tr.querySelector('[data-k]')).map(tr => { const o = {}; tr.querySelectorAll('[data-k]').forEach(i => { const col = c.col.find(q => q.k === i.dataset.k); o[i.dataset.k] = col && col.tipo === 'data' ? (itIso(i.value) || '') : i.value; }); return o; }); return; }
     if (c.tipo === 'checks') { const box = document.querySelector(`[data-campo="${c.id}"]`); if (box) { const s = new Set(); box.querySelectorAll('input[data-fase]').forEach(i => { if (i.checked) s.add(i.dataset.fase); }); v[c.id] = s; } }
     else if (!el) return;
     else if (c.tipo === 'check') v[c.id] = el.checked;
     else if (c.tipo === 'seg') { const b = el.querySelector('[aria-pressed="true"]'); if (b) v[c.id] = b.dataset.v; }
+    else if (c.tipo === 'data') { const x = itIso(el.value); v[c.id] = x || ''; }
     else v[c.id] = el.value;
   });
 }
@@ -800,7 +817,7 @@ function calcolaTool(t, v) {
 function fmtCella(c, x) {
   if (x === null || x === undefined || x === '') return '';
   switch (c.tipo) {
-    case 'data': return fIso(x); case 'mese': return fMese(x); case 'perc': return fmtP(Number(x)); case 'euro': return fmtE(Number(x));
+    case 'data': return fIso(x); case 'mese': return fMese(x); case 'gm': return gmIt(x); case 'perc': return fmtP(Number(x)); case 'euro': return fmtE(Number(x));
     case 'num1': return nf(Number(x), 1); case 'num2': return nf(Number(x), 2); case 'num3': return nf(Number(x), 3); case 'int': return String(x);
     case 'scelta': return (c.opzioni && c.opzioni[x]) || String(x); default: return String(x);
   }
@@ -809,15 +826,17 @@ const numerica = c => ['perc', 'euro', 'num1', 'num2', 'num3', 'int'].includes(c
 function inputCella(c, x, nuovo) {
   const id = 'e-' + c.k;
   if (c.tipo === 'scelta') return `<select class="cell-in" id="${id}" style="width:auto">${Object.entries(c.opzioni || {}).map(([k, l]) => `<option value="${esc(k)}"${String(x) === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
-  if (c.tipo === 'data') return `<input class="cell-in" type="date" id="${id}" value="${esc(x || '')}" style="width:150px">`;
-  if (c.tipo === 'mese') return `<input class="cell-in" id="${id}" value="${esc(x || '')}" placeholder="AAAA-MM" style="width:100px">`;
+  if (c.tipo === 'data') return campoData(`class="cell-in" id="${id}" style="width:120px"`, x);
+  if (c.tipo === 'mese') return `<input class="cell-in" id="${id}" value="${esc(/^\d{4}-\d{2}$/.test(x || '') ? x.slice(5) + '/' + x.slice(0, 4) : '')}" placeholder="mm/aaaa" inputmode="numeric" style="width:100px">`;
+  if (c.tipo === 'gm') return `<input class="cell-in" id="${id}" value="${esc(/^\d{2}-\d{2}$/.test(x || '') ? gmIt(x) : (x || ''))}" placeholder="gg/mm" style="width:110px">`;
   const v = x === undefined || x === null ? '' : (numerica(c) ? String(x).replace('.', ',') : String(x));
   return `<input class="cell-in${numerica(c) ? ' n' : ''}" id="${id}" value="${esc(v)}"${c.tipo === 'testo' ? ' style="width:200px"' : ''}>`;
 }
 function leggiCella(c, el) {
   const s = el.value.trim();
-  if (c.tipo === 'data') return P(s) ? s : undefined;
-  if (c.tipo === 'mese') return /^\d{4}-(0[1-9]|1[0-2])$/.test(s) ? s : undefined;
+  if (c.tipo === 'data') { const x = itIso(s); return x || undefined; }
+  if (c.tipo === 'mese') { const m = s.match(/^(\d{1,2})[\/.\-](\d{4})$/); return m && +m[1] >= 1 && +m[1] <= 12 ? m[2] + '-' + String(m[1]).padStart(2, '0') : undefined; }
+  if (c.tipo === 'gm') { const x = itGm(s); return x || undefined; }
   if (c.tipo === 'int') { const n = parseInt(s, 10); return isFinite(n) ? n : undefined; }
   if (numerica(c)) { const n = num(s); return isFinite(n) ? n : undefined; }
   return s ? s : undefined;
