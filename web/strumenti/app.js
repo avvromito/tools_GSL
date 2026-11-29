@@ -81,7 +81,7 @@ async function avvia() {
   statoDati();
   costruisciTabs();
   const h = location.hash.slice(1);
-  vai(h || (MODO === 'gestione' ? 'riepilogo' : 't-termini'));
+  vai(h || (MODO === 'gestione' ? 'riepilogo' : 'home'));
   avviaControlloVersione();
 }
 /* tabelle di default più le modifiche salvate nel browser (modalità dimostrativa) */
@@ -725,6 +725,9 @@ const TOOLS = [
     } },];
 function scagCiv(v) { if (v.ind) return v.ind; const x = num(v.val); if (!(x > 0)) return null; return SCAG_CIV.find(s => x <= s[0])[1]; }
 const TOOL = id => TOOLS.find(t => t.id === id);
+const META = {"termini": ["ic-termini", "Scadenze in avanti e a ritroso"], "giorni": ["ic-giorni", "Anche liberi e lavorativi"], "impugnazioni": ["ic-impugnazioni", "Civile, amministrativo, tributario"], "interessi": ["ic-interessi", "Anche con acconti"], "moratori": ["ic-moratori", "BCE + 8 punti"], "rivalutazione": ["ic-rivalutazione", "Indice FOI con interessi"], "devalutazione": ["ic-devalutazione", "Valore a un’altra data"], "istat": ["ic-istat", "Canoni e assegni periodici"], "civile": ["ic-civile", "D.M. 55/2014, per fasi"], "stragiudiziale": ["ic-stragiudiziale", "Tabella 25"], "penale": ["ic-penale", "Tabella 15, per fasi"], "fattura": ["ic-fattura", "Diretta e scorporo"], "contributo": ["ic-contributo", "Civile, amministrativo, tributario"], "quote_ereditarie": ["ic-quote", "Legittima e riserva"], "usufrutto": ["ic-usufrutto", "Vitalizio e a termine"]};
+TOOLS.forEach(t => { const m = META[t.id]; if (m) { t.icona = m[0]; t.descr = m[1]; } });
+
 const CATS = MODO === 'gestione' ? [['tabelle', 'Tabelle di riferimento']] : [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi'], ['successioni', 'Successioni']];
 const ORIG = { automatico: 'Automatico', manuale: 'Corretto a mano', provvisorio: 'Provvisorio', iniziale: 'Dati di default' };
 const etichettaOrigine = r => r ? (ORIG[r.origine] || r.origine) : '';
@@ -732,29 +735,47 @@ const badgeOrigine = r => `<span class="src src-${esc(r.origine)}">${esc(etichet
 
 /* ======================= navigazione ======================= */
 function costruisciTabs() {
+  if (MODO === 'utente') { $('tabs').hidden = true; return; }
   $('tabs').innerHTML = CATS.map(([k, l]) => `<button type="button" role="tab" data-cat="${k}" aria-selected="false">${l}${k === 'tabelle' ? '<span class="cnt" id="cnt-avvisi"></span>' : ''}</button>`).join('');
-  $('tabs').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; const c = b.dataset.cat; vai(c === 'tabelle' ? 'riepilogo' : 't-' + TOOLS.find(t => t.cat === c).id); };
+  $('tabs').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; vai('riepilogo'); };
 }
+const icoTool = t => `<span class="ico">${svg(t.icona || 'i-calc')}</span>`;
 function aggiornaAvvisi() { const n = Object.keys(S.tab).filter(id => statoTab(id).warn).length; const el = $('cnt-avvisi'); if (el) el.innerHTML = n ? `<span class="badge bg-w">${n}</span>` : ''; }
 function vai(h) {
-  if (MODO === 'gestione' && h.startsWith('t-')) h = 'riepilogo';
-  if (MODO === 'utente' && !(h.startsWith('t-') && TOOL(h.slice(2)))) h = 't-' + TOOLS[0].id;
+  if (MODO === 'gestione' && (h.startsWith('t-') || h === 'home')) h = 'riepilogo';
+  if (MODO === 'utente' && !(h.startsWith('t-') && TOOL(h.slice(2)))) h = 'home';
   if (location.hash.slice(1) !== h) history.replaceState(null, '', '#' + h);
-  let cat, pills;
-  if (h.startsWith('t-') && TOOL(h.slice(2))) { const t = TOOL(h.slice(2)); cat = t.cat; pills = TOOLS.filter(x => x.cat === cat).map(x => ['t-' + x.id, x.titolo, false]); S.vista = { tipo: 'tool', id: t.id }; }
-  else { cat = 'tabelle'; if (h !== 'riepilogo' && h !== 'registro' && !(h.startsWith('tab-') && T(h.slice(4)))) h = 'riepilogo';
-    pills = [['riepilogo', 'Riepilogo', false]].concat(Object.keys(S.tab).map(id => ['tab-' + id, T(id).titolo, statoTab(id).warn])).concat([['registro', 'Registro modifiche', false]]);
-    S.vista = h === 'riepilogo' ? { tipo: 'riepilogo' } : h === 'registro' ? { tipo: 'registro' } : { tipo: 'tabella', id: h.slice(4) }; }
-  document.querySelectorAll('#tabs [data-cat]').forEach(b => b.setAttribute('aria-selected', b.dataset.cat === cat ? 'true' : 'false'));
-  $('pills').innerHTML = pills.map(([k, l, w]) => `<button type="button" data-h="${k}" aria-pressed="${k === h}">${esc(l)}${w ? '<span class="warn" title="Da verificare"></span>' : ''}</button>`).join('');
-  $('pills').onclick = e => { const b = e.target.closest('[data-h]'); if (b) vai(b.dataset.h); };
+  const pl = $('pills');
+  if (MODO === 'utente') {
+    pl.className = 'nav-tool';
+    if (h === 'home') { S.vista = { tipo: 'home' }; pl.innerHTML = ''; pl.hidden = true; }
+    else {
+      const t = TOOL(h.slice(2)); S.vista = { tipo: 'tool', id: t.id }; pl.hidden = false;
+      const cl = (CATS.find(c => c[0] === t.cat) || [, ''])[1];
+      pl.innerHTML = `<div class="percorso"><button type="button" class="btn-back" data-h="home">‹ Strumenti</button><span class="briciole">${esc(cl)} › <b>${esc(t.titolo)}</b></span></div>
+        <div class="stessa">${TOOLS.filter(x => x.cat === t.cat).map(x => `<button type="button" data-h="t-${x.id}" aria-pressed="${x.id === t.id}">${svg(x.icona || 'i-calc')}<span>${esc(x.titolo)}</span></button>`).join('')}</div>`;
+    }
+    pl.onclick = e => { const b = e.target.closest('[data-h]'); if (b) { vai(b.dataset.h); window.scrollTo(0, 0); } };
+    mostra(); return;
+  }
+  if (h !== 'riepilogo' && h !== 'registro' && !(h.startsWith('tab-') && T(h.slice(4)))) h = 'riepilogo';
+  const pills = [['riepilogo', 'Riepilogo', false]].concat(Object.keys(S.tab).map(id => ['tab-' + id, T(id).titolo, statoTab(id).warn])).concat([['registro', 'Registro modifiche', false]]);
+  S.vista = h === 'riepilogo' ? { tipo: 'riepilogo' } : h === 'registro' ? { tipo: 'registro' } : { tipo: 'tabella', id: h.slice(4) };
+  document.querySelectorAll('#tabs [data-cat]').forEach(b => b.setAttribute('aria-selected', 'true'));
+  pl.innerHTML = pills.map(([k, l, w]) => `<button type="button" data-h="${k}" aria-pressed="${k === h}">${esc(l)}${w ? '<span class="warn" title="Da verificare"></span>' : ''}</button>`).join('');
+  pl.onclick = e => { const b = e.target.closest('[data-h]'); if (b) vai(b.dataset.h); };
   aggiornaAvvisi();
   mostra();
+}
+function vistaHome() {
+  $('vista').innerHTML = `<div class="home4">${CATS.map(([k, l]) => `<section class="card"><div class="card-h"><h2>${esc(l)}</h2><span class="badge bg-i">${TOOLS.filter(t => t.cat === k).length}</span></div>
+    <ul class="tl">${TOOLS.filter(t => t.cat === k).map(t => `<li><a href="#t-${t.id}">${icoTool(t)}<span class="tx">${esc(t.titolo)}<small>${esc(t.descr || t.norma)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section>`).join('')}</div>`;
 }
 window.addEventListener('hashchange', () => { if (S.tab) vai(location.hash.slice(1)); });
 function mostra() {
   const v = S.vista; S.ultimo = null;
-  if (v.tipo === 'tool') vistaTool(TOOL(v.id));
+  if (v.tipo === 'home') vistaHome();
+  else if (v.tipo === 'tool') vistaTool(TOOL(v.id));
   else if (v.tipo === 'riepilogo') vistaRiepilogo();
   else if (v.tipo === 'registro') vistaRegistro();
   else vistaTabella(v.id);
@@ -838,6 +859,7 @@ function disegnaCampi(t, v) {
 function aggiornaFasi(t, v) {
   t.campi.filter(c => c.tipo === 'fasiLiv').forEach(c => { const m = v[c.id] || {}; opzioni(c, v).forEach(([k, , med]) => { const o = document.querySelector(`[data-fl-out="${CSS.escape(k)}"]`); if (o && m[k]) o.textContent = m[k].on ? (m[k].mode === 'int' ? fmtE0(valoreFase(med, m[k])) : fmtE(valoreFase(med, m[k]))) : '—'; const pc = document.querySelector(`[data-fl-pct="${CSS.escape(k)}"]`); if (pc && m[k]) pc.textContent = pctFase(med, valoreFase(med, m[k])); }); });
 }
+const ESP_BTN = document.body.dataset.esportazioni === 'no' ? '' : `<button class="btn b-pdf b-sm" type="button" data-esporta="pdf" title="Esporta il calcolo in PDF">${svg('i-pdf')}PDF</button><button class="btn b-doc b-sm" type="button" data-esporta="docx" title="Esporta il calcolo in Word">${svg('i-doc')}DOCX</button><button class="btn b-xls b-sm" type="button" data-esporta="xlsx" title="Esporta il calcolo in Excel">${svg('i-xls')}XLSX</button>`;
 function vistaTool(t) {
   const v = S.valori[t.id] || (S.valori[t.id] = valoriIniziali(t));
   $('vista').innerHTML = `
@@ -846,7 +868,7 @@ function vistaTool(t) {
       <span class="r"><button class="btn b-info b-sm" type="button" id="apri-rif">${svg('i-db')}Riferimenti</button>${chev()}</span><span class="refline" id="refline"></span></div>
       <div class="card-b"><div class="fields" id="campi"></div></div></section>
     <div class="colonna-dx">
-      <section class="card"><div class="card-h"><h2>${svg('i-res')}Risultato</h2><span class="r">${chev()}</span></div>
+      <section class="card" id="card-ris"><div class="card-h"><h2>${svg('i-res')}Risultato</h2><span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div>
         <div class="card-b" id="risultato" aria-live="polite"></div></section>
       ${t.campi.some(c => c.zona === 'fisco') ? `<section class="card"><div class="card-h"><h2>${svg('i-tbl')}Regime fiscale e accessori</h2><span class="r">${chev()}</span></div><div class="card-b"><div class="fields fisco" id="campi-fisco"></div><p class="hint" style="margin:8px 0 0;color:var(--gray)">Le voci non spuntate non entrano nel prospetto.</p></div></section>` : ''}
     </div>
@@ -1182,9 +1204,11 @@ async function esportaXLSX(d) {
   await scarica(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nomeFile(d, 'xlsx'));
 }
 if (document.body.dataset.esportazioni === 'no') { document.querySelectorAll('[data-esporta]').forEach(b => { b.hidden = true; }); const n = document.createElement('span'); n.className = 'hint'; n.style.color = 'var(--gray)'; n.textContent = 'Esportazione PDF, Word ed Excel disponibile nella versione installata.'; document.querySelector('.azioni').prepend(n); }
-document.querySelectorAll('[data-esporta]').forEach(b => b.addEventListener('click', async () => {
+if (MODO === 'utente') document.querySelectorAll('.azioni [data-esporta]').forEach(b => b.remove());
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-esporta]'); if (!b || b.disabled) return;
   let d = null;
-  if (!$('ov').hidden) d = $('m-corpo')._esporta && $('m-corpo')._esporta();
+  if (b.closest('#ov')) d = $('m-corpo')._esporta && $('m-corpo')._esporta();
   else if (S.vista && S.vista.tipo === 'tool') d = docTool();
   else if (S.esportaVista) d = S.esportaVista();
   if (!d) { toast('Niente da esportare: completa prima il calcolo', true); return; }
@@ -1192,7 +1216,7 @@ document.querySelectorAll('[data-esporta]').forEach(b => b.addEventListener('cli
   try { if (f === 'pdf') await esportaPDF(d); else if (f === 'docx') await esportaDOCX(d); else await esportaXLSX(d); toast('File ' + f.toUpperCase() + ' creato'); }
   catch (err) { toast('Esportazione non riuscita: ' + err.message, true); }
   finally { b.disabled = false; }
-}));
+});
 
 /* ======================= avvio ======================= */
 avvia().catch(err => { $('vista').innerHTML = `<div class="card"><div class="card-b"><p class="errore">Impossibile caricare le tabelle di riferimento.</p><p>${esc(err.message)}</p></div></div>`; });

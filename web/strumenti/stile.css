@@ -257,3 +257,41 @@ th{font-size:11.5px}
 .vf-u{width:12px;color:var(--gray);font-weight:700}
 .seg-tutte.singola{grid-template-columns:auto}
 .fase-nome{font-size:13.5px;color:var(--strong)}
+
+/* ---- navigazione: pagina iniziale a pannelli e barra dello strumento ---- */
+.home4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
+.home4 .card-h{padding:10px 14px}
+.home4 .card-h h2{font-size:16px}
+.home4 .card-h .badge{margin-left:auto}
+.tl{list-style:none;margin:0;padding:2px 0}
+.tl li{border-bottom:1px solid var(--line)}
+.tl li:last-child{border-bottom:0}
+.tl a{display:flex;align-items:center;gap:12px;padding:9px 14px;color:var(--strong);text-decoration:none;font-size:13.5px;font-weight:700;line-height:1.25}
+.tl a:hover,.tl a:focus-visible{background:var(--bg)}
+.tl .ico{display:grid;place-items:center;width:34px;height:34px;border-radius:.35rem;background:#eef2fd;color:var(--primary);flex:none}
+.tl .ico svg{width:20px;height:20px;fill:none}
+.tl .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.tl .tx small{font-size:11.5px;font-weight:400;color:var(--gray)}
+.tl .go{color:var(--primary);font-weight:800;font-size:18px}
+.nav-tool{display:flex;flex-direction:column;gap:10px;padding-block:6px 0}
+.nav-tool .percorso{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.btn-back{display:inline-flex;align-items:center;padding:5px 12px;border-radius:10rem;border:1px solid var(--line2);background:var(--white);color:var(--primary);font-weight:800;font-size:13px;cursor:pointer}
+.btn-back:hover{background:#eef2fd}
+.briciole{font-size:13px;color:var(--gray)}
+.briciole b{color:var(--strong)}
+.stessa{display:flex;flex-wrap:wrap;gap:6px}
+.stessa button{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 8px;border-radius:10rem;border:1px solid var(--line);background:var(--white);color:var(--dark);font-weight:700;font-size:13px;cursor:pointer}
+.stessa button svg{width:17px;height:17px;fill:none;color:var(--primary);flex:none}
+.stessa button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--white)}
+.stessa button[aria-pressed="true"] svg{color:var(--white)}
+.esporta-ris{display:inline-flex;gap:4px;flex-wrap:wrap}
+.esporta-ris .btn{padding:3px 7px;font-size:11px}
+.esporta-ris .btn svg{width:12px;height:12px}
+.m-f .esporta-ris{margin-right:auto}
+@media (max-width:1000px){.home4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* telefono: nessun pannello affiancato, tutto in colonna */
+@media (max-width:640px){
+  .grid2,.home4{display:flex;flex-direction:column;gap:14px}
+  .grid2>*,.home4>*,.colonna-dx{width:100%}
+  .colonna-dx{display:flex;flex-direction:column;gap:14px}
+}
