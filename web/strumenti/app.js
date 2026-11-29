@@ -1135,7 +1135,7 @@ function docArticolo() {
   return { titolo: `Art. ${st.art.label} ${c.titolo.toLowerCase()}`, sottotitolo: `${c.atto} · fonte: Normattiva, ${fS(oggi())}`, info: [], sezioni: sez, note: ['Testo tratto da Normattiva (www.normattiva.it). Fa fede la Gazzetta Ufficiale.'] };
 }
 function vistaHome() {
-  $('vista').innerHTML = `<div class="home4">${CATS.map(([k, l]) => `<section class="card"><div class="card-h"><h2>${esc(l)}</h2><span class="badge bg-i">${TOOLS.filter(t => t.cat === k).length}</span></div>
+  $('vista').innerHTML = `<div class="home4" style="--n:${CATS.length + 1}">${CATS.map(([k, l]) => `<section class="card"><div class="card-h"><h2>${esc(l)}</h2><span class="badge bg-i">${TOOLS.filter(t => t.cat === k).length}</span></div>
     <ul class="tl">${TOOLS.filter(t => t.cat === k).map(t => `<li><a href="#t-${t.id}">${icoTool(t)}<span class="tx">${esc(t.titolo)}<small>${esc(t.descr || t.norma)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section>`).join('')}
 
     <section class="card"><div class="card-h"><h2>Codici</h2><span class="badge bg-i">${CODICI.length}</span></div>
@@ -1434,7 +1434,7 @@ function vistaPannelli() {
   const altre = ids.filter(id => gruppoTab(id)[0] === 'Altre tabelle'); if (altre.length) gruppi.push(['Altre tabelle', altre]);
   const nw = ids.filter(i => statoTab(i).warn).length;
   $('vista').innerHTML = `<div class="barra-home"><button class="btn b-light b-sm" type="button" data-h="registro">${svg('ic-reg')}Registro modifiche</button><button class="btn b-light b-sm" type="button" data-h="elenco">${svg('ic-riep')}Riepilogo dettagliato</button>${nw ? `<span class="badge bg-w">${nw} da verificare</span>` : '<span class="badge bg-s">Tutte aggiornate</span>'}</div>
-  <div class="home4">${gruppi.filter(g => g[1].length).map(([g, l]) => `<section class="card"><div class="card-h"><h2>${esc(g)}</h2><span class="badge bg-i">${l.length}</span></div>
+  <div class="home4 home-gest" style="--n:${gruppi.filter(g => g[1].length).length}">${gruppi.filter(g => g[1].length).map(([g, l]) => `<section class="card"><div class="card-h"><h2>${esc(g)}</h2><span class="badge bg-i">${l.length}</span></div>
     <ul class="tl">${l.map(id => { const t = T(id), u = ultimoAgg(id), s = statoTab(id); return `<li><a href="#tab-${id}"><span class="ico">${svg(gruppoTab(id)[1])}</span><span class="tx">${esc(t.titolo)}<small>${t.aggiornamento === 'automatico' ? 'Automatico' : 'Manuale'}${u ? ' · agg. ' + esc(fIso(u.data)) : ''}</small>${s.warn ? `<small class="avv">${esc(s.testo)}</small>` : ''}</span>${s.warn ? '<span class="badge bg-w" title="Da verificare">!</span>' : ''}<span class="go" aria-hidden="true">›</span></a></li>`; }).join('')}</ul></section>`).join('')}</div>`;
   $('vista').querySelectorAll('[data-h]').forEach(b => b.onclick = () => vai(b.dataset.h));
   S.esportaVista = docRiepilogo;

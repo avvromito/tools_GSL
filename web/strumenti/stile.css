@@ -259,7 +259,7 @@ th{font-size:11.5px}
 .fase-nome{font-size:13.5px;color:var(--strong)}
 
 /* ---- navigazione: pagina iniziale a pannelli e barra dello strumento ---- */
-.home4{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:16px;align-items:start}
+.home4{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:16px;align-items:start}
 .home4 .card-h{padding:10px 14px}
 .home4 .card-h h2{font-size:16px}
 .home4 .card-h .badge{margin-left:auto}
@@ -317,3 +317,35 @@ th{font-size:11.5px}
 .vers button b{color:var(--strong);font-size:13.5px}
 .vers button[aria-pressed="true"]{border-color:var(--primary);background:#eef2fd}
 @media (max-width:640px){.cerca-art select{min-width:0;width:100%}.cerca-art .f{flex:1 1 100%}.art-nav input{flex:1;width:auto}}
+
+/* ---- pagine iniziali: colonne che si stringono, poi forma compatta, poi righe simmetriche ---- */
+#vista{container:vista/inline-size}
+.home4 .card-h{flex-wrap:nowrap}
+.home4 .card-h h2{min-width:0;line-height:1.2}
+@container vista (max-width:1150px){
+  .home4{gap:12px}
+  .home4:not(.home-gest) .tl .tx small:not(.avv){display:none}
+  .home4 .tl a{padding:7px 10px;gap:8px;font-size:12.5px}
+  .home4 .tl .ico{width:26px;height:26px}
+  .home4 .tl .ico svg{width:16px;height:16px}
+  .home4 .tl .go{display:none}
+  .home4 .card-h{padding:8px 10px}
+  .home4 .card-h h2{font-size:14px}
+}
+@container vista (max-width:760px){
+  .home4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .home4[style*="--n:5"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .home4[style*="--n:5"]>*{grid-column:span 2}
+  .home4[style*="--n:5"]>:nth-child(n+4){grid-column:span 3}
+  .home4[style*="--n:3"]{grid-template-columns:minmax(0,1fr)}
+}
+@container vista (max-width:640px){
+  .home4,.home4[style*="--n"]{grid-template-columns:minmax(0,1fr)}
+  .home4[style*="--n"]>*,.home4[style*="--n"]>:nth-child(n+4){grid-column:auto}
+  .home4 .tl .tx small:not(.avv){display:block}
+  .home4 .tl a{padding:9px 14px;gap:12px;font-size:13.5px}
+  .home4 .tl .ico{width:34px;height:34px}
+  .home4 .tl .ico svg{width:20px;height:20px}
+  .home4 .tl .go{display:inline}
+  .home4 .card-h h2{font-size:16px}
+}
