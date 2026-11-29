@@ -997,9 +997,13 @@ function docRiepilogo() {
 function docRegistro() { return { titolo: 'Registro modifiche', sottotitolo: '', info: [], note: [], sezioni: [{ titolo: 'Modifiche', col: [{ l: 'Data e ora' }, { l: 'Utente' }, { l: 'Modifica' }, { l: 'Nota' }], righe: S.registro.map(x => [fQuando(x.quando), x.utente, descrVoce(x), x.nota || '']) }] }; }
 
 const LIB = {};
-function carica(src) { return LIB[src] || (LIB[src] = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete LIB[src]; ko(new Error('Libreria non trovata: ' + src)); }; document.head.appendChild(s); })); }
+function carica(src) { return LIB[src] || (LIB[src] = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = (window.LIB_URL && window.LIB_URL[src]) || src; s.onload = ok; s.onerror = () => { delete LIB[src]; ko(new Error('Libreria non trovata: ' + src)); }; document.head.appendChild(s); })); }
 const nomeFile = (d, ext) => d.titolo.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '_' + iso(oggi()) + '.' + ext;
-function scarica(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+async function scarica(blob, nome) {
+  // dentro claude.ai il file passa dalla funzione di salvataggio della pagina; altrove da un normale download
+  const d = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
+  if (d) { try { await d.save({ filename: nome, data: blob }); return; } catch (e) { throw new Error(e && e.code === 'declined' ? 'salvataggio annullato' : (e && e.message) || 'salvataggio non riuscito'); } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 const piede = () => `Generato il ${fQuando(adesso())} da ${S.utente || 'utente'} · Strumenti forensi`;
 
 async function esportaPDF(d) {
@@ -1020,7 +1024,7 @@ async function esportaPDF(d) {
   });
   if (d.note.length) { pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(90, 92, 105); d.note.forEach(n => { const l = pdf.splitTextToSize('• ' + n, W - 2 * M); if (y + l.length * 11 > pdf.internal.pageSize.getHeight() - 40) { pdf.addPage(); y = 50; } pdf.text(l, M, y); y += l.length * 11 + 2; }); }
   const np = pdf.getNumberOfPages(); for (let i = 1; i <= np; i++) { pdf.setPage(i); pdf.setFontSize(8); pdf.setTextColor(133, 135, 150); pdf.text(piede(), M, pdf.internal.pageSize.getHeight() - 20); pdf.text(`Pagina ${i} di ${np}`, W - M, pdf.internal.pageSize.getHeight() - 20, { align: 'right' }); }
-  scarica(pdf.output('blob'), nomeFile(d, 'pdf'));
+  await scarica(pdf.output('blob'), nomeFile(d, 'pdf'));
 }
 async function esportaDOCX(d) {
   await carica('lib/docx.umd.js');
@@ -1035,7 +1039,7 @@ async function esportaDOCX(d) {
   ch.push(new X.Paragraph({ spacing: { before: 240 }, children: [new X.TextRun({ text: piede(), color: '858796', size: 16 })] }));
   const larga = d.sezioni.some(s => s.col.length > 6);
   const doc = new X.Document({ creator: 'Strumenti forensi', title: d.titolo, styles: { default: { document: { run: { font: 'Calibri', size: 21 } } } }, sections: [{ properties: larga ? { page: { size: { orientation: X.PageOrientation.LANDSCAPE } } } : {}, children: ch }] });
-  scarica(await X.Packer.toBlob(doc), nomeFile(d, 'docx'));
+  await scarica(await X.Packer.toBlob(doc), nomeFile(d, 'docx'));
 }
 async function esportaXLSX(d) {
   await carica('lib/xlsx.mini.min.js');
@@ -1050,8 +1054,9 @@ async function esportaXLSX(d) {
   });
   if (d.note.length) X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Note']].concat(d.note.map(n => [n]))), nomeFoglio('Note'));
   const out = X.write(wb, { bookType: 'xlsx', type: 'array' });
-  scarica(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nomeFile(d, 'xlsx'));
+  await scarica(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nomeFile(d, 'xlsx'));
 }
+if (document.body.dataset.esportazioni === 'no') { document.querySelectorAll('[data-esporta]').forEach(b => { b.hidden = true; }); const n = document.createElement('span'); n.className = 'hint'; n.style.color = 'var(--gray)'; n.textContent = 'Esportazione PDF, Word ed Excel disponibile nella versione installata.'; document.querySelector('.azioni').prepend(n); }
 document.querySelectorAll('[data-esporta]').forEach(b => b.addEventListener('click', async () => {
   let d = null;
   if (!$('ov').hidden) d = $('m-corpo')._esporta && $('m-corpo')._esporta();
