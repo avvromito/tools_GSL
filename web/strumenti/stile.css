@@ -256,3 +256,4 @@ th{font-size:11.5px}
 .vf-val .cell-in:disabled{opacity:.5}
 .vf-u{width:12px;color:var(--gray);font-weight:700}
 .seg-tutte.singola{grid-template-columns:auto}
+.fase-nome{font-size:13.5px;color:var(--strong)}
