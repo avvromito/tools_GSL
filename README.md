@@ -25,7 +25,9 @@ web/strumenti/            la pagina, da copiare nella radice dell'applicazione (
   dati-iniziali.json      tabelle di partenza, usate al primo avvio
   codici-catastali.json   codici dei comuni (attuali e soppressi) e degli Stati esteri, per il codice fiscale
   competenza-territoriale.json   tribunale, giudice di pace e corte d'appello per ogni comune
+  cap-comuni.json         CAP di ogni comune (Wikidata) e città con CAP per zona
 strumenti-dati/genera_competenza.py   rigenera competenza-territoriale.json dai testi di legge e dai dati ISTAT
+strumenti-dati/genera_cap.py          rigenera cap-comuni.json da Wikidata
   lib/                    librerie per l'esportazione e carattere Nunito (nessun servizio esterno)
 java/                     servizi per Tomcat 9 (Java 8 o superiore, javax.servlet, nessuna libreria esterna)
   src/…                   sorgenti
@@ -152,7 +154,11 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 
 ## CAP
 
-Lo strumento «Trova CAP» interroga OpenStreetMap (servizio Nominatim) dal browser dell'utente, solo su richiesta e al massimo una volta al secondo, come chiedono le condizioni d'uso del servizio. I dati sono © OpenStreetMap contributors (licenza ODbL). I computer degli utenti devono poter raggiungere `nominatim.openstreetmap.org`.
+`cap-comuni.json` contiene il CAP di ogni comune, ricavato da Wikidata (licenza CC0, liberamente riutilizzabile). Per rigenerarlo: `python3 strumenti-dati/genera_cap.py` (serve query.wikidata.org).
+
+- Per i comuni con un solo CAP, come Casal Velino, lo strumento «Trova CAP» lo mostra subito, senza chiedere l'indirizzo.
+- Per i comuni con più CAP per le frazioni li mostra tutti.
+- Solo per le 40 città con CAP diversi per zona (Roma, Milano, Napoli, Torino…) compare il campo «Via e numero civico»: la ricerca per indirizzo interroga OpenStreetMap (servizio Nominatim) dal browser dell'utente, solo su richiesta e al massimo una volta al secondo. Dati © OpenStreetMap contributors (licenza ODbL). I computer degli utenti devono poter raggiungere `nominatim.openstreetmap.org`.
 
 ## Elenco dei codici catastali
 

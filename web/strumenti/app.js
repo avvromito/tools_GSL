@@ -48,7 +48,7 @@ const fQuando = s => { if (!s) return ''; const [d, t] = String(s).split('T'); r
 function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 5000 : 2600); }
 
 /* ======================= stato e dati ======================= */
-const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, lei: {}, capRis: {}, competenza: null, codici: null, cod: null, ultimo: null, vista: null, tabVista: null };
+const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, lei: {}, capRis: {}, competenza: null, capDati: null, codici: null, cod: null, ultimo: null, vista: null, tabVista: null };
 const API = (document.body.dataset.api || 'api').replace(/\/$/, '');
 const CHIAVE_DEMO = 'strumenti-forensi-demo-v1';
 /* «utente»: strumenti in sola lettura; «gestione»: solo tabelle di riferimento, modificabili dal gestore */
@@ -780,27 +780,36 @@ const TOOLS = [
       note.push({ t: `Fonte: tabelle di legge nel testo vigente su Normattiva al ${fS(P(K.aggiornato))} e codici ISTAT. Per uffici e decreti successivi vale la tabella «Competenza territoriale: integrazioni».`, ok: 1 });
       return { k: trib.length > 1 ? 'Tribunali competenti' : 'Tribunale competente', v: trib.length ? trib.map(t => t.replace(/ \(.*$/, '')).join(' · ') : '—', sub: etichettaLuogo(cm), kv, note };
     } },
-  { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'OpenStreetMap', tabelle: [],
-    campi: [{ id: 'via', l: 'Via e numero civico', tipo: 'testo', val: 'Via del Corso 100', hint: 'Con il numero civico il risultato è più preciso nelle città con più CAP.' },
-      { id: 'comune', l: 'Comune', tipo: 'testo', val: 'Roma (RM)', lista: 'dl-comuni' }],
+  { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'Wikidata · OpenStreetMap', tabelle: [],
+    campi: [{ id: 'comune', l: 'Comune', tipo: 'testo', val: 'Casal Velino (SA)', lista: 'dl-comuni', larga: 1 },
+      { id: 'via', l: 'Via e numero civico', tipo: 'testo', val: '', larga: 1, hint: 'Il comune ha CAP diversi per zona: indica la via e il numero civico.', mostra: v => { const i = capComune(v.comune); return !!i && (i.zona || !i.dati); } }],
     calcola(v) {
-      const via = String(v.via || '').trim(), com = String(v.comune || '').trim();
-      if (!com) return { errore: 'Inserisci il comune.' };
-      codiciCatastali();
-      const key = (via + '|' + com).toLowerCase(), R = S.capRis[key];
+      const C = codiciCatastali(), D = capDati(), K = competenzaTerritoriale(); if (!C || !D) return { errore: 'Caricamento dell’elenco dei CAP…' };
+      const com = String(v.comune || '').trim(); if (!com) return { errore: 'Inserisci il comune.' };
+      const i = capComune(com); if (i && i.errore) return { errore: i.errore };
+      const fW = { t: `CAP dei comuni: Wikidata (licenza CC0), aggiornato al ${fS(P(D.aggiornato))}. Per spedizioni importanti verificare sul sito di Poste Italiane.` };
+      const fO = { t: 'CAP per indirizzo: dati © OpenStreetMap contributors (licenza ODbL), servizio Nominatim.' };
+      const kv0 = [['Comune', etichettaLuogo(i.luogo)]];
+      if (i.luogo.soppresso && i.oggi) kv0.push(['Oggi nel comune di', etichettaLuogo(i.oggi)]);
+      if (i.dati && !i.zona) {
+        const cs = i.dati.c, uno = cs.length === 1;
+        return { k: 'CAP', v: uno ? cs[0] : cs.map(c => c.replace(/\s*\(.*$/, '')).join(' · '), sub: etichettaLuogo(i.oggi || i.luogo), kv: kv0.concat(uno ? [] : [['CAP del comune', cs.join(' · ')]]),
+          note: (uno ? [{ t: 'Il comune ha un solo CAP: non serve l’indirizzo.', ok: 1 }] : [{ t: 'Il comune ha più CAP, di solito per le frazioni: verifica quello della località.' }]).concat([fW]) };
+      }
+      const via = String(v.via || '').trim(), key = (via + '|' + com).toLowerCase(), R = S.capRis[key];
       const btn = `<div style="margin-top:10px"><button class="btn b-info b-sm" type="button" data-cap="${esc(key)}">${svg('i-sync')}${R ? 'Cerca di nuovo' : 'Cerca il CAP'}</button></div>`;
-      const fonte = { t: 'Dati © OpenStreetMap contributors (licenza ODbL), servizio Nominatim. Per spedizioni importanti verificare sul sito di Poste Italiane.' };
-      if (!R) return { k: 'CAP', v: '—', sub: [via, com].filter(Boolean).join(', '), kv: [], note: [{ t: 'Premi «Cerca il CAP»: la ricerca parte solo su richiesta.', ok: 1 }, fonte], extra: btn };
-      if (R.stato === 'carico') return { k: 'CAP', v: 'Ricerca in corso…', sub: [via, com].filter(Boolean).join(', '), kv: [], note: [fonte] };
-      if (R.stato === 'errore') return { k: 'CAP', v: '—', sub: [via, com].filter(Boolean).join(', '), kv: [], note: [{ t: 'Ricerca non riuscita: ' + R.msg }, fonte], extra: btn };
-      if (!R.ris.length) return { k: 'CAP', v: 'Non trovato', sub: [via, com].filter(Boolean).join(', '), kv: [], note: [{ t: 'Indirizzo non trovato: controlla la via o prova senza numero civico.' }, fonte], extra: btn };
-      const nomeCom = normNome(com.replace(/\s*\(.*$/, '').replace(/\s+–\s+soppresso$/i, '')), nel = R.ris.filter(r => normNome(r.comune) === nomeCom), lista = nel.length ? nel : R.ris;
-      const p = lista[0], caps = [...new Set(lista.map(r => r.cap).filter(Boolean))];
-      const note = [fonte];
+      const kvz = kv0.concat(i.dati ? [['CAP della città', i.dati.c.length > 3 ? i.dati.c[0] + ' … ' + i.dati.c[i.dati.c.length - 1] : i.dati.c.join(' · ')]] : []);
+      if (!via) return { k: 'CAP', v: '—', sub: etichettaLuogo(i.luogo), kv: kvz, note: [{ t: i.zona ? 'In questo comune il CAP cambia secondo la zona: indica via e numero civico.' : 'CAP del comune non disponibile: indica via e numero civico.' }, fW] };
+      if (!R) return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [{ t: 'Premi «Cerca il CAP»: la ricerca parte solo su richiesta.', ok: 1 }, fO], extra: btn };
+      if (R.stato === 'carico') return { k: 'CAP', v: 'Ricerca in corso…', sub: via + ', ' + com, kv: kvz, note: [fO] };
+      if (R.stato === 'errore') return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [{ t: 'Ricerca non riuscita: ' + R.msg }, fO], extra: btn };
+      if (!R.ris.length) return { k: 'CAP', v: 'Non trovato', sub: via + ', ' + com, kv: kvz, note: [{ t: 'Indirizzo non trovato: controlla la via o prova senza numero civico.' }, fO], extra: btn };
+      const nomeCom = normNome(i.luogo.nome), nel = R.ris.filter(r => normNome(r.comune) === nomeCom), lista = nel.length ? nel : R.ris;
+      const p = lista[0], caps = [...new Set(lista.map(r => r.cap).filter(Boolean))], note = [fO];
       if (!nel.length) note.unshift({ t: 'Nessun risultato nel comune indicato: quelli mostrati sono in comuni vicini. Controlla la via o il comune.' });
-      if (!p.civico && via) note.unshift({ t: 'Numero civico non trovato: il CAP è quello della via. Nelle grandi città una via lunga può avere più CAP.' });
+      if (!p.civico) note.unshift({ t: 'Numero civico non trovato: il CAP è quello della via. Una via lunga può avere più CAP.' });
       if (caps.length > 1) note.unshift({ t: 'Ci sono più risultati con CAP diversi: controlla l’indirizzo nel dettaglio.' });
-      return { k: 'CAP', v: p.cap || 'non indicato', sub: p.indirizzo, kv: [['Via', [p.via, p.civico].filter(Boolean).join(' ') || '—'], ['Zona', p.zona || '—'], ['Comune', p.comune || '—'], ['Provincia', p.prov || '—']], note, extra: btn,
+      return { k: 'CAP', v: p.cap || 'non indicato', sub: p.indirizzo, kv: kvz.concat([['Via', [p.via, p.civico].filter(Boolean).join(' ') || '—'], ['Zona', p.zona || '—']]), note, extra: btn,
         dett: R.ris.length > 1 ? { titolo: 'Risultati trovati', col: [{ l: 'CAP' }, { l: 'Indirizzo' }], righe: lista.concat(R.ris.filter(r => !lista.includes(r))).map(r => [r.cap || '—', r.indirizzo]) } : null };
     } },
   { id: 'registro', cat: 'compensi', titolo: 'Imposta di registro', norma: 'D.P.R. 131/1986 · D.Lgs. 123/2025', tabelle: ['imposta_registro', 'tasso_legale'],
@@ -942,7 +951,8 @@ function codiciCatastali() {
     S.codici = { comuni, esteri, perCodice: new Map(comuni.concat(esteri).map(x => [x.codice, x])), aggiornato: d.aggiornato };
     const dl = (id, L) => { let el = $(id); if (!el) { el = document.createElement('datalist'); el.id = id; document.body.append(el); } el.innerHTML = L.map(x => `<option value="${esc(etichettaLuogo(x))}"></option>`).join(''); };
     dl('dl-comuni', comuni); dl('dl-esteri', esteri);
-    if (S.vista && S.vista.tipo === 'tool' && S.valori[S.vista.id]) calcolaTool(TOOL(S.vista.id), S.valori[S.vista.id]);
+    if (S.vista && S.vista.tipo === 'tool' && S.vista.id === 'cap') vistaTool(TOOL('cap'));
+    else if (S.vista && S.vista.tipo === 'tool' && S.valori[S.vista.id]) calcolaTool(TOOL(S.vista.id), S.valori[S.vista.id]);
   }).catch(err => { caricamentoCodici = null; toast('Elenco dei codici catastali non disponibile: ' + err.message, true); });
   return null;
 }
@@ -1053,6 +1063,25 @@ function competenzaTerritoriale() {
     .catch(err => { caricamentoCompetenza = null; toast('Dati di competenza non disponibili: ' + err.message, true); });
   return null;
 }
+let caricamentoCap = null;
+function capDati() {
+  if (S.capDati) return S.capDati;
+  if (!caricamentoCap) caricamentoCap = (window.CAP_COMUNI ? Promise.resolve(window.CAP_COMUNI)
+    : fetch('cap-comuni.json', { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error('risposta ' + r.status); return r.json(); })
+      .catch(() => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'cap-comuni.js'; s.onload = () => window.CAP_COMUNI ? ok(window.CAP_COMUNI) : ko(new Error('file non valido')); s.onerror = () => ko(new Error('file non trovato')); document.head.append(s); })))
+    .then(d => { S.capDati = d; if (S.vista && S.vista.tipo === 'tool' && S.vista.id === 'cap') vistaTool(TOOL('cap')); })
+    .catch(err => { caricamentoCap = null; toast('Elenco dei CAP non disponibile: ' + err.message, true); });
+  return null;
+}
+/* Comune scelto: dati del CAP e se serve l'indirizzo. undefined finché i dati non sono caricati o il comune non è riconosciuto. */
+function capComune(testo) {
+  const C = S.codici, D = S.capDati; if (!C || !D || !String(testo || '').trim()) return undefined;
+  const L = trovaLuogo(testo, C.comuni); if (L.errore) return { errore: L.errore };
+  let oggi = null, cod = L.r.codice;
+  if (L.r.soppresso && S.competenza && S.competenza.comuni[cod] && S.competenza.comuni[cod].v) { cod = S.competenza.comuni[cod].v; oggi = C.perCodice.get(cod) || null; }
+  const dati = D.comuni[cod];
+  return { luogo: L.r, oggi, dati, zona: !!(dati && dati.z) };
+}
 let ultimaRicercaCap = 0;
 async function cercaCap(e) {
   const b = e.target.closest('[data-cap]'); if (!b || (e.type === 'pointerdown' && e.button !== 0)) return;
@@ -1077,7 +1106,7 @@ const IBAN_LUNGHEZZE = { AD: 24, AE: 23, AL: 28, AT: 20, AZ: 28, BA: 20, BE: 16,
 const NOMI_PAESI = Object.assign(Object.fromEntries(PAESI_IVA), { GR: 'Grecia', CH: 'Svizzera', GB: 'Regno Unito', SM: 'San Marino', VA: 'Città del Vaticano', MC: 'Monaco', NO: 'Norvegia', LI: 'Liechtenstein', IS: 'Islanda', AL: 'Albania', RS: 'Serbia', TR: 'Turchia', UA: 'Ucraina' });
 function scagCiv(v) { if (v.ind) return v.ind; const x = num(v.val); if (!(x > 0)) return null; return SCAG_CIV.find(s => x <= s[0])[1]; }
 const TOOL = id => TOOLS.find(t => t.id === id);
-const META = {"termini": ["ic-termini", "Scadenze in avanti e a ritroso"], "giorni": ["ic-giorni", "Anche liberi e lavorativi"], "impugnazioni": ["ic-impugnazioni", "Civile, amministrativo, tributario"], "interessi": ["ic-interessi", "Anche con acconti"], "moratori": ["ic-moratori", "BCE + 8 punti"], "rivalutazione": ["ic-rivalutazione", "Indice FOI con interessi"], "devalutazione": ["ic-devalutazione", "Valore a un’altra data"], "istat": ["ic-istat", "Canoni e assegni periodici"], "civile": ["ic-civile", "D.M. 55/2014, per fasi"], "stragiudiziale": ["ic-stragiudiziale", "Tabella 25"], "penale": ["ic-penale", "Tabella 15, per fasi"], "fattura": ["ic-fattura", "Diretta e scorporo"], "contributo": ["ic-contributo", "Civile, amministrativo, tributario"], "quote_ereditarie": ["ic-quote", "Legittima e riserva"], "usufrutto": ["ic-usufrutto", "Vitalizio e a termine"], "codice_fiscale": ["ic-cf", "Calcolo e decodifica"], "partita_iva": ["ic-piva", "Controllo e archivio VIES"], "iban": ["ic-iban", "Controllo formale, ABI e CAB"], "competenza": ["ic-tribunale", "Tribunale, giudice di pace, corte"], "cap": ["ic-cap", "Anche per via e numero civico"], "registro": ["ic-registro", "Sentenze, compravendite, locazioni"]};
+const META = {"termini": ["ic-termini", "Scadenze in avanti e a ritroso"], "giorni": ["ic-giorni", "Anche liberi e lavorativi"], "impugnazioni": ["ic-impugnazioni", "Civile, amministrativo, tributario"], "interessi": ["ic-interessi", "Anche con acconti"], "moratori": ["ic-moratori", "BCE + 8 punti"], "rivalutazione": ["ic-rivalutazione", "Indice FOI con interessi"], "devalutazione": ["ic-devalutazione", "Valore a un’altra data"], "istat": ["ic-istat", "Canoni e assegni periodici"], "civile": ["ic-civile", "D.M. 55/2014, per fasi"], "stragiudiziale": ["ic-stragiudiziale", "Tabella 25"], "penale": ["ic-penale", "Tabella 15, per fasi"], "fattura": ["ic-fattura", "Diretta e scorporo"], "contributo": ["ic-contributo", "Civile, amministrativo, tributario"], "quote_ereditarie": ["ic-quote", "Legittima e riserva"], "usufrutto": ["ic-usufrutto", "Vitalizio e a termine"], "codice_fiscale": ["ic-cf", "Calcolo e decodifica"], "partita_iva": ["ic-piva", "Controllo e archivio VIES"], "iban": ["ic-iban", "Controllo formale, ABI e CAB"], "competenza": ["ic-tribunale", "Tribunale, giudice di pace, corte"], "cap": ["ic-cap", "Per comune e, nelle città, per via"], "registro": ["ic-registro", "Sentenze, compravendite, locazioni"]};
 TOOLS.forEach(t => { const m = META[t.id]; if (m) { t.icona = m[0]; t.descr = m[1]; } });
 
 const CATS = MODO === 'gestione' ? [['tabelle', 'Tabelle di riferimento']] : [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi e spese'], ['verifiche', 'Verifiche']];
@@ -1380,7 +1409,8 @@ function vistaTool(t) {
     const firma = JSON.stringify(t.campi.map(c => [lab(c, v), c.mostra ? c.mostra(v) : 1, c.disab ? c.disab(v) : 0, (c.tipo === 'onval' || c.tipo === 'onsel') ? v[c.id + '_on'] : 0, (c.tipo === 'checks' || c.tipo === 'fasiPerc' || c.tipo === 'fasiLiv' || (c.tipo === 'select' && typeof c.opz === 'function')) ? opzioni(c, v).map(o => c.tipo === 'fasiLiv' ? o[0] + '|' + o[2] : o[0]) : 0]));
     if (firma !== campi.dataset.firma || (t.cambio && campoId === 'preset')) {
       t.campi.forEach(c => { if (c.tipo === 'checks') { const o = opzioni(c, v).map(x => x[0]); const prev = JSON.parse(campi.dataset['o' + c.id] || 'null'); if (JSON.stringify(o) !== JSON.stringify(prev)) v[c.id] = new Set(o); campi.dataset['o' + c.id] = JSON.stringify(o); } });
-      const att = document.activeElement && document.activeElement.id; disegnaCampi(t, v); campi.dataset.firma = firma; if (att && $(att)) $(att).focus();
+      const att = document.activeElement && document.activeElement.id; campi.dataset.firma = firma;
+      try { disegnaCampi(t, v); if (att && $(att)) $(att).focus(); } catch (err) { setTimeout(() => { disegnaCampi(t, v); calcolaTool(t, v); }, 0); }
     }
     calcolaTool(t, v);
   };
