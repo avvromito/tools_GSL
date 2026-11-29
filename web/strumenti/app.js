@@ -333,6 +333,8 @@ function conPreventivo(R, v) {
   return R;
 }
 const LIV = { min: 'minimo', med: 'medio', max: 'massimo', int: 'intermedio' };
+const pctFase = (med, val) => { const p = Math.round((val / med - 1) * 1000) / 10; return p === 0 ? '±0%' : (p > 0 ? '+' : '−') + nf(Math.abs(p), Math.abs(p) % 1 ? 1 : 0) + '%'; };
+const etichettaFase = (med, x) => x.mode === 'int' ? `intermedio, ${pctFase(med, valoreFase(med, x))} sul medio` : (LIV[x.mode] || 'medio');
 function valoreFase(med, x) { if (!x) return med; if (x.mode === 'min') return med * .5; if (x.mode === 'max') return med * 1.5; if (x.mode === 'int') { const y = num(x.val); return isFinite(y) ? Math.min(med * 1.5, Math.max(med * .5, y)) : med; } return med; }
 const clampP = x => Math.max(-50, Math.min(50, isFinite(num(x)) ? num(x) : 0));
 
@@ -462,7 +464,7 @@ const TOOLS = [
     calcola(v) {
       const sc = scagCiv(v); if (!sc) return { errore: 'Inserisci il valore della causa o scegli un valore indeterminabile.' };
       const ph = civMap()[v.comp + '|' + sc] || [], FA = colOpz('parametri_civili', 'fase'), lines = []; let base = 0;
-      ph.forEach(([c, med]) => { const x = (v.fasi || {})[String(c)]; if (!x || !x.on) return; let y = valoreFase(med, x); const dec = c === 40 || c === 80; if (v.conc && dec) y *= 1.25; lines.push([`${FA[c] || 'Fase ' + c} (${LIV[x.mode] || 'medio'}${v.conc && dec ? ', +25% conciliazione' : ''})`, y]); base += y; });
+      ph.forEach(([c, med]) => { const x = (v.fasi || {})[String(c)]; if (!x || !x.on) return; let y = valoreFase(med, x); const dec = c === 40 || c === 80; if (v.conc && dec) y *= 1.25; lines.push([`${FA[c] || 'Fase ' + c} (${etichettaFase(med, x)}${v.conc && dec ? ', +25% conciliazione' : ''})`, y]); base += y; });
       if (!lines.length) return { errore: 'Seleziona almeno una fase.' };
       const pa = partiAum(num(v.parti), .30, .10), pc = partiAum(num(v.contro), .30, .10), b0 = base;
       if (pa > 0) lines.push([`Aumento per più parti assistite (+${Math.round(pa * 100)}%)`, b0 * pa]);
@@ -489,7 +491,7 @@ const TOOLS = [
     filtroRif: v => ({ parametri_penali: v.proc }),
     calcola(v) {
       const m = penMap().get(v.proc) || {}, F = colOpz('parametri_penali', 'fase'), lines = []; let base = 0;
-      Object.keys(F).forEach(f => { const x = (v.fasi || {})[f]; if (!m[f] || !x || !x.on) return; const y = valoreFase(m[f][0], x); lines.push([`${F[f]} (${LIV[x.mode] || 'medio'})`, y]); base += y; });
+      Object.keys(F).forEach(f => { const x = (v.fasi || {})[f]; if (!m[f] || !x || !x.on) return; const y = valoreFase(m[f][0], x); lines.push([`${F[f]} (${etichettaFase(m[f][0], x)})`, y]); base += y; });
       if (!lines.length) return { errore: 'Seleziona almeno una fase.' };
       const pa = partiAum(num(v.parti), .20, .05); if (pa > 0) { lines.push([`Aumento per più assistiti (+${Math.round(pa * 100)}%)`, base * pa]); base *= 1 + pa; }
       if (v.gp) { lines.push(['Riduzione gratuito patrocinio (−1/3)', -base / 3]); base -= base / 3; }
@@ -762,8 +764,8 @@ function campoHTML(c, v) {
     return `<div class="f larga" data-fasiliv="${c.id}"><span class="lbl">${L}</span>
       <div class="fasi-tutte"><span class="hint">Tutte le fasi:</span><div class="seg seg-tutte" role="group" aria-label="Valore per tutte le fasi">${[['min', 'Minimo'], ['med', 'Medio'], ['max', 'Massimo']].map(([q, l]) => `<button type="button" data-fl-tutte="${q}" aria-pressed="${tutti(q)}">${l}</button>`).join('')}<button type="button" data-fl-int aria-pressed="${intm}">Intermedio a scelta</button></div></div>
       ${o.map(([k, l, med]) => { const x = m[k] || { on: true, mode: 'med', val: med }, val = valoreFase(med, x); return `<div class="fase${x.on ? '' : ' spenta'}" data-fase-k="${esc(k)}">
-        <div class="fase-top"><label class="check"><input type="checkbox" data-fl-on="${esc(k)}"${x.on ? ' checked' : ''}> ${esc(l)}</label><b class="fase-val" data-fl-out="${esc(k)}">${x.on ? fmtE(val) : '—'}</b></div>
-        ${intm ? `<div class="fase-scorri"><span class="estremo">${fmtE(med * .5)}</span><input type="range" min="${(med * .5).toFixed(2)}" max="${(med * 1.5).toFixed(2)}" step="any" value="${Number(val).toFixed(2)}" data-fl-range="${esc(k)}" list="medio-${esc(c.id)}-${esc(k)}" aria-label="Valore per ${esc(l)}, da ${fmtE(med * .5)} a ${fmtE(med * 1.5)}"${x.on ? '' : ' disabled'}><datalist id="medio-${esc(c.id)}-${esc(k)}"><option value="${med.toFixed(2)}"></option></datalist><span class="estremo">${fmtE(med * 1.5)}</span></div>`
+        <div class="fase-top"><label class="check"><input type="checkbox" data-fl-on="${esc(k)}"${x.on ? ' checked' : ''}> ${esc(l)}</label><span class="fase-dx">${intm && x.on ? `<span class="fase-pct" data-fl-pct="${esc(k)}">${pctFase(med, val)}</span>` : ''}<b class="fase-val" data-fl-out="${esc(k)}">${x.on ? fmtE(val) : '—'}</b></span></div>
+        ${intm ? `<div class="fase-scorri"><span class="estremo">${fmtE(med * .5)}<small>−50%</small></span><input type="range" min="${(med * .5).toFixed(2)}" max="${(med * 1.5).toFixed(2)}" step="any" value="${Number(val).toFixed(2)}" data-fl-range="${esc(k)}" list="medio-${esc(c.id)}-${esc(k)}" aria-label="Valore per ${esc(l)}, da ${fmtE(med * .5)} a ${fmtE(med * 1.5)}"${x.on ? '' : ' disabled'}><datalist id="medio-${esc(c.id)}-${esc(k)}"><option value="${med.toFixed(2)}"></option></datalist><span class="estremo">${fmtE(med * 1.5)}<small>+50%</small></span></div>`
           : `<div class="seg seg-fase" role="group" aria-label="Valore per ${esc(l)}">${btn(k, 'min', 'Minimo<small>' + fmtE(med * .5) + '</small>', x)}${btn(k, 'med', 'Medio<small>' + fmtE(med) + '</small>', x)}${btn(k, 'max', 'Massimo<small>' + fmtE(med * 1.5) + '</small>', x)}</div>`}</div>`; }).join('') || '<div class="vuoto">Nessuna fase prevista.</div>'}</div>`;
   }
   if (c.tipo === 'fasiPerc') {
@@ -805,7 +807,7 @@ function disegnaCampi(t, v) {
   $('campi').innerHTML = html;
 }
 function aggiornaFasi(t, v) {
-  t.campi.filter(c => c.tipo === 'fasiLiv').forEach(c => { const m = v[c.id] || {}; opzioni(c, v).forEach(([k, , med]) => { const o = document.querySelector(`[data-fl-out="${CSS.escape(k)}"]`); if (o && m[k]) o.textContent = m[k].on ? fmtE(valoreFase(med, m[k])) : '—'; }); });
+  t.campi.filter(c => c.tipo === 'fasiLiv').forEach(c => { const m = v[c.id] || {}; opzioni(c, v).forEach(([k, , med]) => { const o = document.querySelector(`[data-fl-out="${CSS.escape(k)}"]`); if (o && m[k]) o.textContent = m[k].on ? fmtE(valoreFase(med, m[k])) : '—'; const pc = document.querySelector(`[data-fl-pct="${CSS.escape(k)}"]`); if (pc && m[k]) pc.textContent = pctFase(med, valoreFase(med, m[k])); }); });
 }
 function vistaTool(t) {
   const v = S.valori[t.id] || (S.valori[t.id] = valoriIniziali(t));
@@ -1058,7 +1060,7 @@ function docTool() {
     let x = v[c.id];
     if (c.tipo === 'check') x = x ? 'Sì' : 'No';
     else if (CAMPI_PREV.has(c.id)) return null;
-    else if (c.tipo === 'fasiLiv') x = opzioni(c, v).filter(o => x && x[o[0]] && x[o[0]].on).map(o => `${o[1]}: ${LIV[x[o[0]].mode]} ${fmtE(valoreFase(o[2], x[o[0]]))}`).join('; ');
+    else if (c.tipo === 'fasiLiv') x = opzioni(c, v).filter(o => x && x[o[0]] && x[o[0]].on).map(o => `${o[1]}: ${etichettaFase(o[2], x[o[0]])} ${fmtE(valoreFase(o[2], x[o[0]]))}`).join('; ');
     else if (c.tipo === 'fasiPerc') x = opzioni(c, v).filter(o => x && x[o[0]] && x[o[0]].on).map(o => `${o[1]} (${x[o[0]].p > 0 ? '+' : ''}${nf(x[o[0]].p, 0)}%)`).join(', ');
     else if (c.tipo === 'lista') x = (x || []).map(r => c.col.map(k => k.tipo === 'data' ? fIso(r[k.k]) : k.opz ? ((k.opz.find(o => o[0] === r[k.k]) || [0, r[k.k]])[1]) : (r[k.k] || '')).filter(Boolean).join(' ')).join('; ');
     else if (c.tipo === 'checks') x = opzioni(c, v).filter(o => x && x.has(o[0])).map(o => o[1]).join(', ');

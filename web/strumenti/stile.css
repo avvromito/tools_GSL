@@ -189,3 +189,56 @@ tr.editing td{background:var(--edit)}
 .fase-scorri .estremo{font-size:12.5px;color:var(--gray);font-variant-numeric:tabular-nums;white-space:nowrap}
 .seg-fase{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:520px){.seg-tutte{grid-template-columns:repeat(2,auto)}.seg-tutte button:nth-child(3){border-left:0}}
+.fase-dx{display:flex;align-items:baseline;gap:8px}
+.fase-pct{font-size:12px;font-weight:800;color:var(--primary);background:#eef2fd;border-radius:10rem;padding:1px 8px;font-variant-numeric:tabular-nums}
+.fase-scorri .estremo{display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.fase-scorri .estremo small{font-size:11px;font-weight:700}
+
+/* ===== versione compatta: tutto un po' più piccolo, stesse proporzioni ===== */
+body{font-size:14px;line-height:1.45;padding-block:0 24px}
+.azioni{padding-block:12px 10px;gap:8px}
+.btn{padding:7px 11px;font-size:13px}
+.btn svg{width:14px;height:14px}
+.btn.b-sm{padding:5px 9px;font-size:12px}
+.tabs button{padding:8px 15px;font-size:14px}
+.pills{gap:6px;padding-block:10px 0}
+.pills button{padding:5px 12px;font-size:13px}
+.vista{gap:16px;padding-top:14px}
+.grid2{gap:16px}
+.card-h{padding:10px 16px;gap:8px}
+.card-h h2{font-size:16.5px}
+.card-h h2 svg{width:16px;height:16px}
+.chev{width:22px;height:22px}
+.card-b{padding:14px 16px}
+.refline{font-size:12px}
+.fields{gap:10px 16px}
+.f{gap:5px}
+.f>label,.f>.lbl{font-size:14px}
+.f .hint{font-size:11.5px;line-height:1.35}
+.inp,.f input[type=text],.f input[type=date],.f select{padding:6px 10px}
+.check{font-size:13.5px}
+.checks{gap:6px 16px}
+.seg button{padding:6px 8px}
+.data-it .cal{width:34px}
+.big-k{font-size:12px}
+.big{font-size:28px}
+.kv{gap:6px;margin-top:10px}
+.kv div{padding-bottom:4px}
+.note{margin-top:10px;gap:4px}
+.note li{font-size:13px}
+th,td{padding:6px 12px}
+table{font-size:13.5px}
+th{font-size:11.5px}
+.info,.filtri{padding:9px 16px;font-size:13px}
+.avviso{padding:9px 14px;margin:10px 16px 0;font-size:13.5px}
+.log li{padding:7px 16px;font-size:13px}
+.fase{padding:7px 10px;gap:6px}
+.fase-val{font-size:14.5px}
+.seg-fase button{padding:4px 4px;font-size:12.5px}
+.seg-fase button small{font-size:11px}
+.seg-tutte button{padding:5px 10px;font-size:12.5px}
+.fasi-tutte{gap:6px}
+.m-h{padding:12px 16px}
+.m-h h2{font-size:17px}
+.m-f{padding:10px 16px}
+@media (max-width:640px){.big{font-size:24px}.card-b{padding:12px}}
