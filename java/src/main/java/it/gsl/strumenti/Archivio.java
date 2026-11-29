@@ -79,7 +79,10 @@ public class Archivio {
                 if ("iniziale".equals(r.get("origine")) && !previste.contains(String.valueOf(r.get("id")))) { it.remove(); cambiato = true; }
             }
             for (Map<String, Object> r : (List<Map<String, Object>>) n.get("righe")) {
-                if (trova(righe, String.valueOf(r.get("id"))) == null) { righe.add(r); cambiato = true; }
+                Map<String, Object> mia = trova(righe, String.valueOf(r.get("id")));
+                if (mia == null) { righe.add(r); cambiato = true; }
+                // riga di default mai modificata: si aggiorna alla versione nuova dei dati di default
+                else if ("iniziale".equals(mia.get("origine")) && !Json.scrivi(mia).equals(Json.scrivi(r))) { mia.clear(); mia.putAll(r); cambiato = true; }
             }
         }
         return cambiato;
