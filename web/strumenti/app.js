@@ -800,7 +800,7 @@ const TOOLS = [
       return { k: 'Imposta per l’intera durata', v: fmtE(tot), sub: `${anni} anni · riduzione ${fmtP(rid)}`, kv: [['Canoni dell’intera durata', fmtE(can * anni)], ['Imposta senza riduzione', fmtE(lordo)], ['Riduzione', fmtP(rid) + ' = ' + fmtE(lordo - tot)], ['Imposta dovuta', fmtE(tot)]], note: note.concat([{ t: 'Norma: ' + rif('5') + ', nota I.' }]) };
     } },
   /* ---------- SUCCESSIONI ---------- */
-  { id: 'quote_ereditarie', cat: 'successioni', titolo: 'Quote ereditarie', norma: 'artt. 536 ss. e 565 ss. c.c.', tabelle: [],
+  { id: 'quote_ereditarie', cat: 'verifiche', titolo: 'Quote ereditarie', norma: 'artt. 536 ss. e 565 ss. c.c.', tabelle: [],
     campi: [{ id: 'modo', l: 'Calcolo', tipo: 'seg', opz: [['legittima', 'Successione senza testamento'], ['riserva', 'Quote riservate ai legittimari']], val: 'legittima', larga: 1 },
       { id: 'con', l: 'Coniuge o unito civilmente superstite', tipo: 'check', val: true }, { id: 'figli', l: 'Figli', tipo: 'int', val: '2' },
       { id: 'asc', l: 'Genitori o altri ascendenti', tipo: 'int', val: '0' }, { id: 'frg', l: 'Fratelli e sorelle germani', tipo: 'int', val: '0', mostra: v => v.modo === 'legittima' },
@@ -839,7 +839,7 @@ const TOOLS = [
       return { k: v.modo === 'legittima' ? 'Quote di eredità' : 'Quote di riserva', v: q.map(x => `${x.chi === 'Quota disponibile' ? 'Disponibile' : x.chi.split(' ')[0]} ${fTxt(x.each)}`).join(' · '), sub: X > 0 ? 'Asse ereditario ' + fmtE(X) : '', kv: q.map(x => [x.chi + (x.n > 1 ? ` (${x.n}, ciascuno)` : ''), fTxt(x.each) + (X > 0 ? ' = ' + fmtE(fVal(x.each) * X) : '')]), note,
         dett: { titolo: 'Ripartizione', col: [{ l: 'Chi' }, { l: 'Numero', n: 1 }, { l: 'Quota complessiva', n: 1 }, { l: 'Quota ciascuno', n: 1 }, { l: '%', n: 1 }, { l: 'Valore ciascuno', n: 1 }, { l: 'Norma' }], righe: rr, cls: [] } };
     } },
-  { id: 'usufrutto', cat: 'successioni', titolo: 'Usufrutto e nuda proprietà', norma: 'artt. 46 e 48 D.P.R. 131/1986', tabelle: ['usufrutto_eta', 'parametri'],
+  { id: 'usufrutto', cat: 'verifiche', titolo: 'Usufrutto e nuda proprietà', norma: 'artt. 46 e 48 D.P.R. 131/1986', tabelle: ['usufrutto_eta', 'parametri'],
     campi: [{ id: 'pp', l: 'Valore della piena proprietà (€)', tipo: 'euro', val: '250.000,00' }, { id: 'tipo', l: 'Usufrutto', tipo: 'seg', opz: [['vita', 'Vitalizio'], ['termine', 'A termine']], val: 'vita' },
       { id: 'eta', l: 'Età dell’usufruttuario', tipo: 'int', val: '68', mostra: v => v.tipo === 'vita' }, { id: 'anni', l: 'Durata in anni', tipo: 'int', val: '10', mostra: v => v.tipo === 'termine' }],
     filtroRif: () => ({ parametri: 'usufrutto' }),
@@ -955,7 +955,7 @@ const TOOL = id => TOOLS.find(t => t.id === id);
 const META = {"termini": ["ic-termini", "Scadenze in avanti e a ritroso"], "giorni": ["ic-giorni", "Anche liberi e lavorativi"], "impugnazioni": ["ic-impugnazioni", "Civile, amministrativo, tributario"], "interessi": ["ic-interessi", "Anche con acconti"], "moratori": ["ic-moratori", "BCE + 8 punti"], "rivalutazione": ["ic-rivalutazione", "Indice FOI con interessi"], "devalutazione": ["ic-devalutazione", "Valore a un’altra data"], "istat": ["ic-istat", "Canoni e assegni periodici"], "civile": ["ic-civile", "D.M. 55/2014, per fasi"], "stragiudiziale": ["ic-stragiudiziale", "Tabella 25"], "penale": ["ic-penale", "Tabella 15, per fasi"], "fattura": ["ic-fattura", "Diretta e scorporo"], "contributo": ["ic-contributo", "Civile, amministrativo, tributario"], "quote_ereditarie": ["ic-quote", "Legittima e riserva"], "usufrutto": ["ic-usufrutto", "Vitalizio e a termine"], "codice_fiscale": ["ic-cf", "Calcolo e decodifica"], "partita_iva": ["ic-piva", "Controllo e archivio VIES"], "iban": ["ic-iban", "Controllo formale, ABI e CAB"], "registro": ["ic-registro", "Sentenze, compravendite, locazioni"]};
 TOOLS.forEach(t => { const m = META[t.id]; if (m) { t.icona = m[0]; t.descr = m[1]; } });
 
-const CATS = MODO === 'gestione' ? [['tabelle', 'Tabelle di riferimento']] : [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi e spese'], ['successioni', 'Successioni'], ['verifiche', 'Codici e verifiche']];
+const CATS = MODO === 'gestione' ? [['tabelle', 'Tabelle di riferimento']] : [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi e spese'], ['verifiche', 'Verifiche']];
 const ORIG = { automatico: 'Automatico', manuale: 'Corretto a mano', provvisorio: 'Provvisorio', iniziale: 'Dati di default' };
 const etichettaOrigine = r => r ? (ORIG[r.origine] || r.origine) : '';
 const badgeOrigine = r => `<span class="src src-${esc(r.origine)}">${esc(etichettaOrigine(r))}</span>`;
@@ -1137,9 +1137,9 @@ function docArticolo() {
 function vistaHome() {
   $('vista').innerHTML = `<div class="home4">${CATS.map(([k, l]) => `<section class="card"><div class="card-h"><h2>${esc(l)}</h2><span class="badge bg-i">${TOOLS.filter(t => t.cat === k).length}</span></div>
     <ul class="tl">${TOOLS.filter(t => t.cat === k).map(t => `<li><a href="#t-${t.id}">${icoTool(t)}<span class="tx">${esc(t.titolo)}<small>${esc(t.descr || t.norma)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section>`).join('')}
-</div>
-    <section class="card home-codici"><div class="card-h"><h2>Codici</h2><span class="badge bg-i">${CODICI.length}</span><span class="hint" style="color:var(--gray)">testo vigente, aggiornamenti e versioni precedenti di ogni articolo, da Normattiva</span></div>
-    <ul class="tl">${CODICI.map(c => `<li><a href="#c-${c.k}"><span class="ico">${svg('ic-codice')}</span><span class="tx">${esc(c.titolo)}<small>${esc(c.atto)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section>`;
+
+    <section class="card"><div class="card-h"><h2>Codici</h2><span class="badge bg-i">${CODICI.length}</span></div>
+    <ul class="tl">${CODICI.map(c => `<li><a href="#c-${c.k}"><span class="ico">${svg('ic-codice')}</span><span class="tx">${esc(c.titolo)}<small>${esc(c.atto)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section></div>`;
 }
 window.addEventListener('hashchange', () => { if (S.tab) vai(location.hash.slice(1)); });
 function mostra() {
@@ -1427,8 +1427,7 @@ function vistaTabella(id) {
 const GRUPPI_TAB = [['Tassi e indici', [['tasso_legale', 'ic-interessi'], ['bce', 'ic-moratori'], ['foi', 'ic-rivalutazione'], ['foi_raccordi', 'ic-raccordo']]],
   ['Compensi e spese', [['parametri_civili', 'ic-civile'], ['parametri_stragiudiziali', 'ic-stragiudiziale'], ['parametri_penali', 'ic-penale'], ['contributo_unificato', 'ic-contributo'], ['aliquote', 'ic-fattura'], ['imposta_registro', 'ic-registro']]],
   ['Termini e calendario', [['festivita', 'ic-giorni'], ['sospensione_feriale', 'ic-sole'], ['termini_legge', 'ic-impugnazioni']]],
-  ['Successioni', [['parametri', 'ic-cursori'], ['usufrutto_eta', 'ic-usufrutto']]],
-  ['Codici e verifiche', [['codici_catastali', 'ic-cf']]]];
+  ['Verifiche', [['codici_catastali', 'ic-cf'], ['parametri', 'ic-cursori'], ['usufrutto_eta', 'ic-usufrutto']]]];
 function gruppoTab(id) { for (const [g, l] of GRUPPI_TAB) { const x = l.find(y => y[0] === id); if (x) return [g, x[1]]; } return ['Altre tabelle', 'ic-riep']; }
 function vistaPannelli() {
   const ids = Object.keys(S.tab), gruppi = GRUPPI_TAB.map(([g]) => [g, ids.filter(id => gruppoTab(id)[0] === g)]);

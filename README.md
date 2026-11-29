@@ -4,8 +4,8 @@ Pagina con 19 calcolatori e la consultazione di 7 codici per lo studio legale. S
 
 Ci sono due pagine:
 
-- **`strumenti/index.html`** è per tutti gli utenti. Si apre su una pagina iniziale con cinque pannelli, uno per categoria, un'icona per ogni strumento e il riquadro dei Codici. Dentro lo strumento c'è il pulsante «‹ Strumenti» per tornare alla pagina iniziale. I pulsanti PDF, DOCX e XLSX stanno nella finestra **Risultato**. Le tabelle di riferimento si consultano dal pulsante **Riferimenti**, in sola lettura, e si esportano dalla finestra che si apre. Sul telefono pannelli e finestre sono sempre uno sotto l'altro.
-- **`strumenti/gestione.html`** è per il **gestore** del software. Si apre su cinque pannelli per argomento (Tassi e indici, Compensi e spese, Termini e calendario, Successioni, Codici e verifiche). Ogni tabella ha la sua icona, il tipo e la data dell'ultimo aggiornamento e l'avviso se qualcosa va verificato. Dentro la tabella c'è «‹ Tabelle» per tornare. Dai pulsanti in alto si aprono il registro delle modifiche e il riepilogo dettagliato. I pulsanti PDF, DOCX e XLSX stanno nella barra di ogni tabella, del riepilogo e del registro.
+- **`strumenti/index.html`** è per tutti gli utenti. Si apre su una pagina iniziale con cinque pannelli affiancati (Termini, Interessi e rivalutazione, Compensi e spese, Verifiche, Codici) e un'icona per ogni strumento. Dentro lo strumento c'è il pulsante «‹ Strumenti» per tornare alla pagina iniziale. I pulsanti PDF, DOCX e XLSX stanno nella finestra **Risultato**. Le tabelle di riferimento si consultano dal pulsante **Riferimenti**, in sola lettura, e si esportano dalla finestra che si apre. Sul telefono pannelli e finestre sono sempre uno sotto l'altro.
+- **`strumenti/gestione.html`** è per il **gestore** del software. Si apre su quattro pannelli per argomento (Tassi e indici, Compensi e spese, Termini e calendario, Verifiche). Ogni tabella ha la sua icona, il tipo e la data dell'ultimo aggiornamento e l'avviso se qualcosa va verificato. Dentro la tabella c'è «‹ Tabelle» per tornare. Dai pulsanti in alto si aprono il registro delle modifiche e il riepilogo dettagliato. I pulsanti PDF, DOCX e XLSX stanno nella barra di ogni tabella, del riepilogo e del registro.
 
 Quando il gestore modifica una tabella, le pagine degli utenti già aperte si aggiornano da sole: controllano ogni 3 minuti e quando si torna sulla scheda del browser.
 
@@ -14,9 +14,8 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 | Termini | Termini processuali, giorni tra due date (anche liberi), impugnazioni civili, amministrative e tributarie |
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
 | Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario, imposta di registro (sentenze, compravendite, locazioni) |
-| Successioni | Quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 | Codici | Codice civile, di procedura civile, penale, di procedura penale, dei contratti pubblici, della strada, del consumo: testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
-| Codici e verifiche | Codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES), verifica dell'IBAN (controllo formale, CIN, ABI e CAB) |
+| Verifiche | Codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 
 ## Contenuto del repository
 
