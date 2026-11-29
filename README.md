@@ -1,6 +1,6 @@
 # Strumenti forensi per GSL
 
-Pagina con 19 calcolatori e la consultazione di 7 codici per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
+Pagina con 21 calcolatori e la consultazione di 7 codici per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
 
 Ci sono due pagine:
 
@@ -15,7 +15,7 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
 | Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario, imposta di registro (sentenze, compravendite, locazioni) |
 | Codici | Codice civile, di procedura civile, penale, di procedura penale, dei contratti pubblici, della strada, del consumo: testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
-| Verifiche | Codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES; se la partita IVA è corretta e l'impresa è nella banca dati pubblica dei codici LEI di GLEIF, ne mostra anche i dati), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
+| Verifiche | Ufficio giudiziario competente per comune (tribunale, giudice di pace, corte d'appello), CAP per indirizzo, codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES; se la partita IVA è corretta e l'impresa è nella banca dati pubblica dei codici LEI di GLEIF, ne mostra anche i dati), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 
 ## Contenuto del repository
 
@@ -24,6 +24,8 @@ web/strumenti/            la pagina, da copiare nella radice dell'applicazione (
   index.html, stile.css, app.js
   dati-iniziali.json      tabelle di partenza, usate al primo avvio
   codici-catastali.json   codici dei comuni (attuali e soppressi) e degli Stati esteri, per il codice fiscale
+  competenza-territoriale.json   tribunale, giudice di pace e corte d'appello per ogni comune
+strumenti-dati/genera_competenza.py   rigenera competenza-territoriale.json dai testi di legge e dai dati ISTAT
   lib/                    librerie per l'esportazione e carattere Nunito (nessun servizio esterno)
 java/                     servizi per Tomcat 9 (Java 8 o superiore, javax.servlet, nessuna libreria esterna)
   src/…                   sorgenti
@@ -136,6 +138,21 @@ I testi non sono salvati nella pagina: il browser dell'utente li chiede al momen
 - Se Normattiva non risponde, la pagina offre il collegamento all'articolo sul sito di Normattiva.
 - Le parti tra (( )) sono quelle che Normattiva segna come modificate. Fa fede il testo pubblicato in Gazzetta Ufficiale.
 - Nell'anteprima pubblicata su claude.ai i testi non si caricano, perché quell'ambiente blocca i collegamenti verso siti esterni. Funzionano aprendo la pagina dal proprio computer e nella versione installata.
+
+## Competenza territoriale
+
+`competenza-territoriale.json` è costruito solo da fonti pubbliche, senza usare dati di giustizia.it:
+
+- Tabella A del R.D. 12/1941 (tribunali) e Tabella A della L. 374/1991 (giudici di pace), nel testo vigente su Normattiva. I testi di legge non sono protetti dal diritto d'autore;
+- elenco dei comuni, comuni soppressi, cambi di nome e comuni costituiti dell'ISTAT (SITUAS), con licenza CC-BY 4.0.
+
+I comuni nati da fusioni o scorpori dopo la riforma prendono la competenza dei comuni di origine, che la legge lascia invariata. Se questi erano in circondari diversi, lo strumento lo segnala. I tribunali di Avezzano, Lanciano, Sulmona e Vasto, soppressi dal D.Lgs. 155/2012 ma ancora operativi per il rinvio della soppressione, sono inclusi con la circoscrizione precedente e con un avviso.
+
+Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-dati/genera_competenza.py`; servono www.normattiva.it, www.istat.it e situas-servizi.istat.it. Correzioni puntuali e decreti successivi si inseriscono nella tabella «Competenza territoriale: integrazioni» della pagina del gestore.
+
+## CAP
+
+Lo strumento «Trova CAP» interroga OpenStreetMap (servizio Nominatim) dal browser dell'utente, solo su richiesta e al massimo una volta al secondo, come chiedono le condizioni d'uso del servizio. I dati sono © OpenStreetMap contributors (licenza ODbL). I computer degli utenti devono poter raggiungere `nominatim.openstreetmap.org`.
 
 ## Elenco dei codici catastali
 
