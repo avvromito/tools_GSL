@@ -28,6 +28,7 @@ web/strumenti/            la pagina, da copiare nella radice dell'applicazione (
   cap-comuni.json         CAP di ogni comune (Wikidata) e città con CAP per zona
 strumenti-dati/genera_competenza.py   rigenera competenza-territoriale.json dai testi di legge e dai dati ISTAT
 strumenti-dati/genera_cap.py          rigenera cap-comuni.json da Wikidata
+strumenti-dati/gdp/                   D.M. 10/11/2014 (allegato 4), D.M. 27/05/2016 (allegato 2) ed elenco dei decreti successivi sui giudici di pace
   lib/                    librerie per l'esportazione e carattere Nunito (nessun servizio esterno)
 java/                     servizi per Tomcat 9 (Java 8 o superiore, javax.servlet, nessuna libreria esterna)
   src/…                   sorgenti
@@ -145,12 +146,13 @@ I testi non sono salvati nella pagina: il browser dell'utente li chiede al momen
 
 `competenza-territoriale.json` è costruito solo da fonti pubbliche, senza usare dati di giustizia.it:
 
-- Tabella A del R.D. 12/1941 (tribunali) e Tabella A della L. 374/1991 (giudici di pace), nel testo vigente su Normattiva. I testi di legge non sono protetti dal diritto d'autore;
+- Tabella A del R.D. 12/1941 (tribunali), nel testo vigente su Normattiva;
+- per i giudici di pace, la Tabella A della L. 374/1991 come risulta dall'allegato 4 del D.M. 10/11/2014, con tutti i decreti successivi applicati in ordine di data (ripristini del D.M. 27/05/2016, esclusioni, chiusure e accorpamenti fino al D.M. 16/07/2024). La Tabella A su Normattiva non recepisce questi decreti ministeriali, perciò non viene usata direttamente. I testi sono in `strumenti-dati/gdp/` e l'elenco dei decreti in `strumenti-dati/gdp/modifiche.json`. I comuni divisi tra due uffici sono indicati con le zone: Napoli (municipalità VI al giudice di pace di Barra, il resto a Napoli) e Roma (Municipio X a Ostia, il resto a Roma). I testi di legge e degli atti ufficiali non sono protetti dal diritto d'autore;
 - elenco dei comuni, comuni soppressi, cambi di nome e comuni costituiti dell'ISTAT (SITUAS), con licenza CC-BY 4.0.
 
 I comuni nati da fusioni o scorpori dopo la riforma prendono la competenza dei comuni di origine, che la legge lascia invariata. Se questi erano in circondari diversi, lo strumento lo segnala. I tribunali di Avezzano, Lanciano, Sulmona e Vasto, soppressi dal D.Lgs. 155/2012 ma ancora operativi per il rinvio della soppressione, sono indicati come competenti con la circoscrizione precedente e con un avviso; accanto è indicato anche il tribunale previsto dalla tabella di legge (L'Aquila o Chieti).
 
-Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-dati/genera_competenza.py`; servono www.normattiva.it, www.istat.it e situas-servizi.istat.it. Correzioni puntuali e decreti successivi si inseriscono nella tabella «Competenza territoriale: integrazioni» della pagina del gestore.
+Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-dati/genera_competenza.py`; servono www.normattiva.it, www.istat.it e situas-servizi.istat.it. Un nuovo decreto sui giudici di pace si aggiunge in fondo a `strumenti-dati/gdp/modifiche.json` (tipo `cessa`, `escluso`, `sposta` o `rinomina`) e poi si rigenera il file. Correzioni puntuali e decreti successivi si possono anche inserire nella tabella «Competenza territoriale: integrazioni» della pagina del gestore.
 
 ## CAP
 

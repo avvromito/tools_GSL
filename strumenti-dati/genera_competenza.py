@@ -2,7 +2,8 @@
 
 Fonti (tutte pubbliche e riutilizzabili):
 - Normattiva: R.D. 30 gennaio 1941 n. 12, Tabella A (tribunali e comuni), testo vigente;
-- Normattiva: L. 21 novembre 1991 n. 374, Tabella A (giudici di pace e comuni), testo vigente;
+- D.M. 10 novembre 2014, allegato 4 (Tabella A della L. 374/1991), e decreti successivi elencati in gdp/modifiche.json;
+- Normattiva: L. 21 novembre 1991 n. 374, Tabella A, solo per confronto;
 - ISTAT: elenco dei comuni (codici catastali), licenza CC-BY 4.0;
 - ISTAT SITUAS: comuni soppressi e comune in cui sono confluiti, licenza CC-BY 4.0.
 Uso: python3 genera_competenza.py  (serve accesso a www.normattiva.it, www.istat.it, situas-servizi.istat.it)
@@ -69,8 +70,93 @@ def nome_ufficio(intest):
         luogo = ' '.join(p if p in ('/',) else p.capitalize() for p in m.group(3).lower().split(' '))
         luogo = re.sub(r"\b(Di|Del|Della|Dei|In|Sul|Sulla|Al|E)\b", lambda q: q.group(1).lower(), luogo)
         luogo = re.sub(r"([’'/])(\w)", lambda q: q.group(1) + q.group(2).upper(), luogo)
+        luogo = luogo[:1] + re.sub(r"(?<=\s)(A(?=\s)|D'|De'(?=\s))", lambda q: q.group(1).lower(), luogo[1:])
         return f"{m.group(1)} {m.group(2).lower()} {luogo}"
     return s
+
+GDP = os.path.join(QUI, 'gdp')
+
+def accenti(s):
+    """CITTA' -> Città: nei testi ufficiali in maiuscolo l'accento finale è reso con l'apostrofo."""
+    return re.sub(r"(?<=[A-Za-z]{2})([aeiouAEIOU])['’](?=\s|,|$)", lambda m: {'a': 'à', 'e': 'è', 'i': 'ì', 'o': 'ò', 'u': 'ù'}[m.group(1).lower()], s)
+
+def leggi_tabella_gdp(nome):
+    """Legge un elenco «GIUDICE DI PACE DI X» seguito dai comuni (anche su più righe). Restituisce {luogo: [comuni]}."""
+    uffici = {}; cur = None; testo = []
+    def chiudi():
+        if cur is not None:
+            uffici[cur] = [x.strip().strip('.').strip() for x in ''.join(testo).split(',') if x.strip().strip('.').strip()]
+    for l in open(os.path.join(GDP, nome), encoding='utf-8'):
+        l = l.strip()
+        if not l or l.startswith('#') or re.match(r'^(CORTE DI APPELLO|CIRCONDARIO|SEZION\w* DISTACCATA) ', l): continue
+        m = re.match(r'^GIUDICE DI PACE DI (.+)$', l)
+        if m:
+            chiudi(); cur = nome_ufficio('GIUDICE DI PACE DI ' + accenti(m.group(1))).replace('Giudice di pace di ', ''); testo = []; continue
+        testo.append(l if l.endswith('-') else l + ' ')
+    chiudi()
+    return uffici
+
+def chiave_gdp(c):
+    return norm(re.sub(r'\s*\(.*\)$', '', c)) + re.sub(r'^[^(]*', '', c)
+
+def giudici_di_pace():
+    """Circoscrizioni dei giudici di pace: base del D.M. 10/11/2014 (allegato 4) con le modifiche successive applicate in ordine di data."""
+    U = leggi_tabella_gdp('dm2014-allegato4.txt')
+    M = json.load(open(os.path.join(GDP, 'modifiche.json'), encoding='utf-8'))['modifiche']
+    chiave = chiave_gdp
+    def trova(nome):
+        k = [u for u in U if norm(u) == norm(nome)]
+        if len(k) != 1: raise SystemExit(f'Giudice di pace «{nome}» non trovato ({k})')
+        return k[0]
+    storia = defaultdict(list)       # comune (chiave) -> [(da, a, atto)]
+    confluito = {}                    # ufficio cessato -> ufficio che ne ha preso le competenze
+    precedente = {}                   # ufficio ripristinato -> {comune: ufficio precedente}
+    atti = []
+    for x in sorted(M, key=lambda x: x['data']):
+        t = x['tipo']; atti.append(x['atto'])
+        if t == 'nota': continue
+        if t == 'cessa':
+            u, a = trova(x['ufficio']), trova(x['a'])
+            for c in U[u]: storia[chiave(c)].append((u, a, x['atto']))
+            U[a] = U[a] + [c for c in U[u] if chiave(c) not in {chiave(y) for y in U[a]}]
+            if x.get('comuni') and {norm(c) for c in x['comuni']} != {norm(c) for c in U[a]}:
+                raise SystemExit(f"{x['atto']}: comuni di {a} diversi da quelli del decreto")
+            del U[u]; confluito[u] = a
+        elif t == 'ripristino':
+            R = leggi_tabella_gdp(x['file']) if 'file' in x else x['uffici']
+            for r, comuni in R.items():
+                precedente[r] = {}
+                for c in comuni:
+                    da = [u for u in U if any(chiave(y) == chiave(c) for y in U[u])]
+                    if len(da) != 1: raise SystemExit(f'Ripristino {r}: comune «{c}» in {da}')
+                    if da[0] == r: precedente[r][c] = r; continue   # ufficio già presente nella base con lo stesso comune
+                    U[da[0]] = [y for y in U[da[0]] if chiave(y) != chiave(c)]; precedente[r][c] = da[0]
+                    storia[chiave(c)].append((da[0], r, x['atto']))
+                    if not U[da[0]]: raise SystemExit(f'Ripristino {r}: ufficio {da[0]} senza comuni')
+                if r in U and len(U[r]) != len(comuni): print('  ripristino: ufficio già presente', r, U[r], comuni)
+                U[r] = comuni
+        elif t == 'escluso':
+            r = trova(x['ufficio'])
+            for c in U[r]:
+                d = precedente[r][c]
+                if d == r: raise SystemExit(f'Esclusione {r}: ufficio già presente nella base')
+                while d not in U: d = confluito[d]
+                U[d] = U[d] + [c]; storia[chiave(c)].append((r, d, x['atto']))
+            del U[r]; confluito[r] = None
+        elif t == 'sposta':
+            da, a = trova(x['da']), trova(x['a'])
+            for c in x['comuni']:
+                y = [y for y in U[da] if norm(y) == norm(c)]
+                if len(y) != 1: raise SystemExit(f"{x['atto']}: «{c}» non trovato in {da}")
+                U[da].remove(y[0]); U[a].append(y[0]); storia[chiave(y[0])].append((da, a, x['atto']))
+        elif t == 'rinomina':
+            u = trova(x['ufficio']); U = {(x['nuovo'] if k == u else k): v for k, v in U.items()}
+            for k, v in storia.items(): storia[k] = [(x['nuovo'] if d == u else d, x['nuovo'] if a == u else a, at) for d, a, at in v]
+        else: raise SystemExit('Tipo di modifica sconosciuto: ' + t)
+    gruppi = [('Giudice di pace di ' + u, list(c)) for u, c in sorted(U.items())]
+    # per ogni comune, l'ultima modifica che lo riguarda
+    ultima = {k: v[-1] for k, v in storia.items()}
+    return gruppi, ultima, atti
 
 def main():
     oggi = datetime.date.today().isoformat()
@@ -151,6 +237,8 @@ def main():
     PROROGATI = ['Avezzano', 'Lanciano', 'Sulmona', 'Vasto']
     NOTA_PROROGA = ('Tribunale soppresso dal D.Lgs. 155/2012 ma ancora operativo per il rinvio della soppressione '
                     '(art. 11 D.Lgs. 155/2012; D.L. 117/2025, fino al 31/12/2026). Verificare la normativa successiva.')
+    NOTA_GDP = ('Circoscrizioni dei giudici di pace ricostruite dal D.M. 10/11/2014 e dai decreti successivi (ultimo considerato: '
+                'D.M. 16/07/2024). Eventuali decreti più recenti vanno inseriti nella tabella «Competenza territoriale: integrazioni».')
     s12 = curl('https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:regio.decreto:1941-01-30;12!vig=2012-09-01')
     a12 = [(html.unescape(u), a) for u, a in re.findall(r"showArticle\('([^']+)', this\);\" class=\"numero_articolo\">([^<]+)<", s12) if 'imUpdate' not in u]
     t12 = testo_articolo([u for u, a in a12 if a == 'Tabella A'][0])
@@ -164,13 +252,29 @@ def main():
         mp, pp = risolvi([(uff, nomi)])
         pt += pp; corte_di[uff] = "Corte d'appello di L'Aquila"
         for c in mp: legge[c] = set(mt.get(c, ())); mt[c] = {uff}; prorogati[c] = uff
-    # --- Giudici di pace
+    # --- Giudici di pace: D.M. 10/11/2014 (allegato 4) e modifiche successive in ordine di data
+    g_gruppi, storia_g, atti_g = giudici_di_pace()
+    # controllo: confronto con la Tabella A su Normattiva (che non recepisce i decreti ministeriali)
     tG = tabelle('urn:nir:stato:legge:1991-11-21;374', 'Tabella A')
-    g_gruppi = []; circ = None
+    n_gruppi = []
     for tipo, v in righe_tabella(tG):
-        if tipo == 'GIUDICE DI PACE': g_gruppi.append((nome_ufficio(v), []))
-        elif tipo == 'COMUNI' and g_gruppi: g_gruppi[-1][1].extend(v)
+        if tipo == 'GIUDICE DI PACE': n_gruppi.append((nome_ufficio(v), []))
+        elif tipo == 'COMUNI' and n_gruppi: n_gruppi[-1][1].extend(v)
+    da_storia = [(u, n, storia_g[k]) for u, nomi in g_gruppi for n in nomi for k in [chiave_gdp(n)] if k in storia_g]
     mg, pg = risolvi(g_gruppi)
+    # zone dei comuni divisi tra più giudici di pace: quartieri compresi
+    ZONE = {'municipalità VI': 'municipalità VI: Barra, Ponticelli, San Giovanni a Teduccio',
+            'esclusa municipalità VI': 'tutto il resto del comune, esclusa la municipalità VI',
+            'Municipio X': 'Municipio X: Ostia, Acilia, Infernetto, Casal Palocco e il resto del litorale',
+            'escluso Municipio X': 'tutto il resto del comune, escluso il Municipio X'}
+    for k, v in list(note_uff.items()):
+        if v in ZONE: note_uff[k] = ZONE[v]
+    mod_g = {}   # codice catastale -> testo della modifica che ha attribuito il comune all'ufficio attuale
+    for u, n, (da, a, atto) in da_storia:
+        for c in indice.get(norm(re.sub(r'\s*\(.*\)$', '', n)), []):
+            if u in mg.get(c, ()): mod_g[(c, u)] = f'già Giudice di pace di {da}; {atto}'
+    note_n = dict(note_uff); mn, _ = risolvi(n_gruppi); note_uff.clear(); note_uff.update(note_n)
+    diff_n = sorted(f"{(attuali.get(c) or soppr.get(c))['nome']}: {', '.join(sorted(mg.get(c, ())))} / Normattiva {', '.join(sorted(mn.get(c, ())))}" for c in set(mg) | set(mn) if c in attuali and set(mg.get(c, ())) != set(mn.get(c, ())))
     # --- Risultato per comune attuale (anche tramite comuni soppressi confluiti)
     uffici = sorted(set(corte_di.values()) | set(corte_di) | {g for g, _ in g_gruppi})
     idx = {u: i for i, u in enumerate(uffici)}
@@ -186,6 +290,8 @@ def main():
         rec = {'t': [idx[t] for t in T], 'g': [idx[g] for g in G]}
         nt = {('t%d' % idx[t] if t in T else 'g%d' % idx[t]): nota for (cc, t), nota in note_uff.items() if cc in orig and (t in T or t in G)}
         if nt: rec['n'] = nt
+        mm = {'g%d' % idx[g]: t for (cc, g), t in mod_g.items() if cc in orig and g in G}
+        if mm: rec['m'] = mm
         if c in scorporo and any(o in scorporo[c] for o in orig): rec['s'] = 1
         if any(o in prorogati for o in orig):
             rec['p'] = 1
@@ -205,16 +311,19 @@ def main():
             out[c] = dict(out[dest], v=dest)
     dati = {'aggiornato': oggi, 'fonti': [
         'Normattiva: R.D. 30 gennaio 1941 n. 12 (Ordinamento giudiziario), Tabella A, testo vigente al ' + oggi,
-        'Normattiva: L. 21 novembre 1991 n. 374, Tabella A, testo vigente al ' + oggi,
+        'D.M. 10 novembre 2014 (G.U. n. 279/2014), allegato 4: Tabella A della L. 374/1991 (giudici di pace e comuni)',
+        'Decreti ministeriali e leggi successivi sui giudici di pace, applicati in ordine di data: ' + '; '.join(dict.fromkeys(atti_g)),
         'ISTAT: elenco dei comuni e comuni soppressi (SITUAS), licenza CC-BY 4.0'],
         'uffici': uffici, 'corte': {str(idx[t]): idx[c] for t, c in corte_di.items()}, 'comuni': out,
-        'nota_proroga': NOTA_PROROGA, 'problemi': pt + pg, 'senza': senza}
+        'nota_proroga': NOTA_PROROGA, 'nota_gdp': NOTA_GDP, 'gdp_aggiornato': max(x['data'] for x in json.load(open(os.path.join(GDP, 'modifiche.json'), encoding='utf-8'))['modifiche']), 'problemi': pt + pg, 'senza': senza}
     s = json.dumps(dati, ensure_ascii=False, separators=(',', ':'))
     open(os.path.join(OUT, 'competenza-territoriale.json'), 'w', encoding='utf-8').write(s)
     open(os.path.join(OUT, 'competenza-territoriale.js'), 'w', encoding='utf-8').write('window.COMPETENZA_TERRITORIALE = ' + s + ';\n')
     print(f'Tribunali {len(corte_di)}, giudici di pace {len(g_gruppi)}, comuni attuali con dati {len(out)}/{len(attuali)}')
     print(f'Problemi: {len(pt)} tribunali, {len(pg)} giudici di pace; comuni senza dati: {len(senza)}')
     for p in (pt + pg)[:60]: print('  ', p)
+    print(f'Differenze rispetto alla Tabella A su Normattiva (attese: decreti ministeriali non recepiti): {len(diff_n)}')
+    for d in diff_n: print('  ', d)
     print('Senza dati:', senza[:40])
 
 if __name__ == '__main__':

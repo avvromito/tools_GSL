@@ -754,7 +754,7 @@ const TOOLS = [
       if (ok) note.push({ t: 'L’IBAN è formalmente corretto. Il controllo non verifica che il conto esista o a chi sia intestato.', ok: 1 });
       return { k: 'Esito', v: ok ? 'IBAN formalmente corretto' : 'IBAN non valido', sub: s.replace(/(.{4})/g, '$1 ').trim(), kv, note };
     } },
-  { id: 'competenza', cat: 'verifiche', titolo: 'Ufficio giudiziario competente', norma: 'Tab. A R.D. 12/1941 · Tab. A L. 374/1991', tabelle: ['competenza_integrazioni'],
+  { id: 'competenza', cat: 'verifiche', titolo: 'Ufficio giudiziario competente', norma: 'Tab. A R.D. 12/1941 · D.M. 10/11/2014 e succ.', tabelle: ['competenza_integrazioni'],
     campi: [{ id: 'comune', l: 'Comune', tipo: 'testo', val: 'Lucca (LU)', lista: 'dl-comuni', larga: 1, hint: 'Scrivi il nome e scegli dall’elenco; vale anche per i comuni soppressi o fusi.' }],
     calcola(v) {
       const C = codiciCatastali(), K = competenzaTerritoriale(); if (!C || !K) return { errore: 'Caricamento dei dati di competenza…' };
@@ -777,7 +777,9 @@ const TOOLS = [
       if (trib.length > 1 || gdp.length > 1) note.push({ t: rec && rec.s ? 'Comune costituito con territori di più comuni: la competenza resta quella del comune di provenienza del territorio. Verifica in quale parte si trova il luogo che interessa.' : 'Il comune è diviso tra più uffici: verifica in quale parte si trova il luogo che interessa.' });
       else if (rec && rec.s) note.push({ t: 'Comune nato da fusione o scorporo dopo la riforma: la competenza è ricavata dai comuni di origine, che la legge lascia invariata.', ok: 1 });
       if (rec && rec.p) note.push({ t: K.nota_proroga });
-      note.push({ t: `Fonte: tabelle di legge nel testo vigente su Normattiva al ${fS(P(K.aggiornato))} e codici ISTAT. Per uffici e decreti successivi vale la tabella «Competenza territoriale: integrazioni».`, ok: 1 });
+      if (rec && rec.m && !(integ && integ.giudice_pace)) for (const [k, t] of Object.entries(rec.m)) note.push({ t: `${U[+k.slice(1)]}: ${t}.`, ok: 1 });
+      note.push({ t: `Fonte: tribunali dalla Tabella A del R.D. 12/1941 nel testo vigente su Normattiva al ${fS(P(K.aggiornato))}; giudici di pace dal D.M. 10/11/2014 con i decreti successivi fino al ${fS(P(K.gdp_aggiornato || K.aggiornato))}; codici ISTAT.`, ok: 1 });
+      note.push({ t: 'Per i giudici di pace verificare eventuali decreti ministeriali più recenti: le correzioni si inseriscono nella tabella «Competenza territoriale: integrazioni».' });
       return { k: trib.length > 1 ? 'Tribunali competenti' : 'Tribunale competente', v: trib.length ? trib.map(t => t.replace(/ \(.*$/, '')).join(' · ') : '—', sub: etichettaLuogo(cm), kv, note };
     } },
   { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'Wikidata · OpenStreetMap', tabelle: [],
