@@ -146,7 +146,7 @@ I testi non sono salvati nella pagina: il browser dell'utente li chiede al momen
 - Tabella A del R.D. 12/1941 (tribunali) e Tabella A della L. 374/1991 (giudici di pace), nel testo vigente su Normattiva. I testi di legge non sono protetti dal diritto d'autore;
 - elenco dei comuni, comuni soppressi, cambi di nome e comuni costituiti dell'ISTAT (SITUAS), con licenza CC-BY 4.0.
 
-I comuni nati da fusioni o scorpori dopo la riforma prendono la competenza dei comuni di origine, che la legge lascia invariata. Se questi erano in circondari diversi, lo strumento lo segnala. I tribunali di Avezzano, Lanciano, Sulmona e Vasto, soppressi dal D.Lgs. 155/2012 ma ancora operativi per il rinvio della soppressione, sono inclusi con la circoscrizione precedente e con un avviso.
+I comuni nati da fusioni o scorpori dopo la riforma prendono la competenza dei comuni di origine, che la legge lascia invariata. Se questi erano in circondari diversi, lo strumento lo segnala. I tribunali di Avezzano, Lanciano, Sulmona e Vasto, soppressi dal D.Lgs. 155/2012 ma ancora operativi per il rinvio della soppressione, sono indicati come competenti con la circoscrizione precedente e con un avviso; accanto è indicato anche il tribunale previsto dalla tabella di legge (L'Aquila o Chieti).
 
 Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-dati/genera_competenza.py`; servono www.normattiva.it, www.istat.it e situas-servizi.istat.it. Correzioni puntuali e decreti successivi si inseriscono nella tabella «Competenza territoriale: integrazioni» della pagina del gestore.
 

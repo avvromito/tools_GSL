@@ -763,7 +763,7 @@ const TOOLS = [
       if (!rec && !integ) return { errore: `Nessun dato di competenza per ${etichettaLuogo(cm)}. Si può aggiungere nella tabella «Competenza territoriale: integrazioni».` };
       const U = K.uffici, o = (rec && rec.o) || {}, n = (rec && rec.n) || {};
       const descr = (tipo, i) => { let s = U[i]; const orig = o[tipo + i], nota = n[tipo + i], piu = (tipo === 't' ? rec.t : rec.g).length > 1; if (nota) s += ` (${nota})`; else if (piu && orig && orig.length && !(orig.length === 1 && orig[0] === cm.nome)) s += ` (territorio già di ${orig.join(', ')})`; return s; };
-      let trib = rec ? rec.t.map(i => descr('t', i)) : [], gdp = rec ? rec.g.map(i => descr('g', i)) : [], corti = rec ? [...new Set(rec.t.map(i => U[K.corte[i]]))] : [];
+      let trib = rec ? rec.t.map(i => descr('t', i) + (rec.p ? ' (operativo per il rinvio della soppressione)' : '')) : [], gdp = rec ? rec.g.map(i => descr('g', i)) : [], corti = rec ? [...new Set(rec.t.map(i => U[K.corte[i]]))] : [];
       const note = [];
       if (integ) {
         if (integ.tribunale) trib = [integ.tribunale]; if (integ.giudice_pace) gdp = [integ.giudice_pace]; if (integ.corte) corti = [integ.corte];
@@ -771,7 +771,9 @@ const TOOLS = [
       }
       const kv = [['Comune', etichettaLuogo(cm) + ' · ' + cm.codice]];
       if (cm.soppresso && rec && rec.v) { const d = C.perCodice.get(rec.v); kv.push(['Oggi nel comune di', d ? etichettaLuogo(d) : rec.v]); }
-      kv.push([trib.length > 1 ? 'Tribunali' : 'Tribunale', trib.join(' · ') || '—'], [gdp.length > 1 ? 'Giudici di pace' : 'Giudice di pace', gdp.join(' · ') || '—'], [corti.length > 1 ? 'Corti d’appello' : 'Corte d’appello', corti.join(' · ') || '—']);
+      kv.push([trib.length > 1 ? 'Tribunali' : 'Tribunale', trib.join(' · ') || '—']);
+      if (rec && rec.p && rec.l && rec.l.length && !integ) kv.push(['Per la tabella di legge', rec.l.map(i => U[i]).join(' · ')]);
+      kv.push( [gdp.length > 1 ? 'Giudici di pace' : 'Giudice di pace', gdp.join(' · ') || '—'], [corti.length > 1 ? 'Corti d’appello' : 'Corte d’appello', corti.join(' · ') || '—']);
       if (trib.length > 1 || gdp.length > 1) note.push({ t: rec && rec.s ? 'Comune costituito con territori di più comuni: la competenza resta quella del comune di provenienza del territorio. Verifica in quale parte si trova il luogo che interessa.' : 'Il comune è diviso tra più uffici: verifica in quale parte si trova il luogo che interessa.' });
       else if (rec && rec.s) note.push({ t: 'Comune nato da fusione o scorporo dopo la riforma: la competenza è ricavata dai comuni di origine, che la legge lascia invariata.', ok: 1 });
       if (rec && rec.p) note.push({ t: K.nota_proroga });

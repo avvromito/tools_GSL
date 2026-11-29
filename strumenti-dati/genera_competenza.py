@@ -154,7 +154,7 @@ def main():
     s12 = curl('https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:regio.decreto:1941-01-30;12!vig=2012-09-01')
     a12 = [(html.unescape(u), a) for u, a in re.findall(r"showArticle\('([^']+)', this\);\" class=\"numero_articolo\">([^<]+)<", s12) if 'imUpdate' not in u]
     t12 = testo_articolo([u for u, a in a12 if a == 'Tabella A'][0])
-    prorogati = {}
+    prorogati = {}; legge = {}
     for nome in PROROGATI:
         m = re.search(r'Tribunale di ' + nome + r':(.*?)(?=\n\s*(?:Tribunale di [^:\n]+\n|Corte di Appello))', t12, re.S)
         if not m: raise SystemExit('Tribunale di ' + nome + ' non trovato nella tabella del 2012')
@@ -163,7 +163,7 @@ def main():
         uff = 'Tribunale di ' + nome
         mp, pp = risolvi([(uff, nomi)])
         pt += pp; corte_di[uff] = "Corte d'appello di L'Aquila"
-        for c in mp: mt[c] = {uff}; prorogati[c] = uff
+        for c in mp: legge[c] = set(mt.get(c, ())); mt[c] = {uff}; prorogati[c] = uff
     # --- Giudici di pace
     tG = tabelle('urn:nir:stato:legge:1991-11-21;374', 'Tabella A')
     g_gruppi = []; circ = None
@@ -187,7 +187,9 @@ def main():
         nt = {('t%d' % idx[t] if t in T else 'g%d' % idx[t]): nota for (cc, t), nota in note_uff.items() if cc in orig and (t in T or t in G)}
         if nt: rec['n'] = nt
         if c in scorporo and any(o in scorporo[c] for o in orig): rec['s'] = 1
-        if any(o in prorogati for o in orig): rec['p'] = 1
+        if any(o in prorogati for o in orig):
+            rec['p'] = 1
+            rec['l'] = sorted({idx[t] for o in orig for t in legge.get(o, ())})
         if len(T) > 1 or len(G) > 1:
             rec['o'] = {('t%d' % idx[t]): [ (attuali.get(o) or soppr.get(o))['nome'] for o in os_ ] for t, os_ in T.items()}
             rec['o'].update({('g%d' % idx[g]): [ (attuali.get(o) or soppr.get(o))['nome'] for o in os_ ] for g, os_ in G.items()})
@@ -197,7 +199,7 @@ def main():
         T = mt.get(c) or set(); G = mg.get(c) or set(); dest = attuale(c)
         if (T or G):
             rec = {'t': [idx[t] for t in T], 'g': [idx[g] for g in G], 'v': dest or ''}
-            if c in prorogati: rec['p'] = 1
+            if c in prorogati: rec['p'] = 1; rec['l'] = sorted(idx[t] for t in legge.get(c, ()))
             out[c] = rec
         elif dest and dest in out:
             out[c] = dict(out[dest], v=dest)
