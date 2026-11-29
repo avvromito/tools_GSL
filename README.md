@@ -15,7 +15,7 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
 | Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario, imposta di registro (sentenze, compravendite, locazioni) |
 | Codici | Codice civile, di procedura civile, penale, di procedura penale, dei contratti pubblici, della strada, del consumo: testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
-| Verifiche | Codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
+| Verifiche | Codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA e dell'impresa (controllo formale, archivio europeo VIES, banca dati pubblica dei codici LEI di GLEIF con ricerca anche per denominazione, collegamenti alle verifiche manuali gratuite di Agenzia delle Entrate, Registro imprese, INI-PEC e portale europeo e-Justice), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 
 ## Contenuto del repository
 
@@ -132,7 +132,7 @@ Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio
 
 I testi non sono salvati nella pagina: il browser dell'utente li chiede al momento al servizio ufficiale di Normattiva (portale open data, `api.normattiva.it`), che non richiede credenziali. Per ogni articolo la pagina mostra il testo vigente e risale una versione alla volta fino al testo originario, usando le date di inizio vigenza.
 
-- I computer degli utenti devono poter raggiungere `api.normattiva.it` in HTTPS. Il server di Tomcat non è coinvolto.
+- I computer degli utenti devono poter raggiungere `api.normattiva.it` (e `api.gleif.org` per la banca dati LEI) in HTTPS. Il server di Tomcat non è coinvolto.
 - Se Normattiva non risponde, la pagina offre il collegamento all'articolo sul sito di Normattiva.
 - Le parti tra (( )) sono quelle che Normattiva segna come modificate. Fa fede il testo pubblicato in Gazzetta Ufficiale.
 - Nell'anteprima pubblicata su claude.ai i testi non si caricano, perché quell'ambiente blocca i collegamenti verso siti esterni. Funzionano aprendo la pagina dal proprio computer e nella versione installata.
