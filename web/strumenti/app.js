@@ -812,10 +812,12 @@ const TOOLS = [
       const p = lista[0], caps = [...new Set(lista.map(r => r.cap).filter(Boolean))], note = [fR];
       if (R.avviso) note.unshift({ t: R.avviso });
       if (!nel.length) note.unshift({ t: 'Nessun risultato nel comune indicato: quelli mostrati sono in comuni vicini. Controlla la via o il comune.' });
-      if (!p.civico) note.unshift({ t: 'Numero civico non trovato: il CAP è quello della via. Una via lunga può avere più CAP.' });
-      if (caps.length > 1) note.unshift({ t: 'Ci sono più risultati con CAP diversi: controlla l’indirizzo nel dettaglio.' });
-      return { k: 'CAP', v: p.cap || 'non indicato', sub: p.indirizzo, kv: kvz.concat([['Via', [p.via, p.civico].filter(Boolean).join(' ') || '—'], ['Zona', p.zona || '—']]), note, extra: btn,
-        dett: R.ris.length > 1 ? { titolo: 'Risultati trovati', col: [{ l: 'CAP' }, { l: 'Indirizzo' }], righe: lista.concat(R.ris.filter(r => !lista.includes(r))).map(r => [r.cap || '—', r.indirizzo]) } : null };
+      const conCivico = lista.filter(r => r.civico), incerto = !conCivico.length && caps.length > 1;
+      if (incerto) note.unshift({ t: `Questa via ha tratti con CAP diversi (${caps.join(', ')}) e ${R.fonte === 'openapi' ? 'il servizio' : 'OpenStreetMap'} non ha i numeri civici: il CAP esatto dipende dal civico. Verificalo sul sito di Poste Italiane${R.fonte === 'openapi' || S.modo === 'server' ? '' : ' oppure dentro GSL, dove la ricerca usa Openapi'}.` });
+      else if (!p.civico) note.unshift({ t: 'Numero civico non trovato: il CAP è quello della via. Una via lunga può avere più CAP.' });
+      else if (caps.length > 1) note.unshift({ t: 'Ci sono più risultati con CAP diversi: controlla l’indirizzo nel dettaglio.' });
+      return { k: incerto ? 'CAP possibili' : 'CAP', v: incerto ? caps.join(' o ') : (conCivico[0] || p).cap || 'non indicato', sub: p.indirizzo, kv: kvz.concat([['Via', [p.via, p.civico].filter(Boolean).join(' ') || '—'], ['Zona', p.zona || '—']]), note, extra: btn,
+        dett: lista.length > 1 ? { titolo: nel.length ? 'Tratti della via trovati nel comune' : 'Risultati trovati', col: [{ l: 'CAP' }, { l: 'Indirizzo' }], righe: lista.map(r => [r.cap || '—', r.indirizzo]) } : null };
     } },
   { id: 'registro', cat: 'compensi', titolo: 'Imposta di registro', norma: 'D.P.R. 131/1986 · D.Lgs. 123/2025', tabelle: ['imposta_registro', 'tasso_legale'],
     campi: [{ id: 'tipo', l: 'Atto', tipo: 'select', larga: 1, opz: [['giud', 'Sentenza o altro provvedimento giudiziario civile'], ['trasf', 'Compravendita di immobile'], ['loc', 'Locazione o affitto di immobile']], val: 'giud' },
