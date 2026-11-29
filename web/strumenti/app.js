@@ -1043,7 +1043,7 @@ function tabellaRif(cont, id, opt) {
 
 function vistaTabella(id) {
   const t = T(id);
-  $('vista').innerHTML = `<section class="card"><div class="card-h"><h2>${svg('i-tbl')}${esc(t.titolo)} <span class="badge bg-i">${fmtI(t.righe.length)}</span></h2><span class="r">${chev()}</span></div><div class="extra" id="tab-corpo"></div></section>
+  $('vista').innerHTML = `<section class="card"><div class="card-h"><h2>${svg('i-tbl')}${esc(t.titolo)} <span class="badge bg-i">${fmtI(t.righe.length)}</span></h2><span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div><div class="extra" id="tab-corpo"></div></section>
     <section class="card"><div class="card-h"><h2>${svg('i-log')}Registro modifiche di questa tabella</h2><span class="r">${chev()}</span></div><div class="extra" id="tab-log"></div></section>`;
   const disegnaLog = () => { $('tab-log').innerHTML = registroHTML(S.registro.filter(x => x.tabella === id).slice(0, 100)); };
   const comp = tabellaRif($('tab-corpo'), id, { dopo: disegnaLog });
@@ -1053,7 +1053,7 @@ function vistaTabella(id) {
 }
 function vistaRiepilogo() {
   const ids = Object.keys(S.tab);
-  $('vista').innerHTML = `<section class="card"><div class="card-h"><h2>${svg('i-db')}Riepilogo tabelle <span class="badge bg-i">${ids.length}</span></h2>${ids.some(i => statoTab(i).warn) ? `<span class="badge bg-w">${ids.filter(i => statoTab(i).warn).length} da verificare</span>` : ''}<span class="r">${chev()}</span></div>
+  $('vista').innerHTML = `<section class="card"><div class="card-h"><h2>${svg('i-db')}Riepilogo tabelle <span class="badge bg-i">${ids.length}</span></h2>${ids.some(i => statoTab(i).warn) ? `<span class="badge bg-w">${ids.filter(i => statoTab(i).warn).length} da verificare</span>` : ''}<span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div>
     <div class="tbl"><table><thead><tr><th>Tabella</th><th>Come si aggiorna</th><th>Fonte e frequenza</th><th>Ultimo aggiornamento</th><th>Stato</th><th>Usata da</th></tr></thead><tbody>
     ${ids.map(id => { const t = T(id), u = ultimoAgg(id), s = statoTab(id); return `<tr><td><button class="btn b-link" type="button" data-h="tab-${id}" style="font-size:15px;padding:0">${esc(t.titolo)}</button><span class="who">${fmtI(t.righe.length)} righe</span></td>
       <td><span class="src src-${t.aggiornamento === 'automatico' ? 'automatico' : 'manuale'}">${t.aggiornamento === 'automatico' ? 'Automatico' : 'Manuale'}</span>${t.aggiornamento === 'automatico' ? ' <span class="src src-iniziale">correggibile</span>' : ''}</td>
@@ -1078,7 +1078,7 @@ function registroHTML(voci) {
   return `<ul class="log">${voci.map(x => `<li><time>${esc(fQuando(x.quando))}</time><span><b>${esc(x.utente)}</b> ${esc(descrVoce(x))}${x.nota ? `. Nota: ${esc(x.nota)}` : ''}</span></li>`).join('')}</ul>`;
 }
 function vistaRegistro() {
-  $('vista').innerHTML = `<section class="card"><div class="card-h"><h2>${svg('i-log')}Registro modifiche <span class="badge bg-i">${fmtI(S.registro.length)}</span></h2><span class="r">${chev()}</span></div><div class="extra">${registroHTML(S.registro.slice(0, 500))}</div></section>`;
+  $('vista').innerHTML = `<section class="card"><div class="card-h"><h2>${svg('i-log')}Registro modifiche <span class="badge bg-i">${fmtI(S.registro.length)}</span></h2><span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div><div class="extra">${registroHTML(S.registro.slice(0, 500))}</div></section>`;
   S.esportaVista = docRegistro;
 }
 
@@ -1203,7 +1203,7 @@ async function esportaXLSX(d) {
   await scarica(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), nomeFile(d, 'xlsx'));
 }
 if (document.body.dataset.esportazioni === 'no') { document.querySelectorAll('[data-esporta]').forEach(b => { b.hidden = true; }); const n = document.createElement('span'); n.className = 'hint'; n.style.color = 'var(--gray)'; n.textContent = 'Esportazione PDF, Word ed Excel disponibile nella versione installata.'; document.querySelector('.azioni').prepend(n); }
-if (MODO === 'utente') document.querySelectorAll('.azioni [data-esporta]').forEach(b => b.remove());
+document.querySelectorAll('.azioni [data-esporta]').forEach(b => b.remove());
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-esporta]'); if (!b || b.disabled) return;
   let d = null;
