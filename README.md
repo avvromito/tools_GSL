@@ -13,7 +13,7 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 |---|---|
 | Termini | Termini processuali, giorni tra due date (anche liberi), impugnazioni civili, amministrative e tributarie |
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
-| Compensi | Giudiziale civile, stragiudiziale e penale (variazione percentuale per fase, parti e controparti, voci fiscali modificabili, preventivo scritto facoltativo), proforma di fattura, contributo unificato civile, amministrativo e tributario |
+| Compensi | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario |
 | Successioni | Quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 
 ## Contenuto del repository

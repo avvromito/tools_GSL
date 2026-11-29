@@ -494,13 +494,14 @@ const TOOLS = [
       return conPreventivo({ k: 'Totale', v: fmtE(acc.tot), sub: `${v.ind ? '' : 'Scaglione '}${SC[sc] || sc}`, kv: [['Compenso', fmtE(base)], ['Netto da incassare', fmtE(acc.netto)]].concat(acc.rit ? [['Ritenuta versata dal cliente', fmtE(acc.rit)]] : []), note: [], dett: acc.dett }, v);
     } },
   { id: 'stragiudiziale', cat: 'compensi', titolo: 'Compenso stragiudiziale', norma: 'D.M. 55/2014 tab. 25', tabelle: ['parametri_stragiudiziali', 'aliquote'],
-    campi: [{ id: 'val', l: 'Valore dell’affare (€)', tipo: 'euro', val: '40.000,00' }, { id: 'var', l: 'Variazione sul valore medio (%)', tipo: 'euro', val: '0', hint: 'Da −50% (minimo) a +50% (massimo)' }].concat(campiParcella, campiPreventivo),
+    campi: [{ id: 'val', l: 'Valore dell’affare (€)', tipo: 'euro', val: '40.000,00' },
+      { id: 'fasi', l: 'Compenso', tipo: 'fasiLiv', opz: v => { const x = num(v.val), s = x > 0 ? strList().find(r => x <= r.a) : null; return s ? [['comp', `Attività stragiudiziale (valore fino a ${fmtE(s.a)})`, s.m]] : []; } }].concat(campiPreventivo, campiFisco),
     calcola(v) {
-      const x = num(v.val), L = strList(), p = clampP(v.var); if (!(x > 0)) return { errore: 'Inserisci il valore dell’affare.' };
+      const x = num(v.val), L = strList(); if (!(x > 0)) return { errore: 'Inserisci il valore dell’affare.' };
       const s = L.find(r => x <= r.a); if (!s) return { errore: `Oltre ${fmtE(L[L.length - 1].a)} il compenso segue criteri percentuali non coperti da questo strumento.` };
-      const base = s.m * (1 + p / 100), acc = accessori(base, v, [[`Compenso medio di scaglione (${p > 0 ? '+' : ''}${nf(p, 0)}%)`, base]]); const i = L.indexOf(s);
-      acc.dett.righe.splice(0, 1); acc.dett.cls.splice(0, 1);
-      return conPreventivo({ k: 'Totale', v: fmtE(acc.tot), sub: `Valore fino a ${fmtE(s.a)} · variazione ${p > 0 ? '+' : ''}${nf(p, 0)}%`, kv: [['Compenso', fmtE(base)], ['Netto da incassare', fmtE(acc.netto)]], note: [{ t: `Scaglione ${i + 1} di ${L.length}: minimo ${fmtE(s.m * .5)}, medio ${fmtE(s.m)}, massimo ${fmtE(s.m * 1.5)}.`, ok: 1 }], dett: acc.dett }, v);
+      const f = (v.fasi || {}).comp || { on: true, mode: 'med', val: s.m }; if (!f.on) return { errore: 'Seleziona il compenso.' };
+      const base = valoreFase(s.m, f), acc = accessori(base, v, [[`Attività stragiudiziale (${etichettaFase(s.m, f)})`, base]]); const i = L.indexOf(s);
+      return conPreventivo({ k: 'Totale', v: fmtE(acc.tot), sub: `Valore fino a ${fmtE(s.a)} · ${etichettaFase(s.m, f)}`, kv: [['Compenso', fmtE(base)], ['Netto da incassare', fmtE(acc.netto)]].concat(acc.rit ? [['Ritenuta versata dal cliente', fmtE(acc.rit)]] : []), note: [{ t: `Scaglione ${i + 1} di ${L.length}: minimo ${fmtE(s.m * .5)}, medio ${fmtE(s.m)}, massimo ${fmtE(s.m * 1.5)}.`, ok: 1 }], dett: acc.dett }, v);
     } },
   { id: 'penale', cat: 'compensi', titolo: 'Compenso penale', norma: 'D.M. 55/2014 tab. 15', tabelle: ['parametri_penali', 'aliquote'],
     campi: [
@@ -782,7 +783,7 @@ function campoHTML(c, v) {
     const btn = (k, mode, l, x) => `<button type="button" data-fl-mode="${mode}" data-k="${esc(k)}" aria-pressed="${x.mode === mode}"${x.on ? '' : ' disabled'}>${l}</button>`;
     const tutti = mode => !intm && o.length && o.every(([k]) => !m[k] || m[k].mode === mode);
     return `<div class="f larga" data-fasiliv="${c.id}"><span class="lbl">${L}</span>
-      <div class="fasi-tutte"><span class="hint">Tutte le fasi:</span><div class="seg seg-tutte" role="group" aria-label="Valore per tutte le fasi">${[['min', 'Minimo'], ['med', 'Medio'], ['max', 'Massimo']].map(([q, l]) => `<button type="button" data-fl-tutte="${q}" aria-pressed="${tutti(q)}">${l}</button>`).join('')}<button type="button" data-fl-int aria-pressed="${intm}">Intermedio a scelta</button></div></div>
+      <div class="fasi-tutte">${o.length > 1 ? '<span class="hint">Tutte le fasi:</span>' : ''}<div class="seg seg-tutte${o.length > 1 ? '' : ' singola'}" role="group" aria-label="Valore">${o.length > 1 ? [['min', 'Minimo'], ['med', 'Medio'], ['max', 'Massimo']].map(([q, l]) => `<button type="button" data-fl-tutte="${q}" aria-pressed="${tutti(q)}">${l}</button>`).join('') : ''}<button type="button" data-fl-int aria-pressed="${intm}">Intermedio a scelta</button></div></div>
       ${o.map(([k, l, med]) => { const x = m[k] || { on: true, mode: 'med', val: med }, val = valoreFase(med, x); return `<div class="fase${x.on ? '' : ' spenta'}" data-fase-k="${esc(k)}">
         <div class="fase-top"><label class="check"><input type="checkbox" data-fl-on="${esc(k)}"${x.on ? ' checked' : ''}> ${esc(l)}</label><span class="fase-dx">${intm && x.on ? `<span class="fase-pct" data-fl-pct="${esc(k)}">${pctFase(med, val)}</span>` : ''}<b class="fase-val" data-fl-out="${esc(k)}">${x.on ? (intm ? fmtE0(val) : fmtE(val)) : '—'}</b></span></div>
         ${intm ? `<div class="fase-scorri"><span class="estremo">${fmtE0(limitiInt(med)[0])}<small>−50%</small></span><input type="range" min="${limitiInt(med)[0]}" max="${limitiInt(med)[1]}" step="1" value="${Math.round(val)}" data-fl-range="${esc(k)}" list="medio-${esc(c.id)}-${esc(k)}" aria-label="Valore per ${esc(l)}, da ${fmtE0(limitiInt(med)[0])} a ${fmtE0(limitiInt(med)[1])}"${x.on ? '' : ' disabled'}><datalist id="medio-${esc(c.id)}-${esc(k)}"><option value="${Math.round(med)}"></option></datalist><span class="estremo">${fmtE0(limitiInt(med)[1])}<small>+50%</small></span></div>`
@@ -857,7 +858,7 @@ function vistaTool(t) {
     leggi(t, v);
     if (t.cambio && campoId) t.cambio(campoId, v);
     // ridisegna se cambiano campi dipendenti (etichette, visibilità, fasi, disabilitazioni)
-    const firma = JSON.stringify(t.campi.map(c => [lab(c, v), c.mostra ? c.mostra(v) : 1, c.disab ? c.disab(v) : 0, (c.tipo === 'onval' || c.tipo === 'onsel') ? v[c.id + '_on'] : 0, (c.tipo === 'checks' || c.tipo === 'fasiPerc' || c.tipo === 'fasiLiv' || (c.tipo === 'select' && typeof c.opz === 'function')) ? opzioni(c, v).map(o => o[0]) : 0]));
+    const firma = JSON.stringify(t.campi.map(c => [lab(c, v), c.mostra ? c.mostra(v) : 1, c.disab ? c.disab(v) : 0, (c.tipo === 'onval' || c.tipo === 'onsel') ? v[c.id + '_on'] : 0, (c.tipo === 'checks' || c.tipo === 'fasiPerc' || c.tipo === 'fasiLiv' || (c.tipo === 'select' && typeof c.opz === 'function')) ? opzioni(c, v).map(o => c.tipo === 'fasiLiv' ? o[0] + '|' + o[2] : o[0]) : 0]));
     if (firma !== campi.dataset.firma || (t.cambio && campoId === 'preset')) {
       t.campi.forEach(c => { if (c.tipo === 'checks') { const o = opzioni(c, v).map(x => x[0]); const prev = JSON.parse(campi.dataset['o' + c.id] || 'null'); if (JSON.stringify(o) !== JSON.stringify(prev)) v[c.id] = new Set(o); campi.dataset['o' + c.id] = JSON.stringify(o); } });
       const att = document.activeElement && document.activeElement.id; disegnaCampi(t, v); campi.dataset.firma = firma; if (att && $(att)) $(att).focus();
