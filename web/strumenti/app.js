@@ -346,9 +346,12 @@ function conPreventivo(R, v) {
   return R;
 }
 const LIV = { min: 'minimo', med: 'medio', max: 'massimo', int: 'intermedio' };
-const pctFase = (med, val) => { const p = Math.round((val / med - 1) * 1000) / 10; return p === 0 ? '±0%' : (p > 0 ? '+' : '−') + nf(Math.abs(p), Math.abs(p) % 1 ? 1 : 0) + '%'; };
+/* valori intermedi: solo euro interi e percentuali intere */
+const limitiInt = med => [Math.ceil(med * .5), Math.floor(med * 1.5)];
+const fmtE0 = v => '€ ' + nf(Math.round(v), 0);
+const pctFase = (med, val) => { const p = Math.round((val / med - 1) * 100); return p === 0 ? '±0%' : (p > 0 ? '+' : '−') + Math.abs(p) + '%'; };
 const etichettaFase = (med, x) => x.mode === 'int' ? `intermedio, ${pctFase(med, valoreFase(med, x))} sul medio` : (LIV[x.mode] || 'medio');
-function valoreFase(med, x) { if (!x) return med; if (x.mode === 'min') return med * .5; if (x.mode === 'max') return med * 1.5; if (x.mode === 'int') { const y = num(x.val); return isFinite(y) ? Math.min(med * 1.5, Math.max(med * .5, y)) : med; } return med; }
+function valoreFase(med, x) { if (!x) return med; if (x.mode === 'min') return med * .5; if (x.mode === 'max') return med * 1.5; if (x.mode === 'int') { const [lo, hi] = limitiInt(med), y = Math.round(num(x.val)); return isFinite(y) ? Math.min(hi, Math.max(lo, y)) : Math.round(med); } return med; }
 const clampP = x => Math.max(-50, Math.min(50, isFinite(num(x)) ? num(x) : 0));
 
 const CU_C1 = new Set(['cognizione', 'monitorio', 'opp_di', 'sfratto', 'finita', 'speciali', 'lavoro', 'previdenza', 'volontaria', 'fam_contenz', 'fam_congiunta', 'ind_gdp']);
@@ -777,8 +780,8 @@ function campoHTML(c, v) {
     return `<div class="f larga" data-fasiliv="${c.id}"><span class="lbl">${L}</span>
       <div class="fasi-tutte"><span class="hint">Tutte le fasi:</span><div class="seg seg-tutte" role="group" aria-label="Valore per tutte le fasi">${[['min', 'Minimo'], ['med', 'Medio'], ['max', 'Massimo']].map(([q, l]) => `<button type="button" data-fl-tutte="${q}" aria-pressed="${tutti(q)}">${l}</button>`).join('')}<button type="button" data-fl-int aria-pressed="${intm}">Intermedio a scelta</button></div></div>
       ${o.map(([k, l, med]) => { const x = m[k] || { on: true, mode: 'med', val: med }, val = valoreFase(med, x); return `<div class="fase${x.on ? '' : ' spenta'}" data-fase-k="${esc(k)}">
-        <div class="fase-top"><label class="check"><input type="checkbox" data-fl-on="${esc(k)}"${x.on ? ' checked' : ''}> ${esc(l)}</label><span class="fase-dx">${intm && x.on ? `<span class="fase-pct" data-fl-pct="${esc(k)}">${pctFase(med, val)}</span>` : ''}<b class="fase-val" data-fl-out="${esc(k)}">${x.on ? fmtE(val) : '—'}</b></span></div>
-        ${intm ? `<div class="fase-scorri"><span class="estremo">${fmtE(med * .5)}<small>−50%</small></span><input type="range" min="${(med * .5).toFixed(2)}" max="${(med * 1.5).toFixed(2)}" step="any" value="${Number(val).toFixed(2)}" data-fl-range="${esc(k)}" list="medio-${esc(c.id)}-${esc(k)}" aria-label="Valore per ${esc(l)}, da ${fmtE(med * .5)} a ${fmtE(med * 1.5)}"${x.on ? '' : ' disabled'}><datalist id="medio-${esc(c.id)}-${esc(k)}"><option value="${med.toFixed(2)}"></option></datalist><span class="estremo">${fmtE(med * 1.5)}<small>+50%</small></span></div>`
+        <div class="fase-top"><label class="check"><input type="checkbox" data-fl-on="${esc(k)}"${x.on ? ' checked' : ''}> ${esc(l)}</label><span class="fase-dx">${intm && x.on ? `<span class="fase-pct" data-fl-pct="${esc(k)}">${pctFase(med, val)}</span>` : ''}<b class="fase-val" data-fl-out="${esc(k)}">${x.on ? (intm ? fmtE0(val) : fmtE(val)) : '—'}</b></span></div>
+        ${intm ? `<div class="fase-scorri"><span class="estremo">${fmtE0(limitiInt(med)[0])}<small>−50%</small></span><input type="range" min="${limitiInt(med)[0]}" max="${limitiInt(med)[1]}" step="1" value="${Math.round(val)}" data-fl-range="${esc(k)}" list="medio-${esc(c.id)}-${esc(k)}" aria-label="Valore per ${esc(l)}, da ${fmtE0(limitiInt(med)[0])} a ${fmtE0(limitiInt(med)[1])}"${x.on ? '' : ' disabled'}><datalist id="medio-${esc(c.id)}-${esc(k)}"><option value="${Math.round(med)}"></option></datalist><span class="estremo">${fmtE0(limitiInt(med)[1])}<small>+50%</small></span></div>`
           : `<div class="seg seg-fase" role="group" aria-label="Valore per ${esc(l)}">${btn(k, 'min', 'Minimo<small>' + fmtE(med * .5) + '</small>', x)}${btn(k, 'med', 'Medio<small>' + fmtE(med) + '</small>', x)}${btn(k, 'max', 'Massimo<small>' + fmtE(med * 1.5) + '</small>', x)}</div>`}</div>`; }).join('') || '<div class="vuoto">Nessuna fase prevista.</div>'}</div>`;
   }
   if (c.tipo === 'fasiPerc') {
@@ -799,7 +802,7 @@ function campoHTML(c, v) {
 function leggi(t, v) {
   t.campi.forEach(c => {
     const el = $('c-' + c.id);
-    if (c.tipo === 'fasiLiv') { const box = document.querySelector(`[data-fasiliv="${c.id}"]`); if (box) { const m = v[c.id] || {}; box.querySelectorAll('[data-fase-k]').forEach(el => { const k = el.dataset.faseK, x = m[k] || (m[k] = { on: true, mode: 'med', val: 0 }); x.on = el.querySelector('[data-fl-on]').checked; const rg = el.querySelector('[data-fl-range]'); if (rg && x.mode === 'int') { const y = +rg.value, lo = +rg.min, hi = +rg.max; if (isFinite(y)) x.val = y - lo < 0.5 ? lo : hi - y < 0.5 ? hi : Math.round(y); } }); v[c.id] = m; } return; }
+    if (c.tipo === 'fasiLiv') { const box = document.querySelector(`[data-fasiliv="${c.id}"]`); if (box) { const m = v[c.id] || {}; box.querySelectorAll('[data-fase-k]').forEach(el => { const k = el.dataset.faseK, x = m[k] || (m[k] = { on: true, mode: 'med', val: 0 }); x.on = el.querySelector('[data-fl-on]').checked; const rg = el.querySelector('[data-fl-range]'); if (rg && x.mode === 'int') { const y = +rg.value, lo = +rg.min, hi = +rg.max; if (isFinite(y)) x.val = Math.min(hi, Math.max(lo, Math.round(y))); } }); v[c.id] = m; } return; }
     if (c.tipo === 'fasiPerc') { const box = document.querySelector(`[data-fasiperc="${c.id}"]`); if (box) { const m = {}; box.querySelectorAll('[data-fp-on]').forEach(i => { const k = i.dataset.fpOn, pi = box.querySelector(`[data-fp-p="${CSS.escape(k)}"]`); m[k] = { on: i.checked, p: pi ? (num(pi.value) || 0) : 0 }; }); v[c.id] = m; } return; }
     if (c.tipo === 'lista') { const box = document.querySelector(`[data-lista="${c.id}"]`); if (box) v[c.id] = [...box.querySelectorAll('tbody tr')].filter(tr => tr.querySelector('[data-k]')).map(tr => { const o = {}; tr.querySelectorAll('[data-k]').forEach(i => { const col = c.col.find(q => q.k === i.dataset.k); o[i.dataset.k] = col && col.tipo === 'data' ? (itIso(i.value) || '') : i.value; }); return o; }); return; }
     if (c.tipo === 'checks') { const box = document.querySelector(`[data-campo="${c.id}"]`); if (box) { const s = new Set(); box.querySelectorAll('input[data-fase]').forEach(i => { if (i.checked) s.add(i.dataset.fase); }); v[c.id] = s; } }
@@ -815,7 +818,7 @@ function disegnaCampi(t, v) {
   t.campi.forEach(c => {
     if (c.tipo === 'checks' && !v[c.id]) v[c.id] = new Set(opzioni(c, v).map(o => o[0]));
     if ((c.tipo === 'select' || c.tipo === 'seg') && typeof c.opz === 'function') { const o = opzioni(c, v); if (o.length && !o.some(q => String(q[0]) === String(v[c.id]))) v[c.id] = o[0][0]; }
-    if (c.tipo === 'fasiLiv') { const m = v[c.id] || {}, nm = {}; opzioni(c, v).forEach(([k, , med]) => { const x = m[k]; nm[k] = x ? Object.assign({}, x, { val: x.mode === 'int' ? Math.min(med * 1.5, Math.max(med * .5, num(x.val) || med)) : med }) : { on: true, mode: v[c.id + '__int'] ? 'int' : 'med', val: med }; }); v[c.id] = nm; }
+    if (c.tipo === 'fasiLiv') { const m = v[c.id] || {}, nm = {}; opzioni(c, v).forEach(([k, , med]) => { const x = m[k]; nm[k] = x ? Object.assign({}, x, { val: x.mode === 'int' ? valoreFase(med, x) : med }) : { on: true, mode: v[c.id + '__int'] ? 'int' : 'med', val: Math.round(med) }; }); v[c.id] = nm; }
     if (c.tipo === 'fasiPerc') { const m = v[c.id] || {}, nm = {}; opzioni(c, v).forEach(([k]) => { nm[k] = m[k] || { on: true, p: 0 }; }); v[c.id] = nm; }
   });
   const zona = z => { let html = '', grp = []; const chiudi = () => { if (grp.length) { html += `<div class="checks">${grp.join('')}</div>`; grp = []; } };
@@ -824,7 +827,7 @@ function disegnaCampi(t, v) {
   if ($('campi-fisco')) $('campi-fisco').innerHTML = zona('fisco');
 }
 function aggiornaFasi(t, v) {
-  t.campi.filter(c => c.tipo === 'fasiLiv').forEach(c => { const m = v[c.id] || {}; opzioni(c, v).forEach(([k, , med]) => { const o = document.querySelector(`[data-fl-out="${CSS.escape(k)}"]`); if (o && m[k]) o.textContent = m[k].on ? fmtE(valoreFase(med, m[k])) : '—'; const pc = document.querySelector(`[data-fl-pct="${CSS.escape(k)}"]`); if (pc && m[k]) pc.textContent = pctFase(med, valoreFase(med, m[k])); }); });
+  t.campi.filter(c => c.tipo === 'fasiLiv').forEach(c => { const m = v[c.id] || {}; opzioni(c, v).forEach(([k, , med]) => { const o = document.querySelector(`[data-fl-out="${CSS.escape(k)}"]`); if (o && m[k]) o.textContent = m[k].on ? (m[k].mode === 'int' ? fmtE0(valoreFase(med, m[k])) : fmtE(valoreFase(med, m[k]))) : '—'; const pc = document.querySelector(`[data-fl-pct="${CSS.escape(k)}"]`); if (pc && m[k]) pc.textContent = pctFase(med, valoreFase(med, m[k])); }); });
 }
 function vistaTool(t) {
   const v = S.valori[t.id] || (S.valori[t.id] = valoriIniziali(t));
@@ -867,7 +870,7 @@ function vistaTool(t) {
   ascolta('click', e => {
     const lm = e.target.closest('[data-fl-mode]'), lt = e.target.closest('[data-fl-tutte]'), li = e.target.closest('[data-fl-int]');
     if (li) { leggi(t, v); const k = li.closest('[data-fasiliv]').dataset.fasiliv, c = t.campi.find(q => q.id === k), on = !v[k + '__int']; v[k + '__int'] = on;
-      opzioni(c, v).forEach(([q, , med]) => { const x = v[k][q]; if (!x) return; if (on) { x.val = valoreFase(med, x); x.mode = 'int'; } else x.mode = 'med'; });
+      opzioni(c, v).forEach(([q, , med]) => { const x = v[k][q]; if (!x) return; if (on) { const [lo, hi] = limitiInt(med); x.val = Math.min(hi, Math.max(lo, Math.round(valoreFase(med, x)))); x.mode = 'int'; } else x.mode = 'med'; });
       disegnaCampi(t, v); calcolaTool(t, v); const b = campi.querySelector('[data-fl-int]'); if (b) b.focus(); return; }
     if (lm || lt) { leggi(t, v); const k = (lm || lt).closest('[data-fasiliv]').dataset.fasiliv, m = v[k];
       if (lt) { v[k + '__int'] = false; Object.values(m).forEach(x => { x.mode = lt.dataset.flTutte; }); }
