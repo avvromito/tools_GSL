@@ -294,3 +294,33 @@ th{font-size:11.5px}
 .barra-home .btn svg{fill:none;color:var(--primary);width:16px;height:16px}
 .tl .tx small.avv{color:var(--warn-fg);font-weight:700}
 .tl a>.badge{flex:none}
+
+/* ---- codici ---- */
+.cerca-art{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px}
+.cerca-art .f{min-width:0}
+.cerca-art select{min-width:240px}
+.art-nav{display:flex;gap:6px;align-items:stretch}
+.art-nav input{width:130px}
+.cerca-art .hint{flex-basis:100%}
+#card-cerca{margin-bottom:16px}
+.art-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--gray);margin-bottom:10px}
+.art-testo p{margin:0 0 8px;line-height:1.55;color:var(--strong)}
+.art-testo p:first-child{font-weight:800}
+.art-testo mark{background:#fff3cd;color:inherit;padding:0 1px}
+.art-testo ins{background:#d7f5e3;text-decoration:none}
+.art-testo del{background:#fde2df;color:#8a2a1f}
+.art-agg{margin-top:12px;font-size:13px;color:var(--dark)}
+.art-agg summary{cursor:pointer;font-weight:700;color:var(--primary)}
+.art-agg p{margin:6px 0}
+.vers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.vers button{width:100%;text-align:left;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border:1px solid var(--line);border-radius:.3rem;background:var(--white);cursor:pointer;font-size:13px;color:var(--dark)}
+.vers button b{color:var(--strong);font-size:13.5px}
+.vers button[aria-pressed="true"]{border-color:var(--primary);background:#eef2fd}
+@media (max-width:640px){.cerca-art select{min-width:0;width:100%}.cerca-art .f{flex:1 1 100%}.art-nav input{flex:1;width:auto}}
+.home-codici{margin-top:16px}
+.home-codici .card-h{flex-wrap:wrap}
+.home-codici .card-h .badge{margin-left:0}
+.home-codici .tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.home-codici .tl li{border-bottom:0;border-right:1px solid var(--line)}
+@media (max-width:640px){.home-codici .tl{grid-template-columns:minmax(0,1fr)}.home-codici .tl li{border-right:0;border-bottom:1px solid var(--line)}}
+.home-codici .card-h{padding:10px 14px}.home-codici .card-h h2{font-size:16px}

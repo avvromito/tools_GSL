@@ -48,7 +48,7 @@ const fQuando = s => { if (!s) return ''; const [d, t] = String(s).split('T'); r
 function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 5000 : 2600); }
 
 /* ======================= stato e dati ======================= */
-const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, codici: null, ultimo: null, vista: null, tabVista: null };
+const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, codici: null, cod: null, ultimo: null, vista: null, tabVista: null };
 const API = (document.body.dataset.api || 'api').replace(/\/$/, '');
 const CHIAVE_DEMO = 'strumenti-forensi-demo-v1';
 /* «utente»: strumenti in sola lettura; «gestione»: solo tabelle di riferimento, modificabili dal gestore */
@@ -970,12 +970,14 @@ const icoTool = t => `<span class="ico">${svg(t.icona || 'i-calc')}</span>`;
 function aggiornaAvvisi() { const n = Object.keys(S.tab).filter(id => statoTab(id).warn).length; const el = $('cnt-avvisi'); if (el) el.innerHTML = n ? `<span class="badge bg-w">${n}</span>` : ''; }
 function vai(h) {
   if (MODO === 'gestione' && (h.startsWith('t-') || h === 'home')) h = 'riepilogo';
-  if (MODO === 'utente' && !(h.startsWith('t-') && TOOL(h.slice(2)))) h = 'home';
+  const mc = h.match(/^c-([a-z]+)(?:-([0-9a-z]+))?$/);
+  if (MODO === 'utente' && !(h.startsWith('t-') && TOOL(h.slice(2))) && !(mc && CODICE(mc[1]))) h = 'home';
   if (location.hash.slice(1) !== h) history.replaceState(null, '', '#' + h);
   const pl = $('pills');
   if (MODO === 'utente') {
     pl.className = 'nav-tool';
     if (h === 'home') { S.vista = { tipo: 'home' }; pl.innerHTML = ''; pl.hidden = true; }
+    else if (mc && CODICE(mc[1])) { S.vista = { tipo: 'codice', k: mc[1], art: mc[2] || '' }; pl.hidden = false; pl.innerHTML = `<div class="percorso"><button type="button" class="btn-back" data-h="home">‹ Strumenti</button><span class="briciole">Codici › <b>${esc(CODICE(mc[1]).titolo)}</b></span></div>`; }
     else {
       const t = TOOL(h.slice(2)); S.vista = { tipo: 'tool', id: t.id }; pl.hidden = false;
       const cl = (CATS.find(c => c[0] === t.cat) || [, ''])[1];
@@ -998,14 +1000,152 @@ function vai(h) {
   aggiornaAvvisi();
   mostra();
 }
+/* ======================= codici (testi da Normattiva) ======================= */
+const NORMATTIVA_API = 'https://api.normattiva.it/t/normattiva.api/bff-opendata/v1/api/v1/atto/dettaglio-atto-urn';
+const CODICI = [
+  { k: 'cc', titolo: 'Codice civile', sigla: 'c.c.', urn: 'regio.decreto:1942-03-16;262:2', atto: 'R.D. 16 marzo 1942, n. 262', es: '2043' },
+  { k: 'cpc', titolo: 'Codice di procedura civile', sigla: 'c.p.c.', urn: 'regio.decreto:1940-10-28;1443:1', atto: 'R.D. 28 ottobre 1940, n. 1443', es: '183' },
+  { k: 'cp', titolo: 'Codice penale', sigla: 'c.p.', urn: 'regio.decreto:1930-10-19;1398:1', atto: 'R.D. 19 ottobre 1930, n. 1398', es: '640' },
+  { k: 'cpp', titolo: 'Codice di procedura penale', sigla: 'c.p.p.', urn: 'decreto.del.presidente.della.repubblica:1988-09-22;447', atto: 'D.P.R. 22 settembre 1988, n. 447', es: '405' },
+  { k: 'appalti', titolo: 'Codice dei contratti pubblici', sigla: 'D.Lgs. 36/2023', urn: 'decreto.legislativo:2023-03-31;36', atto: 'D.Lgs. 31 marzo 2023, n. 36', es: '17' },
+  { k: 'strada', titolo: 'Codice della strada', sigla: 'C.d.S.', urn: 'decreto.legislativo:1992-04-30;285', atto: 'D.Lgs. 30 aprile 1992, n. 285', es: '142' },
+  { k: 'consumo', titolo: 'Codice del consumo', sigla: 'cod. cons.', urn: 'decreto.legislativo:2005-09-06;206', atto: 'D.Lgs. 6 settembre 2005, n. 206', es: '33' }];
+const CODICE = k => CODICI.find(c => c.k === k);
+const LATINI = ['bis', 'ter', 'quater', 'quinquies', 'sexies', 'septies', 'octies', 'novies', 'decies', 'undecies', 'duodecies', 'terdecies', 'quaterdecies', 'quinquiesdecies', 'sexiesdecies', 'septiesdecies', 'octiesdecies'];
+function normArt(s) {
+  const m = String(s || '').toLowerCase().replace(/^art(icolo)?\.?\s*/, '').match(/^(\d{1,4})\s*[-\s]?\s*([a-z]*)$/);
+  if (!m || (m[2] && !LATINI.includes(m[2]))) return null;
+  return { id: m[1] + m[2], label: m[1] + (m[2] ? '-' + m[2] : ''), n: +m[1], suf: m[2] };
+}
+const urnArt = (c, a, vig) => `urn:nir:stato:${c.urn}~art${a.id}${vig ? '!vig=' + vig : ''}`;
+const linkNormattiva = (c, a, vig) => 'https://www.normattiva.it/uri-res/N2Ls?' + urnArt(c, a, vig);
+const dataNT = s => (!s || s === '0' || s === '99999999' || s.length !== 8) ? null : new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)));
+const cacheNT = new Map();
+async function chiamaNormattiva(urn) {
+  if (cacheNT.has(urn)) return cacheNT.get(urn);
+  const prova = async n => {
+    const r = await fetch(NORMATTIVA_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ urn }) });
+    if (r.status >= 500 && n < 3) { await new Promise(ok => setTimeout(ok, 1200 * (n + 1))); return prova(n + 1); }
+    if (!r.ok) throw new Error('Normattiva ha risposto ' + r.status); return r.json();
+  };
+  const p = prova(0)
+    .then(j => { const D = j.data || {}; const a = D.atto || (D.lista || [])[0]; if (!a || !a.articoloHtml) return null; return { html: a.articoloHtml, dal: a.articoloDataInizioVigenza, al: a.articoloDataFineVigenza }; });
+  cacheNT.set(urn, p); p.catch(() => cacheNT.delete(urn));
+  return p;
+}
+/* Converte l'HTML di Normattiva in righe sicure: solo testo, a capo e collegamenti a normattiva.it. */
+function analizzaArticolo(html) {
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  const agg = [...d.querySelectorAll('.art_aggiornamento-akn')].map(x => { const t = x.querySelector('.art_aggiornamento_title-akn'), b = x.querySelector('.art_aggiornamento_testo-akn'); x.remove(); return { titolo: t ? t.textContent.trim() : 'Aggiornamento', testo: b ? b.textContent.replace(/\s+/g, ' ').trim() : '' }; }).filter(x => x.testo);
+  const ricco = n => {
+    if (n.nodeType === 3) return esc(n.nodeValue);
+    if (n.nodeType !== 1) return '';
+    const tag = n.tagName; if (tag === 'BR') return '\n'; if (tag === 'SCRIPT' || tag === 'STYLE') return '';
+    const dentro = [...n.childNodes].map(ricco).join('');
+    if (tag === 'A') { const m = (n.getAttribute('href') || '').match(/^https?:\/\/(?:www\.)?normattiva\.it\/([^"'<>\s]*)$/); return m ? `<a href="https://www.normattiva.it/${esc(m[1])}" target="_blank" rel="noopener">${dentro}</a>` : dentro; }
+    return /^(DIV|P|H1|H2|H3|H4|LI|TR)$/.test(tag) ? '\n' + dentro + '\n' : dentro;
+  };
+  let righeH = ricco(d.body).split('\n').map(r => r.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  if (righeH.length && /^[A-Z ]{6,}$/.test(righeH[0].replace(/<[^>]+>/g, '')) && !/^ART/i.test(righeH[0])) righeH.shift();
+  let aperto = false;
+  righeH = righeH.map(r => { let x = (aperto ? '<mark>' : '') + r.replace(/\(\(/g, () => { aperto = true; return '<mark>(('; }).replace(/\)\)/g, () => { aperto = false; return '))</mark>'; }); if (aperto) x += '</mark>'; return x; });
+  const testo = righeH.map(r => r.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
+  return { righe: righeH, testo, agg };
+}
+function diffParole(a, b) {
+  const A = a.split(/(\s+)/).filter(x => x !== ''), B = b.split(/(\s+)/).filter(x => x !== '');
+  if (A.length * B.length > 4e6) return null;
+  const n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  let i = 0, j = 0, out = '';
+  while (i < n && j < m) { if (A[i] === B[j]) { out += esc(A[i]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) { out += `<del>${esc(A[i])}</del>`; i++; } else { out += `<ins>${esc(B[j])}</ins>`; j++; } }
+  while (i < n) out += `<del>${esc(A[i++])}</del>`; while (j < m) out += `<ins>${esc(B[j++])}</ins>`;
+  return out.replace(/<\/del>(\s*)<del>/g, '$1').replace(/<\/ins>(\s*)<ins>/g, '$1');
+}
+function vistaCodice(k, artIn) {
+  const c = CODICE(k), st = S.cod && S.cod.k === k ? S.cod : (S.cod = { k, art: null, vers: [], sel: 0, confronto: false, stato: '' });
+  const a = normArt(artIn || (st.art && st.art.label) || c.es);
+  $('vista').innerHTML = `
+  <section class="card" id="card-cerca"><div class="card-b cerca-art">
+    <div class="f"><label for="cod-k">Codice</label><select id="cod-k">${CODICI.map(x => `<option value="${x.k}"${x.k === k ? ' selected' : ''}>${esc(x.titolo)}</option>`).join('')}</select></div>
+    <div class="f"><label for="cod-art">Articolo</label><div class="art-nav"><button type="button" class="btn b-light b-sm" data-art-p="-1" aria-label="Articolo precedente">‹</button><input type="text" id="cod-art" value="${esc(a ? a.label : '')}" placeholder="es. ${esc(c.es)} o 2645-bis" autocomplete="off"><button type="button" class="btn b-light b-sm" data-art-p="1" aria-label="Articolo successivo">›</button><button type="button" class="btn b-doc b-sm" id="cod-vai">Mostra</button></div></div>
+    <div class="hint" id="cod-link"></div>
+  </div></section>
+  <div class="grid2">
+    <section class="card" id="card-art"><div class="card-h"><h2>${svg('i-doc')}<span id="art-tit">Articolo</span></h2><span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div>
+      <div class="card-b"><div class="art-meta" id="art-meta"></div><div class="art-testo" id="art-testo"><p class="hint">Caricamento da Normattiva…</p></div><div id="art-agg"></div></div></section>
+    <div class="colonna-dx"><section class="card"><div class="card-h"><h2>${svg('i-log')}Versioni e aggiornamenti <span class="badge bg-i" id="vers-n"></span></h2><span class="r">${chev()}</span></div>
+      <div class="card-b"><label class="check" style="margin-bottom:8px"><input type="checkbox" id="vers-conf"${st.confronto ? ' checked' : ''}> Evidenzia le modifiche rispetto alla versione precedente</label><ul class="vers" id="vers"></ul><p class="hint" id="vers-stato"></p></div></section></div>
+  </div>`;
+  const vai2 = () => { const x = normArt($('cod-art').value); if (!x) { toast('Numero di articolo non valido (es. 2043 o 2645-bis)', true); return; } vai('c-' + $('cod-k').value + '-' + x.id); };
+  $('cod-vai').onclick = vai2; $('cod-art').addEventListener('keydown', e => { if (e.key === 'Enter') vai2(); });
+  $('cod-k').onchange = () => vai('c-' + $('cod-k').value);
+  document.querySelectorAll('[data-art-p]').forEach(b => b.onclick = () => { const x = normArt($('cod-art').value) || a; const n = Math.max(1, x.n + (+b.dataset.artP)); vai('c-' + k + '-' + n); });
+  $('vers-conf').onchange = () => { st.confronto = $('vers-conf').checked; mostraVersione(); };
+  $('vers').onclick = e => { const b = e.target.closest('[data-vers]'); if (!b) return; st.sel = +b.dataset.vers; mostraVersione(); };
+  S.esportaVista = docArticolo;
+  if (!a) { $('art-testo').innerHTML = '<p class="errore">Numero di articolo non valido: scrivi per esempio 2043 o 2645-bis.</p>'; return; }
+  if (!st.art || st.art.id !== a.id || st.k !== k) { st.art = a; st.vers = []; st.sel = 0; st.completo = false; st.token = {}; }
+  $('cod-link').innerHTML = `${esc(c.atto)} · <a href="${esc(linkNormattiva(c, a))}" target="_blank" rel="noopener">apri l’articolo su Normattiva</a>`;
+  if (st.vers.length) { mostraVersione(); disegnaVersioni(); if (!st.completo) { st.token = {}; cercaVersioni(c, a, st, st.token); } return; }
+  const tok = st.token;
+  chiamaNormattiva(urnArt(c, a)).then(v => {
+    if (st.token !== tok || S.cod !== st) return;
+    if (!v || /NON ANCORA ESISTENTE/i.test(v.html) && !dataNT(v.dal)) { $('art-testo').innerHTML = `<p class="errore">L’articolo ${esc(a.label)} non è presente nel ${esc(c.titolo.toLowerCase())}.</p>`; $('art-tit').textContent = 'Art. ' + a.label + ' ' + c.sigla; return; }
+    st.vers = [Object.assign(v, analizzaArticolo(v.html))]; st.sel = 0; mostraVersione(); disegnaVersioni(); cercaVersioni(c, a, st, tok);
+  }).catch(err => { if (st.token !== tok || S.cod !== st) return; $('art-testo').innerHTML = `<p class="errore">Normattiva non è raggiungibile (${esc(err.message)}).</p><p><a href="${esc(linkNormattiva(c, a))}" target="_blank" rel="noopener">Apri l’articolo direttamente su Normattiva</a></p>`; });
+}
+async function cercaVersioni(c, a, st, tok) {
+  $('vers-stato').textContent = 'Ricerca delle versioni precedenti…';
+  for (let guard = 0; guard < 60; guard++) {
+    const ult = st.vers[st.vers.length - 1], d = dataNT(ult.dal); if (!d) break;
+    const prima = new Date(d.getTime() - 864e5); if (prima.getUTCFullYear() < 1860) break;
+    let v; try { v = await chiamaNormattiva(urnArt(c, a, iso(prima))); } catch (err) { if (st.token === tok && S.cod === st) { $('vers-stato').innerHTML = `Ricerca interrotta: ${esc(err.message)}. <button type="button" class="btn b-link b-sm" id="vers-riprova">Riprova</button>`; $('vers-riprova').onclick = () => { st.token = {}; cercaVersioni(c, a, st, st.token); }; } return; }
+    if (st.token !== tok || S.cod !== st) return;
+    if (!v || !dataNT(v.dal) || /NON ANCORA ESISTENTE/i.test(v.html) || v.dal === ult.dal) break;
+    st.vers.push(Object.assign(v, analizzaArticolo(v.html))); disegnaVersioni();
+  }
+  if (st.token !== tok || S.cod !== st) return;
+  st.completo = true; $('vers-stato').textContent = st.vers.length > 1 ? 'Dalla più recente al testo originario.' : 'L’articolo non ha versioni precedenti.'; disegnaVersioni();
+  if (st.confronto) mostraVersione();
+}
+const periodoVers = v => { const d1 = dataNT(v.dal), d2 = dataNT(v.al); return d2 ? `dal ${fS(d1)} al ${fS(d2)}` : `in vigore dal ${fS(d1)}`; };
+function disegnaVersioni() {
+  const st = S.cod; if (!$('vers')) return;
+  $('vers-n').textContent = st.vers.length + (st.completo ? '' : '…');
+  $('vers').innerHTML = st.vers.map((v, i) => `<li><button type="button" data-vers="${i}" aria-pressed="${i === st.sel}"><b>${i === 0 && !dataNT(v.al) ? 'Testo vigente' : i === st.vers.length - 1 && st.completo ? 'Testo originario' : 'Versione ' + (st.vers.length - i)}</b><span>${esc(periodoVers(v))}</span></button></li>`).join('');
+}
+function mostraVersione() {
+  const st = S.cod, c = CODICE(st.k), v = st.vers[st.sel]; if (!v || !$('art-testo')) return;
+  const prec = st.vers[st.sel + 1];
+  $('art-tit').textContent = `Art. ${st.art.label} ${c.sigla}`;
+  $('art-meta').innerHTML = `<span class="badge ${dataNT(v.al) ? 'bg-g' : 'bg-s'}">${dataNT(v.al) ? 'Versione non più vigente' : 'Testo vigente'}</span> <span>${esc(periodoVers(v))}</span> · <a href="${esc(linkNormattiva(c, st.art, iso(dataNT(v.dal))))}" target="_blank" rel="noopener">questa versione su Normattiva</a>`;
+  if (st.confronto && prec) {
+    const pul = t => t.join('\n').replace(/\(\(\s*|\s*\)\)/g, ' ').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n'), dd = diffParole(pul(prec.testo), pul(v.testo));
+    $('art-testo').innerHTML = dd ? `<p class="hint">Confronto con la versione ${esc(periodoVers(prec))}: <ins>testo aggiunto</ins> · <del>testo eliminato</del></p>` + dd.split('\n').map(r => `<p>${r}</p>`).join('') : '<p class="hint">Testo troppo lungo per il confronto.</p>' + v.righe.map(r => `<p>${r}</p>`).join('');
+  } else $('art-testo').innerHTML = (st.confronto && !prec ? '<p class="hint">Non c’è una versione precedente da confrontare.</p>' : '') + v.righe.map(r => `<p>${r}</p>`).join('') + (v.righe.some(r => r.includes('<mark>')) ? '<p class="hint">Le parti tra (( )) sono quelle modificate nel tempo, come le segna Normattiva.</p>' : '');
+  $('art-agg').innerHTML = v.agg.length ? `<details class="art-agg"><summary>Note di aggiornamento (${v.agg.length})</summary>${v.agg.map(x => `<p><b>${esc(x.titolo)}</b> ${esc(x.testo)}</p>`).join('')}</details>` : '';
+  disegnaVersioni();
+}
+function docArticolo() {
+  const st = S.cod; if (!st || !st.vers.length) return null; const c = CODICE(st.k), v = st.vers[st.sel];
+  const sez = [{ titolo: `Testo (${periodoVers(v)})`, col: [{ l: 'Testo' }], righe: v.testo.map(r => [r]) }];
+  sez.push({ titolo: 'Versioni dell’articolo', col: [{ l: 'Versione' }, { l: 'Inizio vigenza' }, { l: 'Fine vigenza' }], righe: st.vers.map((x, i) => [i === 0 && !dataNT(x.al) ? 'Testo vigente' : i === st.vers.length - 1 && st.completo ? 'Testo originario' : 'Versione ' + (st.vers.length - i), fS(dataNT(x.dal)), dataNT(x.al) ? fS(dataNT(x.al)) : 'in vigore']) });
+  if (v.agg.length) sez.push({ titolo: 'Note di aggiornamento', col: [{ l: 'Nota' }, { l: 'Testo' }], righe: v.agg.map(x => [x.titolo, x.testo]) });
+  return { titolo: `Art. ${st.art.label} ${c.titolo.toLowerCase()}`, sottotitolo: `${c.atto} · fonte: Normattiva, ${fS(oggi())}`, info: [], sezioni: sez, note: ['Testo tratto da Normattiva (www.normattiva.it). Fa fede la Gazzetta Ufficiale.'] };
+}
 function vistaHome() {
   $('vista').innerHTML = `<div class="home4">${CATS.map(([k, l]) => `<section class="card"><div class="card-h"><h2>${esc(l)}</h2><span class="badge bg-i">${TOOLS.filter(t => t.cat === k).length}</span></div>
-    <ul class="tl">${TOOLS.filter(t => t.cat === k).map(t => `<li><a href="#t-${t.id}">${icoTool(t)}<span class="tx">${esc(t.titolo)}<small>${esc(t.descr || t.norma)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section>`).join('')}</div>`;
+    <ul class="tl">${TOOLS.filter(t => t.cat === k).map(t => `<li><a href="#t-${t.id}">${icoTool(t)}<span class="tx">${esc(t.titolo)}<small>${esc(t.descr || t.norma)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section>`).join('')}
+</div>
+    <section class="card home-codici"><div class="card-h"><h2>Codici</h2><span class="badge bg-i">${CODICI.length}</span><span class="hint" style="color:var(--gray)">testo vigente, aggiornamenti e versioni precedenti di ogni articolo, da Normattiva</span></div>
+    <ul class="tl">${CODICI.map(c => `<li><a href="#c-${c.k}"><span class="ico">${svg('ic-codice')}</span><span class="tx">${esc(c.titolo)}<small>${esc(c.atto)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section>`;
 }
 window.addEventListener('hashchange', () => { if (S.tab) vai(location.hash.slice(1)); });
 function mostra() {
   const v = S.vista; S.ultimo = null;
   if (v.tipo === 'home') vistaHome();
+  else if (v.tipo === 'codice') vistaCodice(v.k, v.art);
   else if (v.tipo === 'tool') vistaTool(TOOL(v.id));
   else if (v.tipo === 'pannelli') vistaPannelli();
   else if (v.tipo === 'riepilogo') vistaRiepilogo();

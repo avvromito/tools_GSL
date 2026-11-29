@@ -1,6 +1,6 @@
 # Strumenti forensi per GSL
 
-Pagina con 19 calcolatori per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
+Pagina con 19 calcolatori e la consultazione di 7 codici per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
 
 Ci sono due pagine:
 
@@ -15,6 +15,7 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
 | Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario, imposta di registro (sentenze, compravendite, locazioni) |
 | Successioni | Quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
+| Codici | Codice civile, di procedura civile, penale, di procedura penale, dei contratti pubblici, della strada, del consumo: testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
 | Codici e verifiche | Codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES), verifica dell'IBAN (controllo formale, CIN, ABI e CAB) |
 
 ## Contenuto del repository
@@ -123,6 +124,15 @@ Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio
 - aggiunge le tabelle e le righe nuove e aggiorna la struttura delle tabelle (titoli, fonti, colonne);
 - toglie le tabelle non più usate e le righe di partenza non più previste;
 - conserva sempre i valori modificati, le righe aggiunte a mano e il registro.
+
+## Codici
+
+I testi non sono salvati nella pagina: il browser dell'utente li chiede al momento al servizio ufficiale di Normattiva (portale open data, `api.normattiva.it`), che non richiede credenziali. Per ogni articolo la pagina mostra il testo vigente e risale una versione alla volta fino al testo originario, usando le date di inizio vigenza.
+
+- I computer degli utenti devono poter raggiungere `api.normattiva.it` in HTTPS. Il server di Tomcat non è coinvolto.
+- Se Normattiva non risponde, la pagina offre il collegamento all'articolo sul sito di Normattiva.
+- Le parti tra (( )) sono quelle che Normattiva segna come modificate. Fa fede il testo pubblicato in Gazzetta Ufficiale.
+- Nell'anteprima pubblicata su claude.ai i testi non si caricano, perché quell'ambiente blocca i collegamenti verso siti esterni. Funzionano aprendo la pagina dal proprio computer e nella versione installata.
 
 ## Elenco dei codici catastali
 
