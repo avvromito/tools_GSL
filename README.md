@@ -1,6 +1,6 @@
 # Strumenti forensi per GSL
 
-Pagina con 15 calcolatori per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
+Pagina con 19 calcolatori per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
 
 Ci sono due pagine:
 
@@ -13,8 +13,9 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 |---|---|
 | Termini | Termini processuali, giorni tra due date (anche liberi), impugnazioni civili, amministrative e tributarie |
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
-| Compensi | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario |
+| Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario, imposta di registro (sentenze, compravendite, locazioni) |
 | Successioni | Quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
+| Codici e verifiche | Codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES), verifica dell'IBAN (controllo formale, CIN, ABI e CAB) |
 
 ## Contenuto del repository
 
@@ -22,6 +23,7 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 web/strumenti/            la pagina, da copiare nella radice dell'applicazione (→ /webapp/strumenti/)
   index.html, stile.css, app.js
   dati-iniziali.json      tabelle di partenza, usate al primo avvio
+  codici-catastali.json   codici dei comuni (attuali e soppressi) e degli Stati esteri, per il codice fiscale
   lib/                    librerie per l'esportazione e carattere Nunito (nessun servizio esterno)
 java/                     servizi per Tomcat 9 (Java 8 o superiore, javax.servlet, nessuna libreria esterna)
   src/…                   sorgenti
@@ -43,6 +45,8 @@ Senza server la pagina lavora in **modalità dimostrativa**:
 - usa le tabelle di `dati-iniziali.js`, una copia di `dati-iniziali.json` leggibile anche da file;
 - conserva le modifiche del gestore solo in quel browser. Con le due pagine aperte nello stesso browser, la pagina degli utenti si aggiorna appena il gestore salva;
 - non fa aggiornamenti automatici.
+
+Senza server la verifica nell'archivio VIES non è disponibile: la pagina offre il collegamento al sito della Commissione europea.
 
 Se si modifica `dati-iniziali.json`, va rigenerato anche `dati-iniziali.js`, che contiene lo stesso JSON preceduto da `window.DATI_INIZIALI = `.
 
@@ -72,6 +76,7 @@ L'aggiornamento automatico richiede che il server possa uscire in HTTPS verso:
 
 - `data-api.ecb.europa.eu` (tassi BCE)
 - `esploradati.istat.it` (indice FOI)
+- `ec.europa.eu` (verifica delle partite IVA nell'archivio VIES, solo quando l'utente la chiede)
 
 Se serve un proxy, si imposta nella JVM di Tomcat con `-Dhttps.proxyHost=… -Dhttps.proxyPort=…`. Senza rete la pagina funziona lo stesso: le tabelle automatiche si correggono a mano.
 
@@ -98,6 +103,8 @@ Se serve un proxy, si imposta nella JVM di Tomcat con `-Dhttps.proxyHost=… -Dh
 | Parametri forensi civili, stragiudiziali e penali | Manuale | D.M. 55/2014 agg. D.M. 147/2022 |
 | Contributo unificato, aliquote fattura, festività, sospensione feriale | Manuale | Norme indicate in ciascuna tabella |
 | Termini di impugnazione, usufrutto per età e saggio | Manuale | Norme indicate in ciascuna tabella |
+| Imposta di registro | Manuale | Normattiva: D.P.R. 131/1986 (fino al 31/12/2026) e D.Lgs. 123/2025 (dal 1° gennaio 2027) |
+| Codici catastali: integrazioni | Manuale | Si aggiungono qui i comuni nuovi o i codici mancanti; l'elenco di base è nel file `codici-catastali.json` |
 
 Regole:
 
@@ -117,6 +124,10 @@ Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio
 - toglie le tabelle non più usate e le righe di partenza non più previste;
 - conserva sempre i valori modificati, le righe aggiunte a mano e il registro.
 
+## Elenco dei codici catastali
+
+`codici-catastali.json` contiene 7.896 comuni attuali (ISTAT), 316 comuni soppressi (Agenzia delle Entrate, tabella T4) e 240 Stati esteri (Agenzia delle Entrate). `codici-catastali.js` è la stessa copia, leggibile anche da file. Il file si carica solo quando si apre il codice fiscale. Per i comuni nati dopo la sua creazione basta aggiungere una riga nella tabella «Codici catastali: integrazioni» dalla pagina del gestore.
+
 ## Servizi (`/webapp/strumenti/api/…`, JSON)
 
 | Metodo e percorso | Uso |
@@ -126,6 +137,7 @@ Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio
 | `GET registro?tabella=&limite=` | Voci del registro, dalla più recente |
 | `POST tabelle/{id}/righe` (solo gestore) | `{azione: modifica, nuova, elimina, accetta o mantieni, id, v, nota}` |
 | `POST aggiorna/{id}` (solo gestore) | Aggiornamento immediato di `bce` o `foi` |
+| `GET vies?paese=&numero=` | Verifica di una partita IVA nell'archivio VIES della Commissione europea |
 
 Le richieste `POST` devono avere `Content-Type: application/json` e provenire dalla stessa origine della pagina.
 

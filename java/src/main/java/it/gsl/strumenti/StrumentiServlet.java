@@ -19,6 +19,7 @@ import javax.servlet.http.HttpSession;
  *   GET  registro?tabella=&limite=     voci del registro, dalla più recente
  *   POST tabelle/{id}/righe            modifica manuale: {azione, id, v, nota}
  *   POST aggiorna/{id}                 aggiornamento immediato di una tabella automatica (bce, foi)
+ *   GET  vies?paese=&numero=           verifica di una partita IVA nell'archivio europeo VIES
  */
 public class StrumentiServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -49,9 +50,18 @@ public class StrumentiServlet extends HttpServlet {
                 Map<String, Object> o = new LinkedHashMap<String, Object>();
                 o.put("voci", a.registro(req.getParameter("tabella"), limite));
                 invia(res, 200, Json.scrivi(o));
+            } else if (p.equals("vies")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                String paese = String.valueOf(req.getParameter("paese")).trim().toUpperCase();
+                String numero = String.valueOf(req.getParameter("numero")).trim().toUpperCase().replaceAll("[\\s.\\-]", "");
+                if (!paese.matches("[A-Z]{2}") || !numero.matches("[A-Z0-9+*]{2,14}")) { errore(res, 400, "Paese o numero non validi"); return; }
+                invia(res, 200, Json.scrivi(Vies.verifica(paese, numero, cfg().timeoutSecondi)));
             } else errore(res, 404, "Servizio inesistente");
         } catch (IllegalStateException e) {
             errore(res, 503, e.getMessage());
+        } catch (IOException e) {
+            LOG.log(Level.INFO, "Strumenti forensi: VIES non raggiungibile", e);
+            errore(res, 502, "Archivio VIES non raggiungibile: " + e.getMessage());
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Strumenti forensi: errore", e);
             errore(res, 500, "Errore interno: " + e.getMessage());

@@ -48,7 +48,7 @@ const fQuando = s => { if (!s) return ''; const [d, t] = String(s).split('T'); r
 function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 5000 : 2600); }
 
 /* ======================= stato e dati ======================= */
-const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, ultimo: null, vista: null, tabVista: null };
+const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, codici: null, ultimo: null, vista: null, tabVista: null };
 const API = (document.body.dataset.api || 'api').replace(/\/$/, '');
 const CHIAVE_DEMO = 'strumenti-forensi-demo-v1';
 /* «utente»: strumenti in sola lettura; «gestione»: solo tabelle di riferimento, modificabili dal gestore */
@@ -77,7 +77,7 @@ async function avvia() {
     S.iniziali = JSON.stringify(r.tabelle); S.modo = 'demo'; S.utente = MODO === 'gestione' ? 'gestore dimostrativo' : 'utente dimostrativo'; S.gestore = MODO === 'gestione';
     applicaDemo();
   }
-  S.cache = {};
+  S.cache = {}; S.codici = null; caricamentoCodici = null;
   statoDati();
   costruisciTabs();
   const h = location.hash.slice(1);
@@ -93,7 +93,7 @@ function applicaDemo() {
 }
 /* aggiorna le pagine aperte quando il gestore modifica le tabelle */
 function tabelleAggiornate() {
-  S.cache = {}; ridisegna();
+  S.cache = {}; S.codici = null; caricamentoCodici = null; ridisegna();
   const aperta = !$('ov').hidden; if (!aperta) mostra(); else if (rifCtx) disegnaRif();
   toast('Tabelle di riferimento aggiornate dal gestore');
 }
@@ -161,13 +161,13 @@ async function salvaRiga(tabId, req) {
     S.registro.unshift(voce);
     const d = caricaDemo(); d.modifiche.push({ tab: tabId, req, utente: S.utente, quando }); d.registro.push(voce); salvaDemo(d);
   }
-  S.cache = {};
+  S.cache = {}; S.codici = null; caricamentoCodici = null;
 }
 
 async function aggiornaOra(tabId) {
   if (S.modo !== 'server') { toast('L’aggiornamento automatico funziona solo con il servizio installato sul server', true); return; }
   const r = await api('POST', 'aggiorna/' + encodeURIComponent(tabId));
-  S.tab[tabId] = r.tabella; (r.voci || []).slice().reverse().forEach(v => S.registro.unshift(v)); S.cache = {};
+  S.tab[tabId] = r.tabella; (r.voci || []).slice().reverse().forEach(v => S.registro.unshift(v)); S.cache = {}; S.codici = null; caricamentoCodici = null;
   toast(r.esito || 'Aggiornamento completato');
 }
 
@@ -671,6 +671,134 @@ const TOOLS = [
     } },
   /* ---------- SPESE E ATTI ---------- */
   /* ---------- COMPENSI ---------- */
+  /* ---------- CODICI E VERIFICHE ---------- */
+  { id: 'codice_fiscale', cat: 'verifiche', titolo: 'Codice fiscale', norma: 'art. 6 D.M. 23/12/1976', tabelle: ['codici_catastali'],
+    campi: [{ id: 'modo', l: 'Operazione', tipo: 'seg', opz: [['calcola', 'Calcola'], ['decodifica', 'Decodifica e verifica']], val: 'calcola', larga: 1 },
+      { id: 'cognome', l: 'Cognome', tipo: 'testo', val: 'Rossi', mostra: v => v.modo === 'calcola' },
+      { id: 'nome', l: 'Nome', tipo: 'testo', val: 'Maria', mostra: v => v.modo === 'calcola' },
+      { id: 'sesso', l: 'Sesso', tipo: 'seg', opz: [['M', 'Maschio'], ['F', 'Femmina']], val: 'F', mostra: v => v.modo === 'calcola' },
+      { id: 'nascita', l: 'Data di nascita', tipo: 'data', val: '1980-04-15', mostra: v => v.modo === 'calcola' },
+      { id: 'dove', l: 'Nato in', tipo: 'seg', opz: [['it', 'Italia'], ['estero', 'Stato estero']], val: 'it', mostra: v => v.modo === 'calcola' },
+      { id: 'comune', l: 'Comune di nascita', tipo: 'testo', val: 'Roma (RM)', lista: 'dl-comuni', hint: 'Scrivi il nome e scegli dall’elenco; vale anche per i comuni soppressi.', mostra: v => v.modo === 'calcola' && v.dove === 'it' },
+      { id: 'stato', l: 'Stato di nascita', tipo: 'testo', val: '', lista: 'dl-esteri', hint: 'Scrivi il nome e scegli dall’elenco.', mostra: v => v.modo === 'calcola' && v.dove === 'estero' },
+      { id: 'cf', l: 'Codice fiscale da verificare', tipo: 'testo', val: 'RSSMRA80D55H501S', larga: 1, mostra: v => v.modo === 'decodifica' }],
+    calcola(v) {
+      const C = codiciCatastali(); if (!C) return { errore: 'Caricamento dell’elenco dei comuni…' };
+      if (v.modo === 'decodifica') return decodificaCF(v.cf, C);
+      const cg = lettereCF(v.cognome, false), nm = lettereCF(v.nome, true), d = P(v.nascita);
+      if (!cg || !nm) return { errore: 'Inserisci cognome e nome.' };
+      if (!d) return { errore: 'Inserisci la data di nascita.' };
+      const luogo = v.dove === 'it' ? trovaLuogo(v.comune, C.comuni) : trovaLuogo(v.stato, C.esteri);
+      if (luogo.errore) return { errore: luogo.errore };
+      const L = luogo.r, y = d.getUTCFullYear(), gg = d.getUTCDate() + (v.sesso === 'F' ? 40 : 0);
+      const base = cg + nm + String(y % 100).padStart(2, '0') + MESI_CF[d.getUTCMonth()] + String(gg).padStart(2, '0') + L.codice, cf = base + carControlloCF(base);
+      const note = [{ t: 'Il codice calcolato è quello teorico. Fa fede il codice attribuito dall’Agenzia delle Entrate, che in caso di omocodia sostituisce alcune cifre con lettere.', ok: 1 }];
+      if (L.soppresso) note.push({ t: `${L.nome} è un comune soppresso: per i nati prima della soppressione si usa il suo codice (${L.codice}).` });
+      return { k: 'Codice fiscale', v: cf, sub: `${v.cognome.trim()} ${v.nome.trim()} · nata/o il ${fS(d)} · luogo di nascita: ${L.nome}${L.prov ? ' (' + L.prov + ')' : ''}`,
+        kv: [['Cognome', cg], ['Nome', nm], ['Anno e mese', String(y % 100).padStart(2, '0') + MESI_CF[d.getUTCMonth()] + ` (${MESI_IT[d.getUTCMonth()]} ${y})`], ['Giorno e sesso', String(gg).padStart(2, '0') + (v.sesso === 'F' ? ' (giorno + 40: femmina)' : ' (maschio)')], ['Luogo', `${L.codice} · ${L.nome}${L.prov ? ' (' + L.prov + ')' : ''}${L.estero ? ' · Stato estero' : ''}`], ['Carattere di controllo', cf[15]]], note };
+    } },
+  { id: 'partita_iva', cat: 'verifiche', titolo: 'Verifica partita IVA', norma: 'art. 35 D.P.R. 633/1972 · VIES', tabelle: [],
+    campi: [{ id: 'paese', l: 'Paese', tipo: 'select', opz: () => PAESI_IVA, val: 'IT' },
+      { id: 'piva', l: 'Partita IVA', tipo: 'testo', val: '00743110157', hint: 'Anche con il prefisso del paese (es. IT00743110157).' }],
+    calcola(v) {
+      let n = String(v.piva || '').toUpperCase().replace(/[\s.\-]/g, ''), paese = v.paese;
+      if (/^[A-Z]{2}/.test(n) && PAESI_IVA.some(p => p[0] === n.slice(0, 2))) { paese = n.slice(0, 2); n = n.slice(2); }
+      if (!n) return { errore: 'Inserisci la partita IVA.' };
+      const kv = [['Paese', (PAESI_IVA.find(p => p[0] === paese) || [paese, paese])[1]], ['Numero', paese + ' ' + n]], note = [];
+      let esito = 'Formato da verificare nell’archivio VIES', ok = null;
+      if (paese === 'IT') {
+        const c = controlloPIVA(n); ok = c.ok; esito = c.ok ? 'Formalmente corretta' : 'Non valida';
+        kv.push(['Cifra di controllo', c.cc === null ? '—' : `${n[10] || '—'} (attesa ${c.cc})`], ['Codice dell’ufficio', c.uff || '—']);
+        c.msg.forEach(t => note.push({ t, ok: c.ok ? 1 : 0 }));
+      } else note.push({ t: 'Per le partite IVA estere la pagina controlla solo l’esistenza nell’archivio VIES.' });
+      const viesK = paese + n, vr = S.vies[viesK];
+      if (vr) {
+        if (vr.errore) note.push({ t: 'VIES: ' + vr.errore });
+        else { kv.push(['VIES', vr.valido ? 'Attiva per operazioni intracomunitarie' : 'Non attiva nell’archivio VIES'], ['Denominazione (VIES)', vr.nome || '—'], ['Indirizzo (VIES)', vr.indirizzo || '—'], ['Verificata il', vr.data || '']); }
+      }
+      note.push({ t: 'Il controllo formale verifica la cifra di controllo, non che la partita IVA sia attiva. L’Agenzia delle Entrate offre la verifica ufficiale sul proprio sito.' });
+      return { k: 'Esito', v: esito, sub: paese + ' ' + n, kv, note, extra: viesBox(paese, n, vr) };
+    } },
+  { id: 'iban', cat: 'verifiche', titolo: 'Verifica IBAN', norma: 'ISO 13616', tabelle: [],
+    campi: [{ id: 'iban', l: 'IBAN', tipo: 'testo', val: 'IT60 X054 2811 1010 0000 0123 456', larga: 1 }],
+    calcola(v) {
+      const s = String(v.iban || '').toUpperCase().replace(/[\s\-.]/g, '').replace(/^IBAN/, '');
+      if (!s) return { errore: 'Inserisci l’IBAN.' };
+      const paese = s.slice(0, 2), lung = IBAN_LUNGHEZZE[paese], note = [], kv = [['Paese', paese + (NOMI_PAESI[paese] ? ' · ' + NOMI_PAESI[paese] : '')], ['Lunghezza', `${s.length} caratteri` + (lung ? ` (attesi ${lung})` : '')]];
+      let ok = /^[A-Z]{2}\d{2}[A-Z0-9]+$/.test(s);
+      if (!ok) note.push({ t: 'Formato non valido: due lettere del paese, due cifre di controllo e poi il codice del conto.' });
+      if (ok && lung && s.length !== lung) { ok = false; note.push({ t: `Per ${NOMI_PAESI[paese] || paese} l’IBAN ha ${lung} caratteri.` }); }
+      if (ok && !lung) note.push({ t: 'Lunghezza non controllata: paese non presente nell’elenco della pagina.' });
+      const m97 = ok ? mod97(s.slice(4) + s.slice(0, 4)) : null;
+      if (ok) { kv.push(['Cifre di controllo', s.slice(2, 4) + (m97 === 1 ? ' corrette' : ' errate')]); if (m97 !== 1) { ok = false; note.push({ t: 'Le cifre di controllo non corrispondono: c’è un errore di battitura.' }); } }
+      if (paese === 'IT' && s.length === 27) {
+        const cin = s[4], abi = s.slice(5, 10), cab = s.slice(10, 15), conto = s.slice(15), atteso = cinIT(abi + cab + conto);
+        kv.push(['CIN', cin + (atteso === cin ? ' corretto' : ` errato (atteso ${atteso})`)], ['ABI (banca)', abi], ['CAB (sportello)', cab], ['Numero di conto', conto]);
+        if (atteso !== cin) { ok = false; note.push({ t: 'Il CIN non corrisponde a ABI, CAB e conto.' }); }
+      }
+      if (ok) note.push({ t: 'L’IBAN è formalmente corretto. Il controllo non verifica che il conto esista o a chi sia intestato.', ok: 1 });
+      return { k: 'Esito', v: ok ? 'IBAN formalmente corretto' : 'IBAN non valido', sub: s.replace(/(.{4})/g, '$1 ').trim(), kv, note };
+    } },
+  { id: 'registro', cat: 'compensi', titolo: 'Imposta di registro', norma: 'D.P.R. 131/1986 · D.Lgs. 123/2025', tabelle: ['imposta_registro', 'tasso_legale'],
+    campi: [{ id: 'tipo', l: 'Atto', tipo: 'select', larga: 1, opz: [['giud', 'Sentenza o altro provvedimento giudiziario civile'], ['trasf', 'Compravendita di immobile'], ['loc', 'Locazione o affitto di immobile']], val: 'giud' },
+      { id: 'data', l: 'Data dell’atto', tipo: 'data', val: () => iso(oggi()) },
+      { id: 'g_cond', l: 'Somme di condanna (€)', tipo: 'euro', val: '25.000,00', mostra: v => v.tipo === 'giud' },
+      { id: 'g_acc', l: 'Diritti patrimoniali accertati (€)', tipo: 'euro', val: '0,00', mostra: v => v.tipo === 'giud' && !v.g_amm },
+      { id: 'g_iva', l: 'Di cui corrispettivi soggetti a IVA (€)', tipo: 'euro', val: '0,00', hint: 'Esclusi dall’imposta proporzionale.', mostra: v => v.tipo === 'giud' },
+      { id: 'g_amm', l: 'Provvedimento del TAR o del Consiglio di Stato', tipo: 'check', val: false, mostra: v => v.tipo === 'giud' },
+      { id: 'g_concil', l: 'Verbale di conciliazione giudiziale', tipo: 'check', val: false, mostra: v => v.tipo === 'giud' && !v.g_amm },
+      { id: 'g_gdp', l: 'Causa davanti al giudice di pace', tipo: 'check', val: false, mostra: v => v.tipo === 'giud' && !v.g_amm },
+      { id: 't_tipo', l: 'Immobile', tipo: 'select', larga: 1, opz: [['prima', 'Abitazione «prima casa» (non A1, A8, A9)'], ['abit', 'Altra abitazione'], ['altro', 'Altri fabbricati o terreni non agricoli'], ['agricolo', 'Terreno agricolo (acquirente non coltivatore diretto o IAP)'], ['iva', 'Abitazione acquistata da impresa con IVA']], val: 'prima', mostra: v => v.tipo === 'trasf' },
+      { id: 't_base', l: 'Base imponibile', tipo: 'seg', opz: [['prezzo', 'Prezzo'], ['pv', 'Valore catastale (prezzo-valore)']], val: 'pv', mostra: v => v.tipo === 'trasf' && (v.t_tipo === 'prima' || v.t_tipo === 'abit') },
+      { id: 't_prezzo', l: 'Prezzo dichiarato (€)', tipo: 'euro', val: '180.000,00', mostra: v => v.tipo === 'trasf' && v.t_tipo !== 'iva' },
+      { id: 't_rendita', l: 'Rendita catastale (€)', tipo: 'euro', val: '750,00', hint: 'Abitazione più pertinenze, come da visura.', mostra: v => v.tipo === 'trasf' && (v.t_tipo === 'prima' || v.t_tipo === 'abit') && v.t_base === 'pv' },
+      { id: 'l_tipo', l: 'Immobile locato', tipo: 'select', larga: 1, opz: [['abit', 'Abitazione o altro immobile urbano'], ['strum', 'Immobile strumentale (anche con IVA)'], ['rustico', 'Fondo rustico']], val: 'abit', mostra: v => v.tipo === 'loc' },
+      { id: 'l_canone', l: 'Canone annuo (€)', tipo: 'euro', val: '9.600,00', mostra: v => v.tipo === 'loc' },
+      { id: 'l_anni', l: 'Durata in anni', tipo: 'int', val: '4', mostra: v => v.tipo === 'loc' },
+      { id: 'l_pag', l: 'Pagamento', tipo: 'seg', opz: [['annuo', 'Anno per anno'], ['intero', 'Per l’intera durata']], val: 'annuo', mostra: v => v.tipo === 'loc' }],
+    calcola(v) {
+      const d = P(v.data) || oggi(), tu = d >= new Date(Date.UTC(2027, 0, 1)), rif = art => tu ? `D.Lgs. 123/2025, all. 1, Tariffa parte I art. ${art}` : `D.P.R. 131/1986, Tariffa parte I art. ${art}`;
+      const R = k => { const x = preg(k); if (!isFinite(x)) throw new Error('manca la voce «' + k + '» nella tabella Imposta di registro'); return x; };
+      const arr = x => Math.round(x), note = [{ t: tu ? 'Atto dal 1° gennaio 2027: si applica il Testo unico D.Lgs. 1 agosto 2025 n. 123.' : 'Atto fino al 31 dicembre 2026: si applica il D.P.R. 26 aprile 1986 n. 131. Dal 2027 vale il Testo unico D.Lgs. 123/2025, con le stesse aliquote per questi atti.', ok: 1 }];
+      if (v.tipo === 'giud') {
+        const cond = Math.max(0, num(v.g_cond) - num(v.g_iva)), acc = v.g_amm ? 0 : num(v.g_acc), valore = num(v.g_cond) + acc;
+        if (v.g_gdp && !v.g_amm && valore <= R('gdp_esente')) return { k: 'Imposta di registro', v: fmtE(0), sub: 'Esente', kv: [['Valore', fmtE(valore)]], note: note.concat([{ t: `Cause davanti al giudice di pace fino a ${fmtE(R('gdp_esente'))}: si paga solo il contributo unificato (art. 46 L. 374/1991).`, ok: 1 }]) };
+        if (v.g_concil && !v.g_amm && valore <= R('conciliazione_esente')) return { k: 'Imposta di registro', v: fmtE(0), sub: 'Esente', kv: [['Valore', fmtE(valore)]], note: note.concat([{ t: `Verbali di conciliazione fino a ${fmtE(R('conciliazione_esente'))}: esenti dall’imposta di registro.`, ok: 1 }]) };
+        const ac = v.g_amm ? R('giud_amm_condanna') : R('giud_condanna'), ia = cond * ac / 100, ib = acc * R('giud_accertamento') / 100, prop = ia + ib, fissa = R('fissa'), tot = Math.max(arr(prop), fissa);
+        const righe = [['Condanna', fmtE(cond), fmtP(ac), fmtE(ia), rif(v.g_amm ? (tu ? '8 c. 2' : '8 c. 1-bis') : '8 c. 1 lett. b')]];
+        if (!v.g_amm) righe.push(['Accertamento', fmtE(acc), fmtP(R('giud_accertamento')), fmtE(ib), rif('8 c. 1 lett. c')]);
+        if (num(v.g_iva) > 0) righe.push(['Corrispettivi soggetti a IVA', fmtE(num(v.g_iva)), '—', 'esclusi', rif('8 nota II')]);
+        if (prop < fissa) note.push({ t: prop > 0 ? `L’imposta proporzionale (${fmtE(prop)}) è inferiore al minimo: si applica la misura fissa di ${fmtE(fissa)}.` : `Senza condanne o accertamenti patrimoniali (es. nullità, risoluzione, omologazione) si applica la misura fissa di ${fmtE(fissa)}.` });
+        note.push({ t: 'Per gli atti giudiziari l’imposta è liquidata dall’Agenzia delle Entrate. Le parti sono obbligate in solido.' });
+        note.push({ t: 'Non sono considerati: trasferimenti di immobili disposti dalla sentenza (stesse imposte della compravendita), provvedimenti di separazione e divorzio, esenzioni speciali.' });
+        return { k: 'Imposta di registro', v: fmtE(tot), sub: prop < fissa ? 'Misura fissa' : 'Imposta proporzionale arrotondata all’euro', kv: [['Base imponibile', fmtE(cond + acc)], ['Imposta proporzionale', fmtE(prop)], ['Imposta dovuta', fmtE(tot)]], note,
+          dett: { titolo: 'Calcolo per disposizione', col: [{ l: 'Disposizione' }, { l: 'Importo', n: 1 }, { l: 'Aliquota', n: 1 }, { l: 'Imposta', n: 1 }, { l: 'Norma' }], righe: righe.concat([['Totale', fmtE(cond + acc), '', fmtE(tot), prop < fissa ? 'misura fissa' : 'arrotondato all’euro']]), cls: righe.map(() => '').concat(['tot']) } };
+      }
+      if (v.tipo === 'trasf') {
+        if (v.t_tipo === 'iva') { const f = R('iva_fissa'); note.push({ t: 'Cessione soggetta a IVA: le tre imposte sono fisse. L’IVA (4% «prima casa», 10% o 22%) si paga al venditore e non è calcolata qui.' }); return { k: 'Imposte dovute', v: fmtE(3 * f), sub: 'Registro, ipotecaria e catastale in misura fissa', kv: [['Imposta di registro', fmtE(f)], ['Imposta ipotecaria', fmtE(f)], ['Imposta catastale', fmtE(f)]], note }; }
+        const prezzo = num(v.t_prezzo), abit = v.t_tipo === 'prima' || v.t_tipo === 'abit', pv = abit && v.t_base === 'pv';
+        const aliq = v.t_tipo === 'prima' ? R('trasf_prima_casa') : v.t_tipo === 'agricolo' ? R('trasf_agricoli') : R('trasf_ordinaria');
+        let base = prezzo, kvb = [['Prezzo dichiarato', fmtE(prezzo)]];
+        if (pv) { const ren = num(v.t_rendita), molt = v.t_tipo === 'prima' ? R('pv_prima_casa') : R('pv_altre'); if (!(ren > 0)) return { errore: 'Inserisci la rendita catastale.' }; base = ren * (1 + R('pv_rivalutazione') / 100) * molt; kvb = [['Rendita rivalutata', `${fmtE(ren)} × ${nf(1 + R('pv_rivalutazione') / 100, 2)} = ${fmtE(ren * (1 + R('pv_rivalutazione') / 100))}`], ['Moltiplicatore', nf(molt, 0)], ['Valore catastale', fmtE(base)]]; note.push({ t: 'Prezzo-valore: vale se l’acquirente è una persona fisica che non agisce come impresa e lo chiede al notaio. Nell’atto va comunque indicato il prezzo effettivo.' }); }
+        if (!(base > 0)) return { errore: 'Inserisci il prezzo.' };
+        const reg = Math.max(arr(base * aliq / 100), R('trasf_minimo')), ic = R('ipocat_fissa');
+        if (arr(base * aliq / 100) < R('trasf_minimo')) note.push({ t: `L’imposta calcolata è inferiore al minimo di ${fmtE(R('trasf_minimo'))}.` });
+        if (v.t_tipo === 'prima') note.push({ t: 'Agevolazione «prima casa»: residenza nel comune entro 18 mesi e nessun’altra abitazione acquistata con le agevolazioni (salvo vendita entro due anni).' });
+        return { k: 'Imposte dovute', v: fmtE(reg + 2 * ic), sub: `Registro ${fmtP(aliq)} su ${fmtE(base)}`, kv: kvb.concat([['Imposta di registro', fmtE(reg)], ['Imposta ipotecaria', fmtE(ic)], ['Imposta catastale', fmtE(ic)]]), note: note.concat([{ t: 'Norma: ' + rif('1') + '. L’atto è esente da bollo, tributi speciali catastali e tasse ipotecarie.' }]) };
+      }
+      const can = num(v.l_canone), anni = Math.max(1, Math.round(num(v.l_anni) || 1)); if (!(can > 0)) return { errore: 'Inserisci il canone annuo.' };
+      const aliq = v.l_tipo === 'strum' ? R('loc_strumentale') : v.l_tipo === 'rustico' ? R('loc_rustici') : R('loc_abitativa'), min = R('loc_minimo');
+      note.push({ t: 'Con la cedolare secca l’imposta di registro non è dovuta.' });
+      if (v.l_pag === 'annuo') {
+        const y = Math.max(arr(can * aliq / 100), min), rows = []; for (let k = 1; k <= anni; k++) rows.push([String(k), fmtE(can), fmtP(aliq), fmtE(y)]);
+        if (arr(can * aliq / 100) < min) note.push({ t: `Imposta annua inferiore al minimo: si paga ${fmtE(min)}.` });
+        note.push({ t: 'Il primo anno si paga alla registrazione (entro 30 giorni); gli anni successivi entro 30 giorni dalla scadenza di ciascuna annualità.' });
+        return { k: 'Imposta per il primo anno', v: fmtE(y), sub: `${fmtP(aliq)} del canone annuo · ${rif('5')}`, kv: [['Imposta annua', fmtE(y)], [`Totale in ${anni} anni`, fmtE(y * anni)]], note, dett: { titolo: 'Imposta per annualità', col: [{ l: 'Anno' }, { l: 'Canone', n: 1 }, { l: 'Aliquota', n: 1 }, { l: 'Imposta', n: 1 }], righe: rows.concat([['Totale', fmtE(can * anni), '', fmtE(y * anni)]]), cls: rows.map(() => '').concat(['tot']) } };
+      }
+      const sr = serie('tasso_legale', 'dal', 'tasso'), tl = (sr.filter(x => x.s <= d).pop() || sr[sr.length - 1] || { r: 0 }).r, lordo = can * anni * aliq / 100, rid = Math.min(100, tl / 2 * anni), tot = Math.max(arr(lordo * (1 - rid / 100)), min);
+      note.push({ t: `Pagando per l’intera durata l’imposta si riduce della metà del tasso legale (${fmtP(tl)}) per il numero delle annualità: ${fmtP(rid)}.` });
+      return { k: 'Imposta per l’intera durata', v: fmtE(tot), sub: `${anni} anni · riduzione ${fmtP(rid)}`, kv: [['Canoni dell’intera durata', fmtE(can * anni)], ['Imposta senza riduzione', fmtE(lordo)], ['Riduzione', fmtP(rid) + ' = ' + fmtE(lordo - tot)], ['Imposta dovuta', fmtE(tot)]], note: note.concat([{ t: 'Norma: ' + rif('5') + ', nota I.' }]) };
+    } },
   /* ---------- SUCCESSIONI ---------- */
   { id: 'quote_ereditarie', cat: 'successioni', titolo: 'Quote ereditarie', norma: 'artt. 536 ss. e 565 ss. c.c.', tabelle: [],
     campi: [{ id: 'modo', l: 'Calcolo', tipo: 'seg', opz: [['legittima', 'Successione senza testamento'], ['riserva', 'Quote riservate ai legittimari']], val: 'legittima', larga: 1 },
@@ -723,12 +851,111 @@ const TOOLS = [
       return { k: 'Valore dell’usufrutto', v: fmtE(pp * perc), sub: `Nuda proprietà ${fmtE(pp * (1 - perc))}`, kv: [['Usufrutto', fmtP(perc * 100) + ' = ' + fmtE(pp * perc)], ['Nuda proprietà', fmtP((1 - perc) * 100) + ' = ' + fmtE(pp * (1 - perc))]], note,
         dett: v.tipo === 'vita' ? { titolo: 'Percentuali per età', col: [{ l: 'Età' }, { l: 'Usufrutto', n: 1 }, { l: 'Nuda proprietà', n: 1 }], righe: tab.map(x => [`${x.eta_da}–${x.eta_a}`, fmtP(x.percentuale, 0), fmtP(100 - x.percentuale, 0)]), cls: tab.map(x => x.percentuale / 100 === perc ? 'hl' : '') } : null };
     } },];
+/* ---------- codice fiscale, partita IVA, IBAN, imposta di registro ---------- */
+const preg = k => memo('preg', () => { const m = {}; righe('imposta_registro').forEach(r => m[r.v.voce_id || r.id] = Number(r.v.valore)); return m; })[k];
+const MESI_CF = 'ABCDEHLMPRST', MESI_IT = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const CF_DISPARI = { 0: 1, 1: 0, 2: 5, 3: 7, 4: 9, 5: 13, 6: 15, 7: 17, 8: 19, 9: 21, A: 1, B: 0, C: 5, D: 7, E: 9, F: 13, G: 15, H: 17, I: 19, J: 21, K: 2, L: 4, M: 18, N: 20, O: 11, P: 3, Q: 6, R: 8, S: 12, T: 14, U: 16, V: 10, W: 22, X: 25, Y: 24, Z: 23 };
+const valPari = ch => /\d/.test(ch) ? +ch : ch.charCodeAt(0) - 65;
+function carControlloCF(s15) { let t = 0; for (let i = 0; i < s15.length; i++) t += i % 2 === 0 ? CF_DISPARI[s15[i]] : valPari(s15[i]); return String.fromCharCode(65 + t % 26); }
+const cinIT = s => carControlloCF(s);
+const normNome = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+function lettereCF(s, nome) {
+  const t = normNome(s); if (!t) return '';
+  const cons = t.replace(/[AEIOU]/g, ''), voc = t.replace(/[^AEIOU]/g, '');
+  if (nome && cons.length >= 4) return cons[0] + cons[2] + cons[3];
+  return (cons + voc + 'XXX').slice(0, 3);
+}
+let caricamentoCodici = null;
+function codiciCatastali() {
+  if (S.codici) return S.codici;
+  if (!caricamentoCodici) caricamentoCodici = caricaCodici().then(d => {
+    const extra = righe('codici_catastali').map(r => r.v);
+    const comuni = d.comuni.map(([codice, nome, prov, sop]) => ({ codice, nome, prov, soppresso: !!sop }));
+    const esteri = d.esteri.map(([codice, nome]) => ({ codice, nome, prov: '', estero: true }));
+    extra.forEach(x => { const o = { codice: String(x.codice || '').toUpperCase().trim(), nome: String(x.denominazione || '').trim(), prov: String(x.provincia || '').toUpperCase().trim(), soppresso: x.stato === 'soppresso', estero: x.stato === 'estero' }; if (!o.codice || !o.nome) return; const L = o.estero ? esteri : comuni; const i = L.findIndex(y => y.codice === o.codice); if (i >= 0) L[i] = o; else L.push(o); });
+    const cmp = (a, b) => a.nome.localeCompare(b.nome, 'it');
+    comuni.sort(cmp); esteri.sort(cmp);
+    S.codici = { comuni, esteri, perCodice: new Map(comuni.concat(esteri).map(x => [x.codice, x])), aggiornato: d.aggiornato };
+    const dl = (id, L) => { let el = $(id); if (!el) { el = document.createElement('datalist'); el.id = id; document.body.append(el); } el.innerHTML = L.map(x => `<option value="${esc(etichettaLuogo(x))}"></option>`).join(''); };
+    dl('dl-comuni', comuni); dl('dl-esteri', esteri);
+    if (S.vista && S.vista.tipo === 'tool' && S.valori[S.vista.id]) calcolaTool(TOOL(S.vista.id), S.valori[S.vista.id]);
+  }).catch(err => { caricamentoCodici = null; toast('Elenco dei codici catastali non disponibile: ' + err.message, true); });
+  return null;
+}
+function caricaCodici() {
+  if (window.CODICI_CATASTALI) return Promise.resolve(window.CODICI_CATASTALI);
+  const url = document.body.dataset.codiciCatastali || 'codici-catastali.json';
+  return fetch(url, { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error('risposta ' + r.status); return r.json(); })
+    .catch(() => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'codici-catastali.js'; s.onload = () => window.CODICI_CATASTALI ? ok(window.CODICI_CATASTALI) : ko(new Error('file non valido')); s.onerror = () => ko(new Error('file non trovato')); document.head.append(s); }));
+}
+const etichettaLuogo = x => x.estero ? x.nome : `${x.nome} (${x.prov})${x.soppresso ? ' – soppresso' : ''}`;
+function trovaLuogo(testo, L) {
+  const t = String(testo || '').trim(); if (!t) return { errore: 'Scegli il luogo di nascita dall’elenco.' };
+  const esatto = L.filter(x => etichettaLuogo(x).toLowerCase() === t.toLowerCase()); if (esatto.length) return { r: esatto[0] };
+  const m = t.match(/^(.*?)\s*\(([A-Za-z]{2})\)/), nome = normNome(m ? m[1] : t.replace(/\s+–\s+soppresso$/i, '')), prov = m ? m[2].toUpperCase() : '';
+  const cod = t.toUpperCase().match(/^[A-Z]\d{3}$/); if (cod) { const x = L.find(y => y.codice === cod[0]); if (x) return { r: x }; }
+  let c = L.filter(x => normNome(x.nome) === nome && (!prov || x.prov === prov));
+  if (c.length > 1) { const att = c.filter(x => !x.soppresso); if (att.length === 1) c = att; }
+  if (c.length === 1) return { r: c[0] };
+  if (c.length > 1) return { errore: 'Più luoghi con questo nome: ' + c.map(etichettaLuogo).join('; ') + '. Scegli dall’elenco.' };
+  const simili = L.filter(x => normNome(x.nome).startsWith(nome.slice(0, 4))).slice(0, 5).map(etichettaLuogo);
+  return { errore: `«${t}» non è nell’elenco.` + (simili.length ? ' Forse: ' + simili.join('; ') + '.' : '') };
+}
+const OMO = 'LMNPQRSTUV';
+function decodificaCF(input, C) {
+  const cf = String(input || '').toUpperCase().replace(/\s/g, '');
+  if (!cf) return { errore: 'Inserisci il codice fiscale.' };
+  if (/^\d{11}$/.test(cf)) { const c = controlloPIVA(cf); return { k: 'Codice fiscale numerico', v: c.ok ? 'Formalmente corretto' : 'Non valido', sub: cf, kv: [['Tipo', 'Società, ente o codice provvisorio (11 cifre)'], ['Cifra di controllo', c.cc === null ? '—' : `${cf[10]} (attesa ${c.cc})`]], note: c.msg.map(t => ({ t, ok: c.ok ? 1 : 0 })) }; }
+  if (!/^[A-Z]{6}[0-9LMNPQRSTUV]{2}[ABCDEHLMPRST][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]$/.test(cf)) return { k: 'Esito', v: 'Codice non valido', sub: cf, kv: [['Lunghezza', cf.length + ' caratteri (attesi 16)']], note: [{ t: 'Il formato non corrisponde a quello di un codice fiscale: 6 lettere, 2 cifre, 1 lettera, 2 cifre, 1 lettera, 3 cifre, 1 lettera.' }] };
+  const norm = cf.split('').map((ch, i) => [6, 7, 9, 10, 12, 13, 14].includes(i) && OMO.includes(ch) ? String(OMO.indexOf(ch)) : ch).join(''), omocodia = norm !== cf;
+  const cc = carControlloCF(cf.slice(0, 15)), okCC = cc === cf[15];
+  const yy = +norm.slice(6, 8), mese = MESI_CF.indexOf(norm[8]), g0 = +norm.slice(9, 11), F = g0 > 40, gg = F ? g0 - 40 : g0, annoOra = oggi().getUTCFullYear() % 100;
+  const anni = yy <= annoOra ? [2000 + yy, 1900 + yy] : [1900 + yy];
+  const dataOk = gg >= 1 && gg <= 31 && new Date(Date.UTC(anni[0], mese, gg)).getUTCDate() === gg;
+  const L = C.perCodice.get(norm.slice(11, 15));
+  const note = [];
+  if (!okCC) note.push({ t: `Il carattere di controllo non corrisponde: è ${cf[15]}, dovrebbe essere ${cc}. Probabile errore di battitura.` });
+  if (!dataOk) note.push({ t: 'Il giorno di nascita non è valido.' });
+  if (!L) note.push({ t: `Codice di luogo ${norm.slice(11, 15)} non presente nell’elenco. Si può aggiungere nella tabella «Codici catastali: integrazioni».` });
+  if (omocodia) note.push({ t: 'Codice con omocodia: alcune cifre sono sostituite da lettere, come fa l’Agenzia delle Entrate quando due persone avrebbero lo stesso codice.', ok: 1 });
+  if (anni.length > 1) note.push({ t: `L’anno può essere ${anni[1]} o ${anni[0]}: il codice riporta solo le ultime due cifre.` });
+  const ok = okCC && dataOk;
+  if (ok) note.unshift({ t: 'Codice formalmente corretto. Il controllo non verifica che il codice sia stato davvero attribuito.', ok: 1 });
+  return { k: 'Esito', v: ok ? 'Codice formalmente corretto' : 'Codice non valido', sub: cf,
+    kv: [['Sesso', F ? 'Femmina' : 'Maschio'], ['Data di nascita', dataOk ? anni.slice().reverse().map(a => fS(new Date(Date.UTC(a, mese, gg)))).join(' oppure ') : '—'], ['Luogo di nascita', L ? `${etichettaLuogo(L)}${L.estero ? ' · Stato estero' : ''} · ${L.codice}` : norm.slice(11, 15) + ' (non trovato)'], ['Lettere del cognome', cf.slice(0, 3)], ['Lettere del nome', cf.slice(3, 6)], ['Carattere di controllo', cf[15] + (okCC ? ' corretto' : ` errato (atteso ${cc})`)]], note };
+}
+function controlloPIVA(n) {
+  const msg = []; if (!/^\d{11}$/.test(n)) return { ok: false, cc: null, uff: '', msg: ['La partita IVA italiana è formata da 11 cifre.'] };
+  let s = 0; for (let i = 0; i < 10; i++) { let x = +n[i]; if (i % 2 === 1) { x *= 2; if (x > 9) x -= 9; } s += x; }
+  const cc = (10 - s % 10) % 10, uff = n.slice(7, 10), u = +uff, uffOk = (u >= 1 && u <= 100) || u === 120 || u === 121 || u === 888 || u === 999;
+  if (cc !== +n[10]) msg.push(`L’ultima cifra dovrebbe essere ${cc}: probabile errore di battitura.`);
+  if (/^0{7}/.test(n)) msg.push('Le prime sette cifre (numero progressivo) non possono essere tutte zero.');
+  if (!uffOk) msg.push(`Il codice dell’ufficio (${uff}) non è tra quelli previsti.`);
+  const ok = !msg.length; if (ok) msg.push('Cifra di controllo e codice dell’ufficio corretti.');
+  return { ok, cc, uff: uff + (u === 999 ? ' (attribuita d’ufficio)' : u === 888 ? ' (codice provvisorio)' : u >= 120 ? ' (soggetti non residenti)' : ''), msg };
+}
+const PAESI_IVA = [['IT', 'Italia'], ['AT', 'Austria'], ['BE', 'Belgio'], ['BG', 'Bulgaria'], ['CY', 'Cipro'], ['HR', 'Croazia'], ['DK', 'Danimarca'], ['EE', 'Estonia'], ['FI', 'Finlandia'], ['FR', 'Francia'], ['DE', 'Germania'], ['EL', 'Grecia'], ['IE', 'Irlanda'], ['XI', 'Irlanda del Nord'], ['LV', 'Lettonia'], ['LT', 'Lituania'], ['LU', 'Lussemburgo'], ['MT', 'Malta'], ['NL', 'Paesi Bassi'], ['PL', 'Polonia'], ['PT', 'Portogallo'], ['CZ', 'Repubblica Ceca'], ['RO', 'Romania'], ['SK', 'Slovacchia'], ['SI', 'Slovenia'], ['ES', 'Spagna'], ['SE', 'Svezia'], ['HU', 'Ungheria']];
+function viesBox(paese, n, vr) {
+  const sito = 'https://ec.europa.eu/taxation_customs/vies/#/vat-validation';
+  if (S.modo !== 'server') return `<p class="hint" style="margin-top:10px">Verifica nell’archivio europeo VIES: <a href="${sito}" target="_blank" rel="noopener">apri il sito della Commissione europea</a>. Dalla versione installata sul server la verifica si fa direttamente da qui.</p>`;
+  return `<div style="margin-top:10px"><button class="btn b-info b-sm" type="button" data-vies="${esc(paese)}|${esc(n)}">${svg('i-sync')}${vr ? 'Verifica di nuovo nel VIES' : 'Verifica nell’archivio VIES'}</button></div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-vies]'); if (!b) return;
+  const [paese, n] = b.dataset.vies.split('|'); b.disabled = true; b.lastChild.textContent = 'Verifica in corso…';
+  try { const r = await api('GET', `vies?paese=${encodeURIComponent(paese)}&numero=${encodeURIComponent(n)}`); S.vies[paese + n] = r; }
+  catch (err) { S.vies[paese + n] = { errore: err.message }; }
+  if (S.vista && S.vista.tipo === 'tool') calcolaTool(TOOL(S.vista.id), S.valori[S.vista.id]);
+});
+function mod97(s) { let r = 0; for (const ch of s) { const v = /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55); for (const d of v) r = (r * 10 + +d) % 97; } return r; }
+const IBAN_LUNGHEZZE = { AD: 24, AE: 23, AL: 28, AT: 20, AZ: 28, BA: 20, BE: 16, BG: 22, BH: 22, BR: 29, BY: 28, CH: 21, CR: 22, CY: 28, CZ: 24, DE: 22, DK: 18, DO: 28, EE: 20, EG: 29, ES: 24, FI: 18, FO: 18, FR: 27, GB: 22, GE: 22, GI: 23, GL: 18, GR: 27, GT: 28, HR: 21, HU: 28, IE: 22, IL: 23, IQ: 23, IS: 26, IT: 27, JO: 30, KW: 30, KZ: 20, LB: 28, LC: 32, LI: 21, LT: 20, LU: 20, LV: 21, MC: 27, MD: 24, ME: 22, MK: 19, MR: 27, MT: 31, MU: 30, NL: 18, NO: 15, PK: 24, PL: 28, PS: 29, PT: 25, QA: 29, RO: 24, RS: 22, SA: 24, SC: 31, SE: 24, SI: 19, SK: 24, SM: 27, ST: 25, SV: 28, TL: 23, TN: 24, TR: 26, UA: 29, VA: 22, VG: 24, XK: 20 };
+const NOMI_PAESI = Object.assign(Object.fromEntries(PAESI_IVA), { GR: 'Grecia', CH: 'Svizzera', GB: 'Regno Unito', SM: 'San Marino', VA: 'Città del Vaticano', MC: 'Monaco', NO: 'Norvegia', LI: 'Liechtenstein', IS: 'Islanda', AL: 'Albania', RS: 'Serbia', TR: 'Turchia', UA: 'Ucraina' });
 function scagCiv(v) { if (v.ind) return v.ind; const x = num(v.val); if (!(x > 0)) return null; return SCAG_CIV.find(s => x <= s[0])[1]; }
 const TOOL = id => TOOLS.find(t => t.id === id);
-const META = {"termini": ["ic-termini", "Scadenze in avanti e a ritroso"], "giorni": ["ic-giorni", "Anche liberi e lavorativi"], "impugnazioni": ["ic-impugnazioni", "Civile, amministrativo, tributario"], "interessi": ["ic-interessi", "Anche con acconti"], "moratori": ["ic-moratori", "BCE + 8 punti"], "rivalutazione": ["ic-rivalutazione", "Indice FOI con interessi"], "devalutazione": ["ic-devalutazione", "Valore a un’altra data"], "istat": ["ic-istat", "Canoni e assegni periodici"], "civile": ["ic-civile", "D.M. 55/2014, per fasi"], "stragiudiziale": ["ic-stragiudiziale", "Tabella 25"], "penale": ["ic-penale", "Tabella 15, per fasi"], "fattura": ["ic-fattura", "Diretta e scorporo"], "contributo": ["ic-contributo", "Civile, amministrativo, tributario"], "quote_ereditarie": ["ic-quote", "Legittima e riserva"], "usufrutto": ["ic-usufrutto", "Vitalizio e a termine"]};
+const META = {"termini": ["ic-termini", "Scadenze in avanti e a ritroso"], "giorni": ["ic-giorni", "Anche liberi e lavorativi"], "impugnazioni": ["ic-impugnazioni", "Civile, amministrativo, tributario"], "interessi": ["ic-interessi", "Anche con acconti"], "moratori": ["ic-moratori", "BCE + 8 punti"], "rivalutazione": ["ic-rivalutazione", "Indice FOI con interessi"], "devalutazione": ["ic-devalutazione", "Valore a un’altra data"], "istat": ["ic-istat", "Canoni e assegni periodici"], "civile": ["ic-civile", "D.M. 55/2014, per fasi"], "stragiudiziale": ["ic-stragiudiziale", "Tabella 25"], "penale": ["ic-penale", "Tabella 15, per fasi"], "fattura": ["ic-fattura", "Diretta e scorporo"], "contributo": ["ic-contributo", "Civile, amministrativo, tributario"], "quote_ereditarie": ["ic-quote", "Legittima e riserva"], "usufrutto": ["ic-usufrutto", "Vitalizio e a termine"], "codice_fiscale": ["ic-cf", "Calcolo e decodifica"], "partita_iva": ["ic-piva", "Controllo e archivio VIES"], "iban": ["ic-iban", "Controllo formale, ABI e CAB"], "registro": ["ic-registro", "Sentenze, compravendite, locazioni"]};
 TOOLS.forEach(t => { const m = META[t.id]; if (m) { t.icona = m[0]; t.descr = m[1]; } });
 
-const CATS = MODO === 'gestione' ? [['tabelle', 'Tabelle di riferimento']] : [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi'], ['successioni', 'Successioni']];
+const CATS = MODO === 'gestione' ? [['tabelle', 'Tabelle di riferimento']] : [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi e spese'], ['successioni', 'Successioni'], ['verifiche', 'Codici e verifiche']];
 const ORIG = { automatico: 'Automatico', manuale: 'Corretto a mano', provvisorio: 'Provvisorio', iniziale: 'Dati di default' };
 const etichettaOrigine = r => r ? (ORIG[r.origine] || r.origine) : '';
 const badgeOrigine = r => `<span class="src src-${esc(r.origine)}">${esc(etichettaOrigine(r))}</span>`;
@@ -828,7 +1055,7 @@ function campoHTML(c, v) {
     const on = !!v[c.id + '_on'], spenta = !on || !!dis;
     return `<div class="voce-fisc${spenta ? ' off' : ''}"><label class="check"><input type="checkbox" id="${id}_on"${on ? ' checked' : ''}${dis}> ${L}</label><span class="vf-val"><input type="text" class="cell-in n" id="${id}" inputmode="decimal" value="${esc(v[c.id])}" aria-label="${L} (${esc(c.unita)})"${spenta ? ' disabled' : ''}><span class="vf-u">${esc(c.unita)}</span></span>${c.hint ? `<span class="hint">${esc(c.hint)}</span>` : ''}</div>`;
   }
-  if (c.tipo === 'testo') return wrap(`<input type="text" id="${id}" value="${esc(v[c.id])}"${dis}>`);
+  if (c.tipo === 'testo') return wrap(`<input type="text" id="${id}" value="${esc(v[c.id])}"${c.lista ? ` list="${c.lista}" autocomplete="off"` : ''}${dis}>`);
   if (c.tipo === 'data') return wrap(campoData(`id="${id}"`, v[c.id], dis));
   if (c.tipo === 'select') return wrap(`<select id="${id}"${dis}>${opzioni(c, v).map(([k, l]) => `<option value="${esc(k)}"${String(v[c.id]) === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
   if (c.tipo === 'seg') return wrap(`<div class="seg" role="group" aria-labelledby="${id}-l" id="${id}">${opzioni(c, v).map(([k, l]) => `<button type="button" data-v="${esc(k)}" aria-pressed="${String(v[c.id]) === String(k)}">${esc(l)}</button>`).join('')}</div>`);
@@ -933,7 +1160,7 @@ function calcolaTool(t, v) {
   if (R.errore) { $('risultato').innerHTML = `<p class="errore">${esc(R.errore)}</p>`; $('dettaglio').innerHTML = ''; $('dett-n').textContent = ''; S.ultimo = null; return; }
   $('risultato').innerHTML = `<div class="big-k">${esc(R.k)}</div><div class="big">${esc(R.v)}</div>${R.sub ? `<div class="hint" style="color:var(--gray);margin-top:4px">${esc(R.sub)}</div>` : ''}
     <div class="kv">${(R.kv || []).map(([k, x]) => `<div><span>${esc(k)}</span><b>${esc(x)}</b></div>`).join('')}</div>
-    ${R.note && R.note.length ? `<ul class="note">${R.note.map(n => `<li class="${n.ok ? 'ok' : ''}">${esc(n.t)}</li>`).join('')}</ul>` : ''}`;
+    ${R.note && R.note.length ? `<ul class="note">${R.note.map(n => `<li class="${n.ok ? 'ok' : ''}">${esc(n.t)}</li>`).join('')}</ul>` : ''}${R.extra || ''}`;
   const D = R.dett;
   $('card-dett').hidden = !D;
   if (D) { $('dett-tit').textContent = D.titolo; $('dett-n').textContent = D.righe.length; $('dettaglio').innerHTML = `<table><thead><tr>${D.col.map(c => `<th${c.n ? ' class="n"' : ''}>${esc(c.l)}</th>`).join('')}</tr></thead><tbody>${D.righe.map((r, i) => `<tr class="${(D.cls && D.cls[i]) || ''}">${r.map((x, j) => `<td${D.col[j] && D.col[j].n ? ' class="n"' : ''}>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }
@@ -966,7 +1193,7 @@ function leggiCella(c, el) {
   if (c.tipo === 'gm') { const x = itGm(s); return x || undefined; }
   if (c.tipo === 'int') { const n = parseInt(s, 10); return isFinite(n) ? n : undefined; }
   if (numerica(c)) { const n = num(s); return isFinite(n) ? n : undefined; }
-  return s ? s : undefined;
+  return s ? s : (c.facoltativo ? '' : undefined);
 }
 
 /* componente tabella: usato nella scheda e nella finestra Riferimenti */
@@ -1058,9 +1285,10 @@ function vistaTabella(id) {
   void comp;
 }
 const GRUPPI_TAB = [['Tassi e indici', [['tasso_legale', 'ic-interessi'], ['bce', 'ic-moratori'], ['foi', 'ic-rivalutazione'], ['foi_raccordi', 'ic-raccordo']]],
-  ['Compensi', [['parametri_civili', 'ic-civile'], ['parametri_stragiudiziali', 'ic-stragiudiziale'], ['parametri_penali', 'ic-penale'], ['contributo_unificato', 'ic-contributo'], ['aliquote', 'ic-fattura']]],
+  ['Compensi e spese', [['parametri_civili', 'ic-civile'], ['parametri_stragiudiziali', 'ic-stragiudiziale'], ['parametri_penali', 'ic-penale'], ['contributo_unificato', 'ic-contributo'], ['aliquote', 'ic-fattura'], ['imposta_registro', 'ic-registro']]],
   ['Termini e calendario', [['festivita', 'ic-giorni'], ['sospensione_feriale', 'ic-sole'], ['termini_legge', 'ic-impugnazioni']]],
-  ['Successioni', [['parametri', 'ic-cursori'], ['usufrutto_eta', 'ic-usufrutto']]]];
+  ['Successioni', [['parametri', 'ic-cursori'], ['usufrutto_eta', 'ic-usufrutto']]],
+  ['Codici e verifiche', [['codici_catastali', 'ic-cf']]]];
 function gruppoTab(id) { for (const [g, l] of GRUPPI_TAB) { const x = l.find(y => y[0] === id); if (x) return [g, x[1]]; } return ['Altre tabelle', 'ic-riep']; }
 function vistaPannelli() {
   const ids = Object.keys(S.tab), gruppi = GRUPPI_TAB.map(([g]) => [g, ids.filter(id => gruppoTab(id)[0] === g)]);

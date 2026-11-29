@@ -259,7 +259,7 @@ th{font-size:11.5px}
 .fase-nome{font-size:13.5px;color:var(--strong)}
 
 /* ---- navigazione: pagina iniziale a pannelli e barra dello strumento ---- */
-.home4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
+.home4{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:16px;align-items:start}
 .home4 .card-h{padding:10px 14px}
 .home4 .card-h h2{font-size:16px}
 .home4 .card-h .badge{margin-left:auto}
@@ -283,7 +283,7 @@ th{font-size:11.5px}
 .esporta-ris .btn{padding:3px 7px;font-size:11px}
 .esporta-ris .btn svg{width:12px;height:12px}
 .m-f .esporta-ris{margin-right:auto}
-@media (max-width:1000px){.home4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 /* telefono: nessun pannello affiancato, tutto in colonna */
 @media (max-width:640px){
   .grid2,.home4{display:flex;flex-direction:column;gap:14px}

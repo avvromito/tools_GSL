@@ -173,7 +173,10 @@ public class Archivio {
             if (tipo.equals("perc") || tipo.equals("euro") || tipo.startsWith("num") || tipo.equals("int")) {
                 if (!(x instanceof Number)) throw new IllegalArgumentException("Valore numerico non valido per «" + c.get("l") + "»");
             } else {
-                if (x == null || x.toString().trim().isEmpty()) throw new IllegalArgumentException("Valore mancante per «" + c.get("l") + "»");
+                if (x == null || x.toString().trim().isEmpty()) {
+                    if (Boolean.TRUE.equals(c.get("facoltativo"))) { out.put(k, ""); continue; }
+                    throw new IllegalArgumentException("Valore mancante per «" + c.get("l") + "»");
+                }
                 String t = x.toString().trim();
                 if (tipo.equals("data") && !t.matches("\\d{4}-\\d{2}-\\d{2}")) throw new IllegalArgumentException("Data non valida");
                 if (tipo.equals("mese") && !t.matches("\\d{4}-(0[1-9]|1[0-2])")) throw new IllegalArgumentException("Mese non valido");
