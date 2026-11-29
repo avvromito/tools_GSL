@@ -7,7 +7,8 @@ import javax.servlet.ServletContext;
 /** Impostazioni lette dai context-param di web.xml (tutte facoltative). */
 final class Configurazione {
     final Path cartellaDati;
-    final String datiIniziali, attributoUtente, serieBce, flussoIstat, chiaveIstat, baseIstat;
+    final String datiIniziali, attributoUtente, serieBce, flussoIstat, chiaveIstat, baseIstat, ruoloGestore, attributoGestore;
+    final java.util.Set<String> valoriGestore, utentiGestori;
     final boolean richiediUtente, aggiornamentoAutomatico;
     final int oraAggiornamento, timeoutSecondi;
 
@@ -24,6 +25,18 @@ final class Configurazione {
         flussoIstat = p(ctx, "strumenti.istat.flusso", "169_748_DF_DCSP_FOI1B2025_1");
         chiaveIstat = p(ctx, "strumenti.istat.chiave", "M.IT.101.4.00ST");
         baseIstat = p(ctx, "strumenti.istat.base", "2025");
+        ruoloGestore = p(ctx, "strumenti.gestore.ruolo", "");
+        attributoGestore = p(ctx, "strumenti.gestore.attributo", "");
+        valoriGestore = elenco(p(ctx, "strumenti.gestore.valore", ""));
+        utentiGestori = elenco(p(ctx, "strumenti.gestore.utenti", ""));
+    }
+
+    boolean gestoreConfigurato() { return !ruoloGestore.isEmpty() || !attributoGestore.isEmpty() || !utentiGestori.isEmpty(); }
+
+    private static java.util.Set<String> elenco(String v) {
+        java.util.Set<String> s = new java.util.HashSet<String>();
+        for (String x : v.split(",")) if (!x.trim().isEmpty()) s.add(x.trim().toLowerCase());
+        return s;
     }
 
     private static String p(ServletContext ctx, String nome, String predefinito) {

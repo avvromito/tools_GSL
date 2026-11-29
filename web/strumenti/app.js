@@ -51,6 +51,9 @@ function toast(msg, err) { const t = document.createElement('div'); t.className 
 const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, ultimo: null, vista: null, tabVista: null };
 const API = (document.body.dataset.api || 'api').replace(/\/$/, '');
 const CHIAVE_DEMO = 'strumenti-forensi-demo-v1';
+/* «utente»: strumenti in sola lettura; «gestione»: solo tabelle di riferimento, modificabili dal gestore */
+const MODO = document.body.dataset.modo === 'gestione' ? 'gestione' : 'utente';
+const puoModificare = () => MODO === 'gestione' && S.gestore;
 
 async function api(metodo, percorso, corpo) {
   const r = await fetch(API + '/' + percorso, { method: metodo, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: corpo ? JSON.stringify(corpo) : undefined });
@@ -65,28 +68,55 @@ function salvaDemo(d) { try { localStorage.setItem(CHIAVE_DEMO, JSON.stringify(d
 async function avvia() {
   try {
     const r = await api('GET', 'tabelle');
-    S.tab = r.tabelle; S.utente = r.utente || ''; S.modo = 'server';
+    S.tab = r.tabelle; S.utente = r.utente || ''; S.modo = 'server'; S.gestore = !!r.gestore; S.versione = r.versione;
     try { S.registro = (await api('GET', 'registro?limite=500')).voci || []; } catch (e) { S.registro = []; }
   } catch (e) {
     let r;
     try { r = await fetch(document.body.dataset.datiIniziali || 'dati-iniziali.json').then(x => { if (!x.ok) throw new Error('dati-iniziali.json non trovato'); return x.json(); }); }
     catch (err) { await carica('dati-iniziali.js'); r = window.DATI_INIZIALI; if (!r) throw err; } // pagina aperta dal disco (file://)
-    S.tab = r.tabelle; S.modo = 'demo'; S.utente = 'utente dimostrativo';
-    const d = caricaDemo();
-    d.modifiche.forEach(m => { try { applica(S.tab[m.tab], m.req, m.utente, m.quando); } catch (err) { /* modifica non più applicabile */ } });
-    S.registro = d.registro.slice().reverse();
+    S.iniziali = JSON.stringify(r.tabelle); S.modo = 'demo'; S.utente = MODO === 'gestione' ? 'gestore dimostrativo' : 'utente dimostrativo'; S.gestore = MODO === 'gestione';
+    applicaDemo();
   }
   S.cache = {};
   statoDati();
   costruisciTabs();
   const h = location.hash.slice(1);
-  vai(h || 't-termini');
+  vai(h || (MODO === 'gestione' ? 'riepilogo' : 't-termini'));
+  avviaControlloVersione();
+}
+/* tabelle di default più le modifiche salvate nel browser (modalità dimostrativa) */
+function applicaDemo() {
+  S.tab = JSON.parse(S.iniziali);
+  const d = caricaDemo();
+  d.modifiche.forEach(m => { try { applica(S.tab[m.tab], m.req, m.utente, m.quando); } catch (err) { /* modifica non più applicabile */ } });
+  S.registro = d.registro.slice().reverse();
+}
+/* aggiorna le pagine aperte quando il gestore modifica le tabelle */
+function tabelleAggiornate() {
+  S.cache = {}; ridisegna();
+  const aperta = !$('ov').hidden; if (!aperta) mostra(); else if (rifCtx) disegnaRif();
+  toast('Tabelle di riferimento aggiornate dal gestore');
+}
+async function controllaVersione() {
+  if (S.modo !== 'server') return;
+  try {
+    const r = await api('GET', 'versione'); if (r.versione === S.versione) return;
+    const t = await api('GET', 'tabelle'); S.tab = t.tabelle; S.versione = t.versione;
+    try { S.registro = (await api('GET', 'registro?limite=500')).voci || []; } catch (e) { /* registro non disponibile */ }
+    tabelleAggiornate();
+  } catch (e) { /* riprova al prossimo controllo */ }
+}
+function avviaControlloVersione() {
+  setInterval(controllaVersione, 3 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) controllaVersione(); });
+  window.addEventListener('storage', e => { if (S.modo === 'demo' && e.key === CHIAVE_DEMO) { applicaDemo(); tabelleAggiornate(); } });
 }
 
 function statoDati() {
-  $('stato-dati').innerHTML = S.modo === 'server'
+  const g = MODO === 'gestione' ? (S.gestore ? '<span class="badge bg-p">Gestione tabelle</span>' : '<span class="badge bg-d">Sola lettura: accesso riservato al gestore</span>') : '';
+  $('stato-dati').innerHTML = g + (S.modo === 'server'
     ? `<span class="badge bg-s">Dati del server</span><span>${esc(S.utente)}</span>`
-    : `<span class="badge bg-w">Modalità dimostrativa</span><span>le correzioni restano solo in questo browser</span>`;
+    : `<span class="badge bg-w">Modalità dimostrativa</span><span>${MODO === 'gestione' ? 'le modifiche restano solo in questo browser' : 'tabelle di riferimento di default'}</span>`);
 }
 
 /* --- regole di modifica (identiche a quelle del servizio Java) --- */
@@ -302,6 +332,8 @@ function conPreventivo(R, v) {
   R.doc = { titolo: v.ptit || 'Preventivo', info: [['Cliente', v.pcli], ['Oggetto dell’incarico', v.pogg], ['Data', fS(oggi())]].filter(x => x[1]) };
   return R;
 }
+const LIV = { min: 'minimo', med: 'medio', max: 'massimo', int: 'intermedio' };
+function valoreFase(med, x) { if (!x) return med; if (x.mode === 'min') return med * .5; if (x.mode === 'max') return med * 1.5; if (x.mode === 'int') { const y = num(x.val); return isFinite(y) ? Math.min(med * 1.5, Math.max(med * .5, y)) : med; } return med; }
 const clampP = x => Math.max(-50, Math.min(50, isFinite(num(x)) ? num(x) : 0));
 
 const CU_C1 = new Set(['cognizione', 'monitorio', 'opp_di', 'sfratto', 'finita', 'speciali', 'lavoro', 'previdenza', 'volontaria', 'fam_contenz', 'fam_congiunta', 'ind_gdp']);
@@ -422,7 +454,7 @@ const TOOLS = [
       { id: 'comp', l: 'Competenza', tipo: 'select', larga: 1, opz: () => Object.entries(colOpz('parametri_civili', 'competenza')), val: '110' },
       { id: 'val', l: 'Valore della causa (€)', tipo: 'euro', val: '30.000,00', disab: v => !!v.ind },
       { id: 'ind', l: 'Oppure', tipo: 'select', opz: [['', 'Valore determinato'], ['901', 'Indeterminabile, bassa complessità'], ['902', 'Indeterminabile, media complessità'], ['903', 'Indeterminabile, alta complessità'], ['910', 'Non determinabile']], val: '' },
-      { id: 'fasi', l: 'Fasi svolte e variazione sul valore medio', tipo: 'fasiPerc', opz: v => { const sc = scagCiv(v); return ((civMap()[v.comp + '|' + sc] || []).map(x => [String(x[0]), colOpz('parametri_civili', 'fase')[x[0]] || ('Fase ' + x[0])])); } },
+      { id: 'fasi', l: 'Fasi svolte', tipo: 'fasiLiv', opz: v => { const sc = scagCiv(v); return ((civMap()[v.comp + '|' + sc] || []).map(x => [String(x[0]), colOpz('parametri_civili', 'fase')[x[0]] || ('Fase ' + x[0]), x[1]])); } },
       { id: 'parti', l: 'Parti assistite', tipo: 'int', val: '1', hint: '+30% per soggetto oltre il primo fino a 10, poi +10% fino a 20 (art. 4 c. 2)' },
       { id: 'contro', l: 'Controparti', tipo: 'int', val: '1', hint: 'Stessa maggiorazione quando si assiste una parte contro più soggetti' },
       { id: 'conc', l: 'Conciliazione: +25% sulla fase decisionale (art. 4 c. 6)', tipo: 'check', val: false }].concat(campiParcella, campiPreventivo),
@@ -430,7 +462,7 @@ const TOOLS = [
     calcola(v) {
       const sc = scagCiv(v); if (!sc) return { errore: 'Inserisci il valore della causa o scegli un valore indeterminabile.' };
       const ph = civMap()[v.comp + '|' + sc] || [], FA = colOpz('parametri_civili', 'fase'), lines = []; let base = 0;
-      ph.forEach(([c, med]) => { const x = (v.fasi || {})[String(c)]; if (!x || !x.on) return; const p = clampP(x.p); let y = med * (1 + p / 100); const dec = c === 40 || c === 80; if (v.conc && dec) y *= 1.25; lines.push([`${FA[c] || 'Fase ' + c} (${p > 0 ? '+' : ''}${nf(p, 0)}%${v.conc && dec ? ', +25% conciliazione' : ''})`, y]); base += y; });
+      ph.forEach(([c, med]) => { const x = (v.fasi || {})[String(c)]; if (!x || !x.on) return; let y = valoreFase(med, x); const dec = c === 40 || c === 80; if (v.conc && dec) y *= 1.25; lines.push([`${FA[c] || 'Fase ' + c} (${LIV[x.mode] || 'medio'}${v.conc && dec ? ', +25% conciliazione' : ''})`, y]); base += y; });
       if (!lines.length) return { errore: 'Seleziona almeno una fase.' };
       const pa = partiAum(num(v.parti), .30, .10), pc = partiAum(num(v.contro), .30, .10), b0 = base;
       if (pa > 0) lines.push([`Aumento per più parti assistite (+${Math.round(pa * 100)}%)`, b0 * pa]);
@@ -451,13 +483,13 @@ const TOOLS = [
   { id: 'penale', cat: 'compensi', titolo: 'Compenso penale', norma: 'D.M. 55/2014 tab. 15', tabelle: ['parametri_penali', 'aliquote'],
     campi: [
       { id: 'proc', l: 'Procedimento', tipo: 'select', larga: 1, opz: () => [...penMap().keys()].map(k => [k, k]), val: 'Tribunale monocratico' },
-      { id: 'fasi', l: 'Fasi svolte e variazione sul valore medio', tipo: 'fasiPerc', opz: v => { const m = penMap().get(v.proc) || {}, F = colOpz('parametri_penali', 'fase'); return Object.keys(F).filter(k => m[k]).map(k => [k, F[k]]); } },
+      { id: 'fasi', l: 'Fasi svolte', tipo: 'fasiLiv', opz: v => { const m = penMap().get(v.proc) || {}, F = colOpz('parametri_penali', 'fase'); return Object.keys(F).filter(k => m[k]).map(k => [k, F[k], m[k][0]]); } },
       { id: 'parti', l: 'Assistiti', tipo: 'int', val: '1', hint: '+20% per assistito oltre il primo fino a 10, poi +5% (art. 12 c. 2)' },
       { id: 'gp', l: 'Gratuito patrocinio: riduzione di 1/3 (art. 106-bis D.P.R. 115/2002)', tipo: 'check', val: false }].concat(campiParcella, campiPreventivo),
     filtroRif: v => ({ parametri_penali: v.proc }),
     calcola(v) {
       const m = penMap().get(v.proc) || {}, F = colOpz('parametri_penali', 'fase'), lines = []; let base = 0;
-      Object.keys(F).forEach(f => { const x = (v.fasi || {})[f]; if (!m[f] || !x || !x.on) return; const p = clampP(x.p), y = m[f][0] * (1 + p / 100); lines.push([`${F[f]} (${p > 0 ? '+' : ''}${nf(p, 0)}%)`, y]); base += y; });
+      Object.keys(F).forEach(f => { const x = (v.fasi || {})[f]; if (!m[f] || !x || !x.on) return; const y = valoreFase(m[f][0], x); lines.push([`${F[f]} (${LIV[x.mode] || 'medio'})`, y]); base += y; });
       if (!lines.length) return { errore: 'Seleziona almeno una fase.' };
       const pa = partiAum(num(v.parti), .20, .05); if (pa > 0) { lines.push([`Aumento per più assistiti (+${Math.round(pa * 100)}%)`, base * pa]); base *= 1 + pa; }
       if (v.gp) { lines.push(['Riduzione gratuito patrocinio (−1/3)', -base / 3]); base -= base / 3; }
@@ -670,7 +702,7 @@ const TOOLS = [
     } },];
 function scagCiv(v) { if (v.ind) return v.ind; const x = num(v.val); if (!(x > 0)) return null; return SCAG_CIV.find(s => x <= s[0])[1]; }
 const TOOL = id => TOOLS.find(t => t.id === id);
-const CATS = [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi'], ['successioni', 'Successioni'], ['tabelle', 'Tabelle di riferimento']];
+const CATS = MODO === 'gestione' ? [['tabelle', 'Tabelle di riferimento']] : [['termini', 'Termini'], ['interessi', 'Interessi e rivalutazione'], ['compensi', 'Compensi'], ['successioni', 'Successioni']];
 const ORIG = { automatico: 'Automatico', manuale: 'Corretto a mano', provvisorio: 'Provvisorio', iniziale: 'Dati di default' };
 const etichettaOrigine = r => r ? (ORIG[r.origine] || r.origine) : '';
 const badgeOrigine = r => `<span class="src src-${esc(r.origine)}">${esc(etichettaOrigine(r))}</span>`;
@@ -682,6 +714,8 @@ function costruisciTabs() {
 }
 function aggiornaAvvisi() { const n = Object.keys(S.tab).filter(id => statoTab(id).warn).length; const el = $('cnt-avvisi'); if (el) el.innerHTML = n ? `<span class="badge bg-w">${n}</span>` : ''; }
 function vai(h) {
+  if (MODO === 'gestione' && h.startsWith('t-')) h = 'riepilogo';
+  if (MODO === 'utente' && !(h.startsWith('t-') && TOOL(h.slice(2)))) h = 't-' + TOOLS[0].id;
   if (location.hash.slice(1) !== h) history.replaceState(null, '', '#' + h);
   let cat, pills;
   if (h.startsWith('t-') && TOOL(h.slice(2))) { const t = TOOL(h.slice(2)); cat = t.cat; pills = TOOLS.filter(x => x.cat === cat).map(x => ['t-' + x.id, x.titolo, false]); S.vista = { tipo: 'tool', id: t.id }; }
@@ -721,6 +755,16 @@ function campoHTML(c, v) {
       : `<input class="cell-in${k.tipo === 'euro' ? ' n' : ''}" type="text" data-k="${k.k}" aria-label="${esc(k.l)}" value="${esc(x || '')}"${k.tipo === 'euro' ? ' inputmode="decimal"' : ' style="width:200px"'}>`;
     return `<div class="f larga" data-lista="${c.id}"><span class="lbl">${L}</span><div class="tbl"><table><thead><tr>${c.col.map(k => `<th>${esc(k.l)}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map((r, i) => `<tr>${c.col.map(k => `<td>${cella(k, r[k.k], i)}</td>`).join('')}<td class="n"><button type="button" class="ic" data-lista-del="${c.id}" data-i="${i}" aria-label="Rimuovi la riga">${svg('i-del')}</button></td></tr>`).join('') || `<tr><td colspan="${c.col.length + 1}" class="vuoto">Nessuna riga.</td></tr>`}</tbody></table></div><div><button type="button" class="btn b-light b-sm" data-lista-add="${c.id}">+ Aggiungi riga</button></div></div>`;
   }
+  if (c.tipo === 'fasiLiv') {
+    const o = opzioni(c, v), m = v[c.id] || {};
+    const btn = (k, mode, l, x) => `<button type="button" data-fl-mode="${mode}" data-k="${esc(k)}" aria-pressed="${x.mode === mode}"${x.on ? '' : ' disabled'}>${l}</button>`;
+    return `<div class="f larga" data-fasiliv="${c.id}"><span class="lbl">${L}</span>
+      <div class="fasi-tutte"><span class="hint">Tutte le fasi:</span><button type="button" class="btn b-light b-sm" data-fl-tutte="min">Minimo</button><button type="button" class="btn b-light b-sm" data-fl-tutte="med">Medio</button><button type="button" class="btn b-light b-sm" data-fl-tutte="max">Massimo</button></div>
+      ${o.map(([k, l, med]) => { const x = m[k] || { on: true, mode: 'med', val: med }, val = valoreFase(med, x); return `<div class="fase${x.on ? '' : ' spenta'}" data-fase-k="${esc(k)}">
+        <div class="fase-top"><label class="check"><input type="checkbox" data-fl-on="${esc(k)}"${x.on ? ' checked' : ''}> ${esc(l)}</label><b class="fase-val" data-fl-out="${esc(k)}">${x.on ? fmtE(val) : '—'}</b></div>
+        <div class="fase-ctrl"><div class="seg seg-fase" role="group" aria-label="Valore per ${esc(l)}">${btn(k, 'min', 'Minimo<small>' + fmtE(med * .5) + '</small>', x)}${btn(k, 'med', 'Medio<small>' + fmtE(med) + '</small>', x)}${btn(k, 'int', 'Intermedio<small>a scelta</small>', x)}${btn(k, 'max', 'Massimo<small>' + fmtE(med * 1.5) + '</small>', x)}</div>
+        ${x.mode === 'int' && x.on ? `<div class="fase-int"><input type="range" min="${(med * .5).toFixed(2)}" max="${(med * 1.5).toFixed(2)}" step="1" value="${Number(val).toFixed(2)}" data-fl-range="${esc(k)}" aria-label="Valore intermedio per ${esc(l)}"><input class="cell-in n" data-fl-val="${esc(k)}" inputmode="decimal" value="${esc(nf(val, 2))}" aria-label="Importo per ${esc(l)}"><span class="hint">tra ${fmtE(med * .5)} e ${fmtE(med * 1.5)}</span></div>` : ''}</div></div>`; }).join('') || '<div class="vuoto">Nessuna fase prevista.</div>'}</div>`;
+  }
   if (c.tipo === 'fasiPerc') {
     const o = opzioni(c, v), m = v[c.id] || {};
     return `<div class="f larga" data-fasiperc="${c.id}"><span class="lbl">${L}</span><div class="tbl"><table><thead><tr><th>Fase</th><th class="n">Variazione sul medio (%)</th><th class="n">Rapido</th></tr></thead><tbody>${o.map(([k, l]) => { const x = m[k] || { on: true, p: 0 }; return `<tr><td><label class="check"><input type="checkbox" data-fp-on="${esc(k)}"${x.on ? ' checked' : ''}> ${esc(l)}</label></td><td class="n"><input class="cell-in n" data-fp-p="${esc(k)}" inputmode="decimal" value="${esc(String(x.p).replace('.', ','))}" aria-label="Variazione per ${esc(l)}" style="width:80px"></td><td class="n"><button type="button" class="btn b-link b-sm" data-fp-set="${esc(k)}" data-p="-50">min</button><button type="button" class="btn b-link b-sm" data-fp-set="${esc(k)}" data-p="0">medio</button><button type="button" class="btn b-link b-sm" data-fp-set="${esc(k)}" data-p="50">max</button></td></tr>`; }).join('') || '<tr><td colspan="3" class="vuoto">Nessuna fase prevista.</td></tr>'}</tbody></table></div>
@@ -735,6 +779,7 @@ function campoHTML(c, v) {
 function leggi(t, v) {
   t.campi.forEach(c => {
     const el = $('c-' + c.id);
+    if (c.tipo === 'fasiLiv') { const box = document.querySelector(`[data-fasiliv="${c.id}"]`); if (box) { const m = v[c.id] || {}; box.querySelectorAll('[data-fase-k]').forEach(el => { const k = el.dataset.faseK, x = m[k] || (m[k] = { on: true, mode: 'med', val: 0 }); x.on = el.querySelector('[data-fl-on]').checked; const vi = el.querySelector('[data-fl-val]'); if (vi && x.mode === 'int') { const y = num(vi.value); if (isFinite(y)) x.val = y; } }); v[c.id] = m; } return; }
     if (c.tipo === 'fasiPerc') { const box = document.querySelector(`[data-fasiperc="${c.id}"]`); if (box) { const m = {}; box.querySelectorAll('[data-fp-on]').forEach(i => { const k = i.dataset.fpOn, pi = box.querySelector(`[data-fp-p="${CSS.escape(k)}"]`); m[k] = { on: i.checked, p: pi ? (num(pi.value) || 0) : 0 }; }); v[c.id] = m; } return; }
     if (c.tipo === 'lista') { const box = document.querySelector(`[data-lista="${c.id}"]`); if (box) v[c.id] = [...box.querySelectorAll('tbody tr')].filter(tr => tr.querySelector('[data-k]')).map(tr => { const o = {}; tr.querySelectorAll('[data-k]').forEach(i => { const col = c.col.find(q => q.k === i.dataset.k); o[i.dataset.k] = col && col.tipo === 'data' ? (itIso(i.value) || '') : i.value; }); return o; }); return; }
     if (c.tipo === 'checks') { const box = document.querySelector(`[data-campo="${c.id}"]`); if (box) { const s = new Set(); box.querySelectorAll('input[data-fase]').forEach(i => { if (i.checked) s.add(i.dataset.fase); }); v[c.id] = s; } }
@@ -749,6 +794,7 @@ function disegnaCampi(t, v) {
   t.campi.forEach(c => {
     if (c.tipo === 'checks' && !v[c.id]) v[c.id] = new Set(opzioni(c, v).map(o => o[0]));
     if ((c.tipo === 'select' || c.tipo === 'seg') && typeof c.opz === 'function') { const o = opzioni(c, v); if (o.length && !o.some(q => String(q[0]) === String(v[c.id]))) v[c.id] = o[0][0]; }
+    if (c.tipo === 'fasiLiv') { const m = v[c.id] || {}, nm = {}; opzioni(c, v).forEach(([k, , med]) => { const x = m[k]; nm[k] = x ? Object.assign({}, x, { val: x.mode === 'int' ? Math.min(med * 1.5, Math.max(med * .5, num(x.val) || med)) : med }) : { on: true, mode: 'med', val: med }; }); v[c.id] = nm; }
     if (c.tipo === 'fasiPerc') { const m = v[c.id] || {}, nm = {}; opzioni(c, v).forEach(([k]) => { nm[k] = m[k] || { on: true, p: 0 }; }); v[c.id] = nm; }
   });
   let html = '', grp = [];
@@ -756,6 +802,9 @@ function disegnaCampi(t, v) {
   t.campi.forEach(c => { const h = campoHTML(c, v); if (!h) return; if (c.tipo === 'check') grp.push(h); else { chiudi(); html += h; } });
   chiudi();
   $('campi').innerHTML = html;
+}
+function aggiornaFasi(t, v) {
+  t.campi.filter(c => c.tipo === 'fasiLiv').forEach(c => { const m = v[c.id] || {}; opzioni(c, v).forEach(([k, , med]) => { const o = document.querySelector(`[data-fl-out="${CSS.escape(k)}"]`); if (o && m[k]) o.textContent = m[k].on ? fmtE(valoreFase(med, m[k])) : '—'; }); });
 }
 function vistaTool(t) {
   const v = S.valori[t.id] || (S.valori[t.id] = valoriIniziali(t));
@@ -774,7 +823,7 @@ function vistaTool(t) {
     leggi(t, v);
     if (t.cambio && campoId) t.cambio(campoId, v);
     // ridisegna se cambiano campi dipendenti (etichette, visibilità, fasi, disabilitazioni)
-    const firma = JSON.stringify(t.campi.map(c => [lab(c, v), c.mostra ? c.mostra(v) : 1, c.disab ? c.disab(v) : 0, (c.tipo === 'checks' || c.tipo === 'fasiPerc' || (c.tipo === 'select' && typeof c.opz === 'function')) ? opzioni(c, v).map(o => o[0]) : 0]));
+    const firma = JSON.stringify(t.campi.map(c => [lab(c, v), c.mostra ? c.mostra(v) : 1, c.disab ? c.disab(v) : 0, (c.tipo === 'checks' || c.tipo === 'fasiPerc' || c.tipo === 'fasiLiv' || (c.tipo === 'select' && typeof c.opz === 'function')) ? opzioni(c, v).map(o => o[0]) : 0]));
     if (firma !== campi.dataset.firma || (t.cambio && campoId === 'preset')) {
       t.campi.forEach(c => { if (c.tipo === 'checks') { const o = opzioni(c, v).map(x => x[0]); const prev = JSON.parse(campi.dataset['o' + c.id] || 'null'); if (JSON.stringify(o) !== JSON.stringify(prev)) v[c.id] = new Set(o); campi.dataset['o' + c.id] = JSON.stringify(o); } });
       const att = document.activeElement && document.activeElement.id; disegnaCampi(t, v); campi.dataset.firma = firma; if (att && $(att)) $(att).focus();
@@ -783,9 +832,21 @@ function vistaTool(t) {
   };
   t.campi.forEach(c => { if (c.tipo === 'checks') campi.dataset['o' + c.id] = JSON.stringify(opzioni(c, v).map(x => x[0])); });
   campi.dataset.firma = '';
-  campi.addEventListener('input', e => { const id = (e.target.id || '').replace(/^c-/, ''); if (e.target.type === 'text') { leggi(t, v); calcolaTool(t, v); } else ricalcola(id || null); });
-  campi.addEventListener('change', e => { if (e.target.type !== 'text') return; ricalcola((e.target.id || '').replace(/^c-/, '')); });
+  campi.addEventListener('input', e => {
+    const rg = e.target.dataset && e.target.dataset.flRange;
+    if (rg !== undefined) { const box = e.target.closest('.fase'); box.querySelector('[data-fl-val]').value = nf(+e.target.value, 2); leggi(t, v); calcolaTool(t, v); aggiornaFasi(t, v); return; }
+    if (e.target.dataset && e.target.dataset.flVal !== undefined) { leggi(t, v); calcolaTool(t, v); aggiornaFasi(t, v); return; }
+    const id = (e.target.id || '').replace(/^c-/, ''); if (e.target.type === 'text') { leggi(t, v); calcolaTool(t, v); } else ricalcola(id || null); });
+  campi.addEventListener('change', e => {
+    if (e.target.dataset && (e.target.dataset.flVal !== undefined || e.target.dataset.flOn !== undefined)) { leggi(t, v); disegnaCampi(t, v); calcolaTool(t, v); return; }
+    if (e.target.type !== 'text') return; ricalcola((e.target.id || '').replace(/^c-/, '')); });
   campi.addEventListener('click', e => {
+    const lm = e.target.closest('[data-fl-mode]'), lt = e.target.closest('[data-fl-tutte]');
+    if (lm || lt) { leggi(t, v); const k = (lm || lt).closest('[data-fasiliv]').dataset.fasiliv, m = v[k];
+      if (lt) Object.values(m).forEach(x => { x.mode = lt.dataset.flTutte; });
+      else { const x = m[lm.dataset.k]; x.mode = lm.dataset.flMode; }
+      const att = lm ? lm.dataset.k : null; disegnaCampi(t, v); calcolaTool(t, v);
+      if (att) { const b = campi.querySelector(`[data-fl-mode="${lm.dataset.flMode}"][data-k="${CSS.escape(att)}"]`); if (b) b.focus(); } return; }
     const ft = e.target.closest('[data-fp-tutte]'), fs = e.target.closest('[data-fp-set]');
     if (ft || fs) { leggi(t, v); const box = (ft || fs).closest('[data-fasiperc]'), k = box.dataset.fasiperc; Object.keys(v[k]).forEach(q => { if (ft || q === fs.dataset.fpSet) v[k][q].p = +(ft || fs).dataset[ft ? 'fpTutte' : 'p']; }); disegnaCampi(t, v); calcolaTool(t, v); return; }
     const ad = e.target.closest('[data-lista-add]'), de = e.target.closest('[data-lista-del]');
@@ -855,27 +916,29 @@ function tabellaRif(cont, id, opt) {
   }
   cont._esporta = () => docTabella(id, filtrate());
   function render() {
+    const ro = !puoModificare();
     const t = T(id), s = statoTab(id), rows = filtrate(), vis = rows.slice(0, st.limite), auto = t.aggiornamento === 'automatico';
     const fc = t.filtro ? t.colonne.find(c => c.k === t.filtro) : null;
     const fopts = fc ? (fc.opzioni ? Object.entries(fc.opzioni).filter(([k]) => t.righe.some(r => String(r.v[fc.k]) === k)) : [...new Set(t.righe.map(r => r.v[fc.k]))].map(x => [x, x])) : [];
     const conflitti = t.righe.filter(r => r.conflitto);
     cont.innerHTML = `
       <div class="info"><span><b>Fonte:</b> ${esc(t.fonte)}</span><span class="src src-${auto ? 'automatico' : 'manuale'}">Aggiornamento ${auto ? 'automatico' : 'manuale'}</span>${auto ? '<span class="src src-iniziale">correggibile a mano</span>' : ''}<span><b>Frequenza:</b> ${esc(t.frequenza)}</span>
-        <span class="r">${auto ? `<button class="btn b-ok b-sm" type="button" data-a="sync">${svg('i-sync')}Aggiorna ora</button>` : ''}<button class="btn b-ok b-sm" type="button" data-a="nuovo">+ Nuovo valore</button></span></div>
-      ${s.warn ? `<div class="avviso"><span><b>${esc(s.testo)}.</b> ${conflitti.length ? 'Il valore ufficiale è diverso da una correzione manuale: scegli quale tenere.' : (t.promemoria && id === 'tasso_legale' ? esc(t.promemoria.testo) : (auto ? 'Premi «Aggiorna ora» o correggi a mano il valore.' : 'Inserisci il valore con «+ Nuovo valore».'))}</span></div>` : ''}
+        ${ro ? '' : `<span class="r">${auto ? `<button class="btn b-ok b-sm" type="button" data-a="sync">${svg('i-sync')}Aggiorna ora</button>` : ''}<button class="btn b-ok b-sm" type="button" data-a="nuovo">+ Nuovo valore</button></span>`}</div>
+      ${s.warn && ro ? `<div class="avviso"><span><b>${esc(s.testo)}.</b> Il gestore del software è stato avvisato nell’area di gestione.</span></div>` : ''}
+      ${s.warn && !ro ? `<div class="avviso"><span><b>${esc(s.testo)}.</b> ${conflitti.length ? 'Il valore ufficiale è diverso da una correzione manuale: scegli quale tenere.' : (t.promemoria && id === 'tasso_legale' ? esc(t.promemoria.testo) : (auto ? 'Premi «Aggiorna ora» o correggi a mano il valore.' : 'Inserisci il valore con «+ Nuovo valore».'))}</span></div>` : ''}
       ${(fc || t.righe.length > 30) ? `<div class="filtri">${fc ? `<label>${esc(fc.l)} <select data-a="filtro"><option value="">Tutte</option>${fopts.map(([k, l]) => `<option value="${esc(k)}"${String(k) === st.filtro ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}<label>Cerca <input type="search" data-a="cerca" value="${esc(st.cerca)}" placeholder="valore, nota…"></label><span class="hint" style="color:var(--gray)">${fmtI(rows.length)} righe</span></div>` : ''}
-      <div class="tbl"><table><thead><tr>${t.colonne.map(c => `<th${numerica(c) ? ' class="n"' : ''}>${esc(c.l)}</th>`).join('')}<th>Origine</th><th>Aggiornato il</th><th>Nota</th><th class="n">Azioni</th></tr></thead>
-      <tbody>${st.nuovo ? rigaEdit(t, null) : ''}${vis.map(r => st.edit === r.id ? rigaEdit(t, r) : st.del === r.id ? rigaDel(t, r) : rigaView(t, r)).join('') || (st.nuovo ? '' : `<tr><td colspan="${t.colonne.length + 4}" class="vuoto">Nessuna riga.</td></tr>`)}</tbody></table></div>
+      <div class="tbl"><table><thead><tr>${t.colonne.map(c => `<th${numerica(c) ? ' class="n"' : ''}>${esc(c.l)}</th>`).join('')}<th>Origine</th><th>Aggiornato il</th><th>Nota</th>${ro ? '' : '<th class="n">Azioni</th>'}</tr></thead>
+      <tbody>${st.nuovo ? rigaEdit(t, null) : ''}${vis.map(r => st.edit === r.id ? rigaEdit(t, r) : st.del === r.id ? rigaDel(t, r) : rigaView(t, r)).join('') || (st.nuovo ? '' : `<tr><td colspan="${t.colonne.length + (ro ? 3 : 4)}" class="vuoto">Nessuna riga.</td></tr>`)}</tbody></table></div>
       ${rows.length > st.limite ? `<div class="altri">Mostrate ${fmtI(st.limite)} di ${fmtI(rows.length)} righe <button class="btn b-light b-sm" type="button" data-a="altri">Mostra altre</button></div>` : ''}`;
     const fo = cont.querySelector('[data-a="cerca"]'); if (fo && opt._focusCerca) { fo.focus(); fo.setSelectionRange(fo.value.length, fo.value.length); opt._focusCerca = false; }
     const first = cont.querySelector('tr.editing input, tr.editing select'); if (first && opt._focusEdit) { first.focus(); opt._focusEdit = false; }
   }
   function rigaView(t, r) {
     const c = r.conflitto;
+    const azioni = puoModificare() ? `<td class="n">${c ? `<button class="btn b-ok b-sm" type="button" data-a="accetta" data-id="${esc(r.id)}">Usa ufficiale</button> <button class="btn b-light b-sm" type="button" data-a="mantieni" data-id="${esc(r.id)}">Mantieni</button> ` : ''}<button class="ic" type="button" data-a="edit" data-id="${esc(r.id)}" aria-label="Correggi" title="Correggi">${svg('i-pen')}</button><button class="ic" type="button" data-a="del" data-id="${esc(r.id)}" aria-label="Elimina" title="Elimina">${svg('i-del')}</button></td>` : '';
     return `<tr class="${c || r.origine === 'provvisorio' ? 'flag' : ''}">${t.colonne.map(col => `<td${numerica(col) ? ' class="n"' : ''}>${esc(fmtCella(col, r.v[col.k]))}</td>`).join('')}
-      <td>${badgeOrigine(r)}${c ? `<span class="who">Valore ufficiale del ${esc(fIso(c.data))}: <b>${esc(t.colonne.filter(x => !x.chiave).map(x => fmtCella(x, c.valore[x.k])).join(' · '))}</b></span>` : ''}</td>
-      <td>${esc(fIso(r.data))}<span class="who">${esc(r.utente || '')}</span></td><td class="w">${r.nota ? esc(r.nota) : '<span class="who">—</span>'}</td>
-      <td class="n">${c ? `<button class="btn b-ok b-sm" type="button" data-a="accetta" data-id="${esc(r.id)}">Usa ufficiale</button> <button class="btn b-light b-sm" type="button" data-a="mantieni" data-id="${esc(r.id)}">Mantieni</button> ` : ''}<button class="ic" type="button" data-a="edit" data-id="${esc(r.id)}" aria-label="Correggi" title="Correggi">${svg('i-pen')}</button><button class="ic" type="button" data-a="del" data-id="${esc(r.id)}" aria-label="Elimina" title="Elimina">${svg('i-del')}</button></td></tr>`;
+      <td>${badgeOrigine(r)}${c && puoModificare() ? `<span class="who">Valore ufficiale del ${esc(fIso(c.data))}: <b>${esc(t.colonne.filter(x => !x.chiave).map(x => fmtCella(x, c.valore[x.k])).join(' · '))}</b></span>` : ''}</td>
+      <td>${esc(fIso(r.data))}<span class="who">${esc(r.utente || '')}</span></td><td class="w">${r.nota ? esc(r.nota) : '<span class="who">—</span>'}</td>${azioni}</tr>`;
   }
   function rigaEdit(t, r) {
     const nuovo = !r;
@@ -980,6 +1043,7 @@ function chiudiRif() { $('ov').hidden = true; const b = $('apri-rif'); if (b) b.
 $('m-chiudi').onclick = chiudiRif; $('m-fine').onclick = chiudiRif;
 $('ov').addEventListener('click', e => { if (e.target === $('ov')) chiudiRif(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ov').hidden) chiudiRif(); });
+if (MODO === 'utente') $('m-tutte').hidden = true;
 $('m-tutte').onclick = () => { const id = rifCtx.attiva; chiudiRif(); vai('tab-' + id); };
 
 /* ======================= esportazione ======================= */
@@ -990,6 +1054,7 @@ function docTool() {
     let x = v[c.id];
     if (c.tipo === 'check') x = x ? 'Sì' : 'No';
     else if (CAMPI_PREV.has(c.id)) return null;
+    else if (c.tipo === 'fasiLiv') x = opzioni(c, v).filter(o => x && x[o[0]] && x[o[0]].on).map(o => `${o[1]}: ${LIV[x[o[0]].mode]} ${fmtE(valoreFase(o[2], x[o[0]]))}`).join('; ');
     else if (c.tipo === 'fasiPerc') x = opzioni(c, v).filter(o => x && x[o[0]] && x[o[0]].on).map(o => `${o[1]} (${x[o[0]].p > 0 ? '+' : ''}${nf(x[o[0]].p, 0)}%)`).join(', ');
     else if (c.tipo === 'lista') x = (x || []).map(r => c.col.map(k => k.tipo === 'data' ? fIso(r[k.k]) : k.opz ? ((k.opz.find(o => o[0] === r[k.k]) || [0, r[k.k]])[1]) : (r[k.k] || '')).filter(Boolean).join(' ')).join('; ');
     else if (c.tipo === 'checks') x = opzioni(c, v).filter(o => x && x.has(o[0])).map(o => o[1]).join(', ');

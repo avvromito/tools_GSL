@@ -32,6 +32,7 @@ public class Avvio implements ServletContextListener {
             ctx.setAttribute(AGGIORNATORE, agg);
             ctx.setAttribute(CONFIG, cfg);
             LOG.info("Strumenti forensi: archivio in " + cfg.cartellaDati);
+            if (!cfg.gestoreConfigurato()) LOG.warning("Strumenti forensi: nessun gestore configurato (strumenti.gestore.*): le tabelle sono in sola lettura per tutti");
             if (cfg.aggiornamentoAutomatico) {
                 pianificatore = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "strumenti-forensi-aggiornamento"); t.setDaemon(true); return t; });
                 pianificatore.schedule(agg::aggiornaTutto, 5, TimeUnit.MINUTES);

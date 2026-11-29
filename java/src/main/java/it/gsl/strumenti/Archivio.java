@@ -33,6 +33,7 @@ public class Archivio {
 
     private final Path cartella, fileTabelle, fileRegistro, cartellaBackup;
     private Map<String, Object> dati;
+    private long versione = System.currentTimeMillis();
 
     public Archivio(Path cartella, InputStream datiIniziali) throws IOException {
         this.cartella = cartella;
@@ -97,6 +98,8 @@ public class Archivio {
     }
 
     public Path cartella() { return cartella; }
+    /** Cambia a ogni salvataggio: le pagine aperte lo confrontano per sapere se ricaricare le tabelle. */
+    public synchronized long versione() { return versione; }
     public synchronized Map<String, Object> tabelle() { return (Map<String, Object>) dati.get("tabelle"); }
     public synchronized Map<String, Object> tabella(String id) { return (Map<String, Object>) tabelle().get(id); }
     public synchronized String tabelleJson() { return Json.scrivi(tabelle()); }
@@ -266,6 +269,7 @@ public class Archivio {
     /* ---------------- salvataggio ---------------- */
 
     private void salva() throws IOException {
+        versione = Math.max(versione + 1, System.currentTimeMillis());
         String oggi = new SimpleDateFormat("yyyyMMdd").format(new Date());
         Path bk = cartellaBackup.resolve("tabelle-" + oggi + ".json");
         if (Files.exists(fileTabelle) && !Files.exists(bk)) { Files.copy(fileTabelle, bk); potaBackup(); }

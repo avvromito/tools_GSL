@@ -2,7 +2,12 @@
 
 Pagina con 15 calcolatori per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
 
-Ogni strumento ha il pulsante **Riferimenti**, che apre una finestra per correggere le sole tabelle usate da quello strumento. La scheda **Tabelle di riferimento** raccoglie tutte le tabelle, con stato, registro delle modifiche ed esportazione in PDF, DOCX e XLSX.
+Ci sono due pagine:
+
+- **`strumenti/index.html`** è per tutti gli utenti. Contiene i calcolatori; le tabelle di riferimento si consultano dal pulsante **Riferimenti**, in sola lettura.
+- **`strumenti/gestione.html`** è per il **gestore** del software. Contiene le tabelle di riferimento modificabili, con stato, avvisi, registro delle modifiche ed esportazione in PDF, DOCX e XLSX.
+
+Quando il gestore modifica una tabella, le pagine degli utenti già aperte si aggiornano da sole: controllano ogni 3 minuti e quando si torna sulla scheda del browser.
 
 | Categoria | Strumenti |
 |---|---|
@@ -28,10 +33,15 @@ anteprime/                bozze grafiche discusse durante la progettazione
 
 ## Provare la pagina sul proprio computer
 
-Si può provare senza server: basta aprire `web/strumenti/index.html` con un doppio clic (Chrome, Edge o Firefox). La pagina lavora in **modalità dimostrativa**:
+Si può provare senza server, aprendo con un doppio clic (Chrome, Edge o Firefox):
+
+- `web/strumenti/index.html`: la pagina degli utenti, con le tabelle in sola lettura;
+- `web/strumenti/gestione.html`: la pagina del gestore, con le tabelle modificabili.
+
+Senza server la pagina lavora in **modalità dimostrativa**:
 
 - usa le tabelle di `dati-iniziali.js`, una copia di `dati-iniziali.json` leggibile anche da file;
-- conserva le correzioni solo in quel browser;
+- conserva le modifiche del gestore solo in quel browser. Con le due pagine aperte nello stesso browser, la pagina degli utenti si aggiorna appena il gestore salva;
 - non fa aggiornamenti automatici.
 
 Se si modifica `dati-iniziali.json`, va rigenerato anche `dati-iniziali.js`, che contiene lo stesso JSON preceduto da `window.DATI_INIZIALI = `.
@@ -43,7 +53,14 @@ Se si modifica `dati-iniziali.json`, va rigenerato anche `dati-iniziali.js`, che
 3. Aggiungere a `WEB-INF/web.xml` i blocchi di `java/web.xml.esempio`: listener, servlet su `/strumenti/api/*` ed eventuali parametri.
 4. **Utente collegato.** Indicare in `strumenti.attributoUtente` dove il software tiene il nome dell'utente in sessione, per esempio `utente.username`. È il nome che finisce nel registro delle modifiche. Se il software usa l'autenticazione del container basta lasciarlo vuoto.
 5. Riavviare l'applicazione. Nel log di Tomcat deve comparire `Strumenti forensi: archivio in …`.
-6. Aggiungere al menù del software una voce che apra `/webapp/strumenti/`.
+6. **Gestore.** Indicare chi può modificare le tabelle con uno dei parametri `strumenti.gestore.*` (vedi `java/web.xml.esempio`):
+   - un ruolo di Tomcat;
+   - un attributo della sessione con i valori ammessi;
+   - un elenco di nomi utente.
+
+   Se nessuno è impostato, le tabelle restano in sola lettura per tutti e il log di Tomcat lo segnala. I servizi di modifica rispondono **403** a chi non è gestore, anche se chiamati direttamente.
+7. Aggiungere al menù del software una voce **per tutti** che apra `/webapp/strumenti/`.
+8. Aggiungere al **solo menù di amministrazione** una voce «Tabelle di riferimento» che apra `/webapp/strumenti/gestione.html`, e proteggere quella pagina con il controllo di accesso del software.
    - Se la pagina è dentro un `<iframe>` con l'attributo `sandbox`, servono almeno `allow-scripts allow-same-origin allow-downloads`, altrimenti le esportazioni non partono.
    - La pagina e i servizi devono essere protetti dallo stesso controllo di accesso del resto del software, per esempio dal filtro di login.
 
@@ -104,10 +121,11 @@ Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio
 
 | Metodo e percorso | Uso |
 |---|---|
-| `GET tabelle` | Tutte le tabelle e il nome dell'utente |
+| `GET tabelle` | Tutte le tabelle, il nome dell'utente, se è gestore e il numero di versione |
+| `GET versione` | Numero di versione delle tabelle: cambia a ogni modifica |
 | `GET registro?tabella=&limite=` | Voci del registro, dalla più recente |
-| `POST tabelle/{id}/righe` | `{azione: modifica, nuova, elimina, accetta o mantieni, id, v, nota}` |
-| `POST aggiorna/{id}` | Aggiornamento immediato di `bce` o `foi` |
+| `POST tabelle/{id}/righe` (solo gestore) | `{azione: modifica, nuova, elimina, accetta o mantieni, id, v, nota}` |
+| `POST aggiorna/{id}` (solo gestore) | Aggiornamento immediato di `bce` o `foi` |
 
 Le richieste `POST` devono avere `Content-Type: application/json` e provenire dalla stessa origine della pagina.
 

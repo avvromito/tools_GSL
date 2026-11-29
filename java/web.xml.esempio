@@ -3,6 +3,7 @@
   Copiare inoltre:
     - java/dist/strumenti-forensi-1.0.0.jar  in  WEB-INF/lib/
     - la cartella web/strumenti/            nella radice dell'applicazione (→ /webapp/strumenti/)
+    - collegare /webapp/strumenti/gestione.html solo al menù del gestore e proteggerla con il controllo di accesso del software
 -->
 
 <!-- Impostazioni: tutte facoltative, i valori indicati sono quelli predefiniti -->
@@ -32,6 +33,29 @@
 <context-param>
   <param-name>strumenti.oraAggiornamento</param-name>
   <param-value>6</param-value>
+</context-param>
+
+<!-- GESTORE: chi può modificare le tabelle di riferimento dalla pagina strumenti/gestione.html.
+     Indicare almeno uno dei tre modi; se nessuno è impostato, le tabelle restano in sola lettura per tutti. -->
+<context-param>
+  <!-- 1) Ruolo del container (request.isUserInRole), per esempio: gestore -->
+  <param-name>strumenti.gestore.ruolo</param-name>
+  <param-value></param-value>
+</context-param>
+<context-param>
+  <!-- 2) Attributo di sessione, anche «oggetto.proprieta» (es. utente.ruolo), e valori ammessi separati da virgola (es. ADMIN,GESTORE).
+       Senza valori, basta che l'attributo valga true, 1 o sì. -->
+  <param-name>strumenti.gestore.attributo</param-name>
+  <param-value></param-value>
+</context-param>
+<context-param>
+  <param-name>strumenti.gestore.valore</param-name>
+  <param-value></param-value>
+</context-param>
+<context-param>
+  <!-- 3) Elenco di nomi utente separati da virgola (quelli registrati nel registro modifiche) -->
+  <param-name>strumenti.gestore.utenti</param-name>
+  <param-value></param-value>
 </context-param>
 
 <listener>

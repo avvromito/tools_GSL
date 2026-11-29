@@ -37,8 +37,11 @@ public class StrumentiServlet extends HttpServlet {
             if (p.equals("tabelle")) {
                 String utente = utente(req);
                 if (utente == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto: accedi al software e riprova"); return; }
-                StringBuilder b = new StringBuilder("{\"utente\":").append(Json.scrivi(utente == null ? "" : utente)).append(",\"tabelle\":").append(a.tabelleJson()).append('}');
+                StringBuilder b = new StringBuilder("{\"utente\":").append(Json.scrivi(utente == null ? "" : utente)).append(",\"gestore\":").append(gestore(req)).append(",\"versione\":").append(a.versione()).append(",\"tabelle\":").append(a.tabelleJson()).append('}');
                 invia(res, 200, b.toString());
+            } else if (p.equals("versione")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                invia(res, 200, "{\"versione\":" + a.versione() + "}");
             } else if (p.equals("registro")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 int limite = 200;
@@ -67,6 +70,7 @@ public class StrumentiServlet extends HttpServlet {
                 if (cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto: le modifiche richiedono l'accesso al software"); return; }
                 utente = "utente sconosciuto";
             }
+            if (!gestore(req)) { errore(res, 403, "Solo il gestore del software può modificare le tabelle di riferimento"); return; }
             String[] p = percorso(req).split("/");
             if (p.length == 3 && p[0].equals("tabelle") && p[2].equals("righe")) {
                 Map<String, Object> corpo = Json.oggetto(leggiCorpo(req));
@@ -122,6 +126,26 @@ public class StrumentiServlet extends HttpServlet {
         if (req.getRemoteUser() != null) return req.getRemoteUser();
         if (req.getUserPrincipal() != null) return req.getUserPrincipal().getName();
         return null;
+    }
+
+    /** Il gestore si riconosce dal ruolo del container, da un attributo di sessione o da un elenco di nomi utente. */
+    boolean gestore(HttpServletRequest req) {
+        Configurazione c = cfg();
+        if (!c.ruoloGestore.isEmpty() && req.isUserInRole(c.ruoloGestore)) return true;
+        if (!c.attributoGestore.isEmpty()) {
+            HttpSession s = req.getSession(false);
+            if (s != null) {
+                String[] parti = c.attributoGestore.split("\\.");
+                Object o = s.getAttribute(parti[0]);
+                for (int k = 1; k < parti.length && o != null; k++) o = proprieta(o, parti[k]);
+                if (o != null) {
+                    String x = o.toString().trim().toLowerCase();
+                    if (c.valoriGestore.isEmpty() ? (x.equals("true") || x.equals("1") || x.equals("si") || x.equals("sì")) : c.valoriGestore.contains(x)) return true;
+                }
+            }
+        }
+        String u = utente(req);
+        return u != null && c.utentiGestori.contains(u.trim().toLowerCase());
     }
 
     @SuppressWarnings("rawtypes")

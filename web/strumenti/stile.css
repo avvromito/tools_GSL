@@ -159,3 +159,23 @@ tr.editing td{background:var(--edit)}
 .data-it .cal svg{width:15px;height:15px;fill:var(--white)}
 .data-it .cal-nat{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
 .f .data-it input[type=text].err,.data-it input.err{border-left-color:var(--danger)}
+
+/* vista strumento: più spazio ai dati, risultato più stretto */
+.grid2{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+
+/* fasi del compenso: minimo, medio, intermedio, massimo */
+.fasi-tutte{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fase{border:1px solid var(--line);border-radius:.35rem;padding:10px 12px;display:grid;gap:8px;min-width:0}
+.fase.spenta{background:var(--bg)}
+.fase.spenta .seg-fase{opacity:.45}
+.fase-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.fase-val{font-size:16px;color:var(--strong);font-variant-numeric:tabular-nums}
+.seg-fase{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-left-width:1px}
+.seg-fase button{padding:6px 4px;font-size:13.5px;line-height:1.25;border-left:1px solid var(--line2);min-width:0}
+.seg-fase button:first-child{border-left:0}
+.seg-fase button small{display:block;font-size:11.5px;font-weight:600;opacity:.8;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.seg-fase button:disabled{cursor:not-allowed}
+.fase-int{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.fase-int input[type=range]{flex:1 1 180px;min-width:0;accent-color:var(--primary)}
+.fase-int .cell-in{width:120px}
+@media (max-width:1000px){.grid2{grid-template-columns:minmax(0,1fr)}}
