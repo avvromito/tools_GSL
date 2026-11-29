@@ -279,11 +279,6 @@ th{font-size:11.5px}
 .btn-back:hover{background:#eef2fd}
 .briciole{font-size:13px;color:var(--gray)}
 .briciole b{color:var(--strong)}
-.stessa{display:flex;flex-wrap:wrap;gap:6px}
-.stessa button{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 8px;border-radius:10rem;border:1px solid var(--line);background:var(--white);color:var(--dark);font-weight:700;font-size:13px;cursor:pointer}
-.stessa button svg{width:17px;height:17px;fill:none;color:var(--primary);flex:none}
-.stessa button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--white)}
-.stessa button[aria-pressed="true"] svg{color:var(--white)}
 .esporta-ris{display:inline-flex;gap:4px;flex-wrap:wrap}
 .esporta-ris .btn{padding:3px 7px;font-size:11px}
 .esporta-ris .btn svg{width:12px;height:12px}

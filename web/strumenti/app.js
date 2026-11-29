@@ -752,8 +752,7 @@ function vai(h) {
     else {
       const t = TOOL(h.slice(2)); S.vista = { tipo: 'tool', id: t.id }; pl.hidden = false;
       const cl = (CATS.find(c => c[0] === t.cat) || [, ''])[1];
-      pl.innerHTML = `<div class="percorso"><button type="button" class="btn-back" data-h="home">‹ Strumenti</button><span class="briciole">${esc(cl)} › <b>${esc(t.titolo)}</b></span></div>
-        <div class="stessa">${TOOLS.filter(x => x.cat === t.cat).map(x => `<button type="button" data-h="t-${x.id}" aria-pressed="${x.id === t.id}">${svg(x.icona || 'i-calc')}<span>${esc(x.titolo)}</span></button>`).join('')}</div>`;
+      pl.innerHTML = `<div class="percorso"><button type="button" class="btn-back" data-h="home">‹ Strumenti</button><span class="briciole">${esc(cl)} › <b>${esc(t.titolo)}</b></span></div>`;
     }
     pl.onclick = e => { const b = e.target.closest('[data-h]'); if (b) { vai(b.dataset.h); window.scrollTo(0, 0); } };
     mostra(); return;
