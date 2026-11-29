@@ -5,7 +5,7 @@ Pagina con 15 calcolatori per lo studio legale. Si integra nel software GSL, che
 Ci sono due pagine:
 
 - **`strumenti/index.html`** è per tutti gli utenti. Si apre su una pagina iniziale con quattro pannelli, uno per categoria, e un'icona per ogni strumento. Dentro lo strumento c'è il pulsante «‹ Strumenti» per tornare alla pagina iniziale. I pulsanti PDF, DOCX e XLSX stanno nella finestra **Risultato**. Le tabelle di riferimento si consultano dal pulsante **Riferimenti**, in sola lettura, e si esportano dalla finestra che si apre. Sul telefono pannelli e finestre sono sempre uno sotto l'altro.
-- **`strumenti/gestione.html`** è per il **gestore** del software. Contiene le tabelle di riferimento modificabili, con stato, avvisi e registro delle modifiche. I pulsanti PDF, DOCX e XLSX stanno nella barra di ogni tabella, del riepilogo e del registro.
+- **`strumenti/gestione.html`** è per il **gestore** del software. Si apre su quattro pannelli per argomento (Tassi e indici, Compensi, Termini e calendario, Successioni). Ogni tabella ha la sua icona, il tipo e la data dell'ultimo aggiornamento e l'avviso se qualcosa va verificato. Dentro la tabella c'è «‹ Tabelle» per tornare. Dai pulsanti in alto si aprono il registro delle modifiche e il riepilogo dettagliato. I pulsanti PDF, DOCX e XLSX stanno nella barra di ogni tabella, del riepilogo e del registro.
 
 Quando il gestore modifica una tabella, le pagine degli utenti già aperte si aggiornano da sole: controllano ogni 3 minuti e quando si torna sulla scheda del browser.
 

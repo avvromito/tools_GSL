@@ -735,7 +735,7 @@ const badgeOrigine = r => `<span class="src src-${esc(r.origine)}">${esc(etichet
 
 /* ======================= navigazione ======================= */
 function costruisciTabs() {
-  if (MODO === 'utente') { $('tabs').hidden = true; return; }
+  $('tabs').hidden = true; return;
   $('tabs').innerHTML = CATS.map(([k, l]) => `<button type="button" role="tab" data-cat="${k}" aria-selected="false">${l}${k === 'tabelle' ? '<span class="cnt" id="cnt-avvisi"></span>' : ''}</button>`).join('');
   $('tabs').onclick = e => { const b = e.target.closest('[data-cat]'); if (!b) return; vai('riepilogo'); };
 }
@@ -757,12 +757,17 @@ function vai(h) {
     pl.onclick = e => { const b = e.target.closest('[data-h]'); if (b) { vai(b.dataset.h); window.scrollTo(0, 0); } };
     mostra(); return;
   }
-  if (h !== 'riepilogo' && h !== 'registro' && !(h.startsWith('tab-') && T(h.slice(4)))) h = 'riepilogo';
-  const pills = [['riepilogo', 'Riepilogo', false]].concat(Object.keys(S.tab).map(id => ['tab-' + id, T(id).titolo, statoTab(id).warn])).concat([['registro', 'Registro modifiche', false]]);
-  S.vista = h === 'riepilogo' ? { tipo: 'riepilogo' } : h === 'registro' ? { tipo: 'registro' } : { tipo: 'tabella', id: h.slice(4) };
-  document.querySelectorAll('#tabs [data-cat]').forEach(b => b.setAttribute('aria-selected', 'true'));
-  pl.innerHTML = pills.map(([k, l, w]) => `<button type="button" data-h="${k}" aria-pressed="${k === h}">${esc(l)}${w ? '<span class="warn" title="Da verificare"></span>' : ''}</button>`).join('');
-  pl.onclick = e => { const b = e.target.closest('[data-h]'); if (b) vai(b.dataset.h); };
+  if (h !== 'riepilogo' && h !== 'registro' && h !== 'elenco' && !(h.startsWith('tab-') && T(h.slice(4)))) h = 'riepilogo';
+  S.vista = h === 'riepilogo' ? { tipo: 'pannelli' } : h === 'elenco' ? { tipo: 'riepilogo' } : h === 'registro' ? { tipo: 'registro' } : { tipo: 'tabella', id: h.slice(4) };
+  pl.className = 'nav-tool';
+  if (h === 'riepilogo') { pl.innerHTML = ''; pl.hidden = true; }
+  else {
+    pl.hidden = false;
+    const id = h.startsWith('tab-') ? h.slice(4) : null;
+    const dove = id ? `${esc(gruppoTab(id)[0])} › <b>${esc(T(id).titolo)}</b>` : `<b>${h === 'registro' ? 'Registro modifiche' : 'Riepilogo dettagliato'}</b>`;
+    pl.innerHTML = `<div class="percorso"><button type="button" class="btn-back" data-h="riepilogo">‹ Tabelle</button><span class="briciole">${dove}</span></div>`;
+  }
+  pl.onclick = e => { const b = e.target.closest('[data-h]'); if (b) { vai(b.dataset.h); window.scrollTo(0, 0); } };
   aggiornaAvvisi();
   mostra();
 }
@@ -775,11 +780,12 @@ function mostra() {
   const v = S.vista; S.ultimo = null;
   if (v.tipo === 'home') vistaHome();
   else if (v.tipo === 'tool') vistaTool(TOOL(v.id));
+  else if (v.tipo === 'pannelli') vistaPannelli();
   else if (v.tipo === 'riepilogo') vistaRiepilogo();
   else if (v.tipo === 'registro') vistaRegistro();
   else vistaTabella(v.id);
 }
-function ridisegna() { aggiornaAvvisi(); document.querySelectorAll('#pills [data-h^="tab-"]').forEach(b => { const w = statoTab(b.dataset.h.slice(4)).warn; const has = b.querySelector('.warn'); if (w && !has) b.insertAdjacentHTML('beforeend', '<span class="warn" title="Da verificare"></span>'); if (!w && has) has.remove(); }); }
+function ridisegna() { aggiornaAvvisi(); if (S.vista && S.vista.tipo === 'pannelli') vistaPannelli(); document.querySelectorAll('#pills [data-h^="tab-"]').forEach(b => { const w = statoTab(b.dataset.h.slice(4)).warn; const has = b.querySelector('.warn'); if (w && !has) b.insertAdjacentHTML('beforeend', '<span class="warn" title="Da verificare"></span>'); if (!w && has) has.remove(); }); }
 
 /* ======================= vista strumento ======================= */
 function valoriIniziali(t) { const v = {}; t.campi.forEach(c => { v[c.id] = c.tipo === 'checks' ? null : (typeof c.val === 'function' ? c.val() : c.val); if (c.tipo === 'onval' || c.tipo === 'onsel') v[c.id + '_on'] = !!c.on; }); return v; }
@@ -1051,9 +1057,24 @@ function vistaTabella(id) {
   S.esportaVista = () => $('tab-corpo')._esporta();
   void comp;
 }
+const GRUPPI_TAB = [['Tassi e indici', [['tasso_legale', 'ic-interessi'], ['bce', 'ic-moratori'], ['foi', 'ic-rivalutazione'], ['foi_raccordi', 'ic-raccordo']]],
+  ['Compensi', [['parametri_civili', 'ic-civile'], ['parametri_stragiudiziali', 'ic-stragiudiziale'], ['parametri_penali', 'ic-penale'], ['contributo_unificato', 'ic-contributo'], ['aliquote', 'ic-fattura']]],
+  ['Termini e calendario', [['festivita', 'ic-giorni'], ['sospensione_feriale', 'ic-sole'], ['termini_legge', 'ic-impugnazioni']]],
+  ['Successioni', [['parametri', 'ic-cursori'], ['usufrutto_eta', 'ic-usufrutto']]]];
+function gruppoTab(id) { for (const [g, l] of GRUPPI_TAB) { const x = l.find(y => y[0] === id); if (x) return [g, x[1]]; } return ['Altre tabelle', 'ic-riep']; }
+function vistaPannelli() {
+  const ids = Object.keys(S.tab), gruppi = GRUPPI_TAB.map(([g]) => [g, ids.filter(id => gruppoTab(id)[0] === g)]);
+  const altre = ids.filter(id => gruppoTab(id)[0] === 'Altre tabelle'); if (altre.length) gruppi.push(['Altre tabelle', altre]);
+  const nw = ids.filter(i => statoTab(i).warn).length;
+  $('vista').innerHTML = `<div class="barra-home"><button class="btn b-light b-sm" type="button" data-h="registro">${svg('ic-reg')}Registro modifiche</button><button class="btn b-light b-sm" type="button" data-h="elenco">${svg('ic-riep')}Riepilogo dettagliato</button>${nw ? `<span class="badge bg-w">${nw} da verificare</span>` : '<span class="badge bg-s">Tutte aggiornate</span>'}</div>
+  <div class="home4">${gruppi.filter(g => g[1].length).map(([g, l]) => `<section class="card"><div class="card-h"><h2>${esc(g)}</h2><span class="badge bg-i">${l.length}</span></div>
+    <ul class="tl">${l.map(id => { const t = T(id), u = ultimoAgg(id), s = statoTab(id); return `<li><a href="#tab-${id}"><span class="ico">${svg(gruppoTab(id)[1])}</span><span class="tx">${esc(t.titolo)}<small>${t.aggiornamento === 'automatico' ? 'Automatico' : 'Manuale'}${u ? ' · agg. ' + esc(fIso(u.data)) : ''}</small>${s.warn ? `<small class="avv">${esc(s.testo)}</small>` : ''}</span>${s.warn ? '<span class="badge bg-w" title="Da verificare">!</span>' : ''}<span class="go" aria-hidden="true">›</span></a></li>`; }).join('')}</ul></section>`).join('')}</div>`;
+  $('vista').querySelectorAll('[data-h]').forEach(b => b.onclick = () => vai(b.dataset.h));
+  S.esportaVista = docRiepilogo;
+}
 function vistaRiepilogo() {
   const ids = Object.keys(S.tab);
-  $('vista').innerHTML = `<section class="card"><div class="card-h"><h2>${svg('i-db')}Riepilogo tabelle <span class="badge bg-i">${ids.length}</span></h2>${ids.some(i => statoTab(i).warn) ? `<span class="badge bg-w">${ids.filter(i => statoTab(i).warn).length} da verificare</span>` : ''}<span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div>
+  $('vista').innerHTML = `<section class="card"><div class="card-h"><h2>${svg('i-db')}Riepilogo dettagliato <span class="badge bg-i">${ids.length}</span></h2>${ids.some(i => statoTab(i).warn) ? `<span class="badge bg-w">${ids.filter(i => statoTab(i).warn).length} da verificare</span>` : ''}<span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div>
     <div class="tbl"><table><thead><tr><th>Tabella</th><th>Come si aggiorna</th><th>Fonte e frequenza</th><th>Ultimo aggiornamento</th><th>Stato</th><th>Usata da</th></tr></thead><tbody>
     ${ids.map(id => { const t = T(id), u = ultimoAgg(id), s = statoTab(id); return `<tr><td><button class="btn b-link" type="button" data-h="tab-${id}" style="font-size:15px;padding:0">${esc(t.titolo)}</button><span class="who">${fmtI(t.righe.length)} righe</span></td>
       <td><span class="src src-${t.aggiornamento === 'automatico' ? 'automatico' : 'manuale'}">${t.aggiornamento === 'automatico' ? 'Automatico' : 'Manuale'}</span>${t.aggiornamento === 'automatico' ? ' <span class="src src-iniziale">correggibile</span>' : ''}</td>
