@@ -2,3 +2,4 @@ java/target/
 *.class
 .DS_Store
 strumenti-dati/.cookie-normattiva.txt
+__pycache__/
