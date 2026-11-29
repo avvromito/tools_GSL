@@ -292,6 +292,10 @@ const SCAG_CIV = [[1100, '10'], [5200, '20'], [26000, '30'], [52000, '40'], [260
 const SCAG_CU = [[1100, 'civ_1100'], [5200, 'civ_5200'], [26000, 'civ_26000'], [52000, 'civ_52000'], [260000, 'civ_260000'], [520000, 'civ_520000'], [Infinity, 'civ_oltre']];
 
 function accessori(base, v, extra) {
+  if (v.reg_on === false) {
+    const rows = (extra || []).map(x => [x[0], fmtE(x[1]), x[2] || '']).concat([['Compenso', fmtE(base), 'hl']]);
+    return { tot: base, netto: base, rit: 0, imp: base, iva: 0, es: 0, dett: { titolo: 'Prospetto', col: [{ l: 'Voce' }, { l: 'Importo', n: 1 }], righe: rows.map(x => [x[0], x[1]]), cls: rows.map(x => x[2]) } };
+  }
   const on = k => v[k + '_on'] !== false;
   const forf = v.reg === 'forf', useR = !forf && (v.ritp_on !== undefined ? v.ritp_on : v.rit);
   const sg = on('sg') ? (num(v.sg) || 0) / 100 : 0, cp = on('cpa') ? (num(v.cpa) || 0) / 100 : 0, iv = forf || !on('iva') ? 0 : (num(v.iva) || 0) / 100, rt = (num(v.ritp) || 0) / 100, es = on('es') ? (num(v.es) || 0) : 0;
@@ -322,15 +326,15 @@ const campiParcella = [
 ];
 /* civile e penale: voci fiscali nel pannello sotto il Risultato, ciascuna includibile o no */
 const campiFisco = [
-  { id: 'reg', l: 'Regime fiscale', tipo: 'select', opz: OPZ_REG, val: 'ord', zona: 'fisco', larga: 1 },
-  { id: 'sg', l: 'Spese generali', tipo: 'onval', unita: '%', on: true, val: () => nf(aliq('spese_generali'), 0), zona: 'fisco' },
-  { id: 'cpa', l: 'Cassa forense', tipo: 'onval', unita: '%', on: true, val: () => nf(aliq('cpa'), 0), zona: 'fisco' },
-  { id: 'iva', l: 'IVA', tipo: 'onval', unita: '%', on: true, val: () => nf(aliq('iva'), 0), zona: 'fisco', disab: v => v.reg === 'forf' },
-  { id: 'ritp', l: 'Ritenuta d’acconto', tipo: 'onval', unita: '%', on: false, val: () => nf(aliq('ritenuta'), 0), zona: 'fisco', disab: v => v.reg === 'forf', hint: 'Se il cliente è sostituto d’imposta' },
-  { id: 'es', l: 'Spese esenti art. 15', tipo: 'onval', unita: '€', on: false, val: '0', zona: 'fisco', hint: 'Contributo unificato, marche, notifiche' }
+  { id: 'reg', l: 'Regime fiscale', tipo: 'onsel', opz: OPZ_REG, on: true, val: 'ord', zona: 'fisco' },
+  { id: 'sg', l: 'Spese generali', tipo: 'onval', unita: '%', on: true, val: () => nf(aliq('spese_generali'), 0), zona: 'fisco', disab: v => v.reg_on === false },
+  { id: 'cpa', l: 'Cassa forense', tipo: 'onval', unita: '%', on: true, val: () => nf(aliq('cpa'), 0), zona: 'fisco', disab: v => v.reg_on === false },
+  { id: 'iva', l: 'IVA', tipo: 'onval', unita: '%', on: true, val: () => nf(aliq('iva'), 0), zona: 'fisco', disab: v => v.reg_on === false || v.reg === 'forf' },
+  { id: 'ritp', l: 'Ritenuta d’acconto', tipo: 'onval', unita: '%', on: false, val: () => nf(aliq('ritenuta'), 0), zona: 'fisco', disab: v => v.reg_on === false || v.reg === 'forf', hint: 'Se il cliente è sostituto d’imposta' },
+  { id: 'es', l: 'Spese esenti art. 15', tipo: 'onval', unita: '€', on: false, val: '0', zona: 'fisco', disab: v => v.reg_on === false, hint: 'Contributo unificato, marche, notifiche' }
 ];
 const campiPreventivo = [
-  { id: 'prev', l: 'Preventivo scritto per il cliente (art. 13 c. 5 L. 247/2012)', tipo: 'check', val: false },
+  { id: 'prev', l: 'Dati del cliente per preventivo', tipo: 'check', val: false },
   { id: 'ptit', l: 'Titolo del documento', tipo: 'testo', val: 'Preventivo', mostra: v => v.prev },
   { id: 'pcli', l: 'Cliente', tipo: 'testo', val: '', mostra: v => v.prev },
   { id: 'pogg', l: 'Oggetto dell’incarico', tipo: 'testo', val: '', mostra: v => v.prev, larga: 1 },
@@ -757,7 +761,7 @@ function mostra() {
 function ridisegna() { aggiornaAvvisi(); document.querySelectorAll('#pills [data-h^="tab-"]').forEach(b => { const w = statoTab(b.dataset.h.slice(4)).warn; const has = b.querySelector('.warn'); if (w && !has) b.insertAdjacentHTML('beforeend', '<span class="warn" title="Da verificare"></span>'); if (!w && has) has.remove(); }); }
 
 /* ======================= vista strumento ======================= */
-function valoriIniziali(t) { const v = {}; t.campi.forEach(c => { v[c.id] = c.tipo === 'checks' ? null : (typeof c.val === 'function' ? c.val() : c.val); if (c.tipo === 'onval') v[c.id + '_on'] = !!c.on; }); return v; }
+function valoriIniziali(t) { const v = {}; t.campi.forEach(c => { v[c.id] = c.tipo === 'checks' ? null : (typeof c.val === 'function' ? c.val() : c.val); if (c.tipo === 'onval' || c.tipo === 'onsel') v[c.id + '_on'] = !!c.on; }); return v; }
 function lab(c, v) { return typeof c.l === 'function' ? c.l(v) : c.l; }
 function opzioni(c, v) { return typeof c.opz === 'function' ? c.opz(v) : c.opz; }
 function campoHTML(c, v) {
@@ -789,6 +793,10 @@ function campoHTML(c, v) {
     return `<div class="f larga" data-fasiperc="${c.id}"><span class="lbl">${L}</span><div class="tbl"><table><thead><tr><th>Fase</th><th class="n">Variazione sul medio (%)</th><th class="n">Rapido</th></tr></thead><tbody>${o.map(([k, l]) => { const x = m[k] || { on: true, p: 0 }; return `<tr><td><label class="check"><input type="checkbox" data-fp-on="${esc(k)}"${x.on ? ' checked' : ''}> ${esc(l)}</label></td><td class="n"><input class="cell-in n" data-fp-p="${esc(k)}" inputmode="decimal" value="${esc(String(x.p).replace('.', ','))}" aria-label="Variazione per ${esc(l)}" style="width:80px"></td><td class="n"><button type="button" class="btn b-link b-sm" data-fp-set="${esc(k)}" data-p="-50">min</button><button type="button" class="btn b-link b-sm" data-fp-set="${esc(k)}" data-p="0">medio</button><button type="button" class="btn b-link b-sm" data-fp-set="${esc(k)}" data-p="50">max</button></td></tr>`; }).join('') || '<tr><td colspan="3" class="vuoto">Nessuna fase prevista.</td></tr>'}</tbody></table></div>
       <div class="checks" style="align-items:center"><span class="hint">Da −50% (minimo) a +50% (massimo). Tutte le fasi:</span><button type="button" class="btn b-light b-sm" data-fp-tutte="-50">Minimo</button><button type="button" class="btn b-light b-sm" data-fp-tutte="0">Medio</button><button type="button" class="btn b-light b-sm" data-fp-tutte="50">Massimo</button></div></div>`;
   }
+  if (c.tipo === 'onsel') {
+    const on = !!v[c.id + '_on'];
+    return `<div class="voce-fisc${on ? '' : ' off'}"><label class="check"><input type="checkbox" id="${id}_on"${on ? ' checked' : ''}> ${L}</label><span class="vf-val"><select class="cell-in" id="${id}" aria-label="${L}"${on ? '' : ' disabled'} style="width:auto">${opzioni(c, v).map(([k, l]) => `<option value="${esc(k)}"${String(v[c.id]) === String(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></span><span class="hint">${on ? 'Togli la spunta per non applicare imposte e accessori' : 'Il prospetto riporta il solo compenso'}</span></div>`;
+  }
   if (c.tipo === 'onval') {
     const on = !!v[c.id + '_on'], spenta = !on || !!dis;
     return `<div class="voce-fisc${spenta ? ' off' : ''}"><label class="check"><input type="checkbox" id="${id}_on"${on ? ' checked' : ''}${dis}> ${L}</label><span class="vf-val"><input type="text" class="cell-in n" id="${id}" inputmode="decimal" value="${esc(v[c.id])}" aria-label="${L} (${esc(c.unita)})"${spenta ? ' disabled' : ''}><span class="vf-u">${esc(c.unita)}</span></span>${c.hint ? `<span class="hint">${esc(c.hint)}</span>` : ''}</div>`;
@@ -809,7 +817,7 @@ function leggi(t, v) {
     else if (!el) return;
     else if (c.tipo === 'check') v[c.id] = el.checked;
     else if (c.tipo === 'seg') { const b = el.querySelector('[aria-pressed="true"]'); if (b) v[c.id] = b.dataset.v; }
-    else if (c.tipo === 'onval') { v[c.id] = el.value; const ck = $('c-' + c.id + '_on'); if (ck) v[c.id + '_on'] = ck.checked; }
+    else if (c.tipo === 'onval' || c.tipo === 'onsel') { v[c.id] = el.value; const ck = $('c-' + c.id + '_on'); if (ck) v[c.id + '_on'] = ck.checked; }
     else if (c.tipo === 'data') { const x = itIso(el.value); v[c.id] = x || ''; }
     else v[c.id] = el.value;
   });
@@ -849,7 +857,7 @@ function vistaTool(t) {
     leggi(t, v);
     if (t.cambio && campoId) t.cambio(campoId, v);
     // ridisegna se cambiano campi dipendenti (etichette, visibilità, fasi, disabilitazioni)
-    const firma = JSON.stringify(t.campi.map(c => [lab(c, v), c.mostra ? c.mostra(v) : 1, c.disab ? c.disab(v) : 0, c.tipo === 'onval' ? v[c.id + '_on'] : 0, (c.tipo === 'checks' || c.tipo === 'fasiPerc' || c.tipo === 'fasiLiv' || (c.tipo === 'select' && typeof c.opz === 'function')) ? opzioni(c, v).map(o => o[0]) : 0]));
+    const firma = JSON.stringify(t.campi.map(c => [lab(c, v), c.mostra ? c.mostra(v) : 1, c.disab ? c.disab(v) : 0, (c.tipo === 'onval' || c.tipo === 'onsel') ? v[c.id + '_on'] : 0, (c.tipo === 'checks' || c.tipo === 'fasiPerc' || c.tipo === 'fasiLiv' || (c.tipo === 'select' && typeof c.opz === 'function')) ? opzioni(c, v).map(o => o[0]) : 0]));
     if (firma !== campi.dataset.firma || (t.cambio && campoId === 'preset')) {
       t.campi.forEach(c => { if (c.tipo === 'checks') { const o = opzioni(c, v).map(x => x[0]); const prev = JSON.parse(campi.dataset['o' + c.id] || 'null'); if (JSON.stringify(o) !== JSON.stringify(prev)) v[c.id] = new Set(o); campi.dataset['o' + c.id] = JSON.stringify(o); } });
       const att = document.activeElement && document.activeElement.id; disegnaCampi(t, v); campi.dataset.firma = firma; if (att && $(att)) $(att).focus();
@@ -1086,6 +1094,7 @@ function docTool() {
     else if (CAMPI_PREV.has(c.id)) return null;
     else if (c.tipo === 'fasiLiv') x = opzioni(c, v).filter(o => x && x[o[0]] && x[o[0]].on).map(o => `${o[1]}: ${etichettaFase(o[2], x[o[0]])} ${fmtE(valoreFase(o[2], x[o[0]]))}`).join('; ');
     else if (c.tipo === 'fasiPerc') x = opzioni(c, v).filter(o => x && x[o[0]] && x[o[0]].on).map(o => `${o[1]} (${x[o[0]].p > 0 ? '+' : ''}${nf(x[o[0]].p, 0)}%)`).join(', ');
+    else if (c.tipo === 'onsel') x = v[c.id + '_on'] ? ((opzioni(c, v).find(o => o[0] === x) || [0, x])[1]) : 'non applicato';
     else if (c.tipo === 'onval') x = v[c.id + '_on'] && !(c.disab && c.disab(v)) ? (c.unita === '%' ? `${v[c.id]}%` : `€ ${v[c.id]}`) : 'esclusa';
     else if (c.tipo === 'lista') x = (x || []).map(r => c.col.map(k => k.tipo === 'data' ? fIso(r[k.k]) : k.opz ? ((k.opz.find(o => o[0] === r[k.k]) || [0, r[k.k]])[1]) : (r[k.k] || '')).filter(Boolean).join(' ')).join('; ');
     else if (c.tipo === 'checks') x = opzioni(c, v).filter(o => x && x.has(o[0])).map(o => o[1]).join(', ');
