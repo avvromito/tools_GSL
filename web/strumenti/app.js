@@ -811,12 +811,15 @@ const TOOLS = [
       if (R.stato === 'errore') return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Ricerca non riuscita: ' + R.msg }, fO].filter(Boolean), extra: btn };
       if (!R.ris.length) return { k: 'CAP', v: 'Non trovato', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Indirizzo non trovato: controlla la via o prova senza numero civico.' }, fO].filter(Boolean), extra: btn };
       const nomeCom = normNome(i.luogo.nome), nel = R.ris.filter(r => normNome(r.comune) === nomeCom), lista = nel.length ? nel : R.ris;
-      const fR = R.fonte === 'openapi' ? { t: `CAP per indirizzo: Openapi Geocoding (dati HERE, Google Maps o OpenStreetMap). Ricerche gratuite usate questo mese: ${R.usate} di ${R.limite}.` } : fO;
+      const fR = R.fonte === 'openapi' ? { t: `CAP per indirizzo: Openapi Geocoding (dati HERE, Google Maps o OpenStreetMap). Ricerche gratuite usate questo mese: ${R.usate} di ${R.limite}.` }
+        : R.fonte === 'anncsu' ? { t: 'CAP ricavato dalla posizione del numero civico nell’Archivio nazionale dei numeri civici (ANNCSU, Agenzia delle Entrate e Istat, licenza CC BY 4.0) e dal tratto di strada corrispondente su OpenStreetMap (© OpenStreetMap contributors, licenza ODbL).' } : fO;
       const p = lista[0], caps = [...new Set(lista.map(r => r.cap).filter(Boolean))], note = [fR];
       if (R.avviso) note.unshift({ t: R.avviso });
+      if (R.fonte === 'anncsu' && R.vicino) note.push({ t: `Il civico indicato non è nell’archivio: è stata usata la posizione del civico ${R.vicino}, dallo stesso lato della strada.` });
       if (!nel.length) note.unshift({ t: 'Nessun risultato nel comune indicato: quelli mostrati sono in comuni vicini. Controlla la via o il comune.' });
       const conCivico = lista.filter(r => r.civico), incerto = !conCivico.length && caps.length > 1;
-      if (incerto) note.unshift({ t: `Questa via ha tratti con CAP diversi (${caps.join(', ')}) e ${R.fonte === 'openapi' ? 'il servizio' : 'OpenStreetMap'} non ha i numeri civici: il CAP esatto dipende dal civico. Verificalo sul sito di Poste Italiane${R.fonte === 'openapi' || S.modo === 'server' ? '' : ' oppure dentro GSL, dove la ricerca usa Openapi'}.` });
+      if (incerto && R.fonte === 'anncsu') note.unshift({ t: `Il civico si trova vicino al punto in cui la via cambia CAP (${caps.join(' o ')}): verificalo sul sito di Poste Italiane.` });
+      else if (incerto) note.unshift({ t: `Questa via ha tratti con CAP diversi (${caps.join(', ')}) e ${R.fonte === 'openapi' ? 'il servizio' : 'OpenStreetMap'} non ha i numeri civici: il CAP esatto dipende dal civico. Verificalo sul sito di Poste Italiane${R.fonte === 'openapi' || S.modo === 'server' ? '' : ' oppure dentro GSL, dove la ricerca usa Openapi'}.` });
       else if (!p.civico) note.unshift({ t: 'Numero civico non trovato: il CAP è quello della via. Una via lunga può avere più CAP.' });
       else if (caps.length > 1) note.unshift({ t: 'Ci sono più risultati con CAP diversi: controlla l’indirizzo nel dettaglio.' });
       return { k: incerto ? 'CAP possibili' : 'CAP', v: incerto ? caps.join(' o ') : (conCivico[0] || p).cap || 'non indicato', sub: p.indirizzo, kv: kvz.concat([['Via', [p.via, p.civico].filter(Boolean).join(' ') || '—'], ['Zona', p.zona || '—']]), note, extra: btn,
@@ -1182,8 +1185,24 @@ async function cercaCap(e) {
   if (S.capRis[key] && S.capRis[key].stato === 'carico') return;
   const m = com.match(/^(.*?)\s*\(([a-z]{2})\)/i), comune = (m ? m[1] : com.replace(/\s+–\s+soppresso$/i, '')).trim();
   S.capRis[key] = { stato: 'carico' }; ricalcolaVista();
-  /* dentro GSL: prima Openapi Geocoding (dal server, entro il limite mensile gratuito), poi OpenStreetMap */
-  let avviso = '';
+  /* dentro GSL: 1) posizione del civico nell'ANNCSU + tratti di strada di OpenStreetMap; 2) Openapi Geocoding (entro il limite mensile); 3) OpenStreetMap */
+  let avviso = '', anncsuIncerto = null;
+  const pc = via.match(/^(.*?)[\s,]+(\d{1,5})\s*(?:\/\s*)?([a-z]{1,3}|bis|ter)?\s*$/i);
+  if (S.modo === 'server' && pc) {
+    try {
+      const i = capComune(com), cod = i && (i.oggi || i.luogo) && (i.oggi || i.luogo).codice;
+      const a = cod ? await api('GET', `civico?comune=${cod}&via=${encodeURIComponent(pc[1])}&civico=${pc[2]}&esponente=${encodeURIComponent(pc[3] || '')}`) : null;
+      if (a && a.stato === 'ok' && a.lat != null) {
+        const t = await capDaPosizione(a, pc[1], comune);
+        if (t && t.alt.length) anncsuIncerto = { a, t };
+        else if (t) {
+          const nomeVia = a.strada.toLowerCase().replace(/(^|\s|')(\p{L})/gu, (x, p, c) => p + c.toUpperCase());
+          S.capRis[key] = { stato: 'ok', fonte: 'anncsu', vicino: a.vicino, distanza: t.dist, ris: [{ cap: t.cap, via: nomeVia, civico: a.civico, zona: t.zona, comune, prov: m ? m[2].toUpperCase() : '', indirizzo: `${nomeVia} ${a.civico}, ${t.cap} ${comune}` }] };
+          ricalcolaVista(); return;
+        }
+      }
+    } catch (err) { /* si passa alla fonte successiva */ }
+  }
   if (S.modo === 'server') {
     try {
       const o = await api('GET', 'cap?indirizzo=' + encodeURIComponent([via, comune + (m ? ' ' + m[2] : ''), 'Italia'].filter(Boolean).join(', ')));
@@ -1198,6 +1217,11 @@ async function cercaCap(e) {
       if (o.stato === 'ok') avviso = 'Openapi non ha indicato il CAP: risultato da OpenStreetMap.';
     } catch (err) { avviso = 'Openapi non disponibile: risultato da OpenStreetMap.'; }
   }
+  if (anncsuIncerto) {
+    const { a, t } = anncsuIncerto, nomeVia = a.strada.toLowerCase().replace(/(^|\s|')(\p{L})/gu, (x, p, c) => p + c.toUpperCase());
+    S.capRis[key] = { stato: 'ok', fonte: 'anncsu', vicino: a.vicino, avviso, ris: [t.cap].concat(t.alt).map(c => ({ cap: c, via: nomeVia, civico: '', zona: t.zona, comune, prov: m ? m[2].toUpperCase() : '', indirizzo: `${nomeVia} ${a.civico}, ${comune}` })) };
+    ricalcolaVista(); return;
+  }
   const attesa = Math.max(0, 1100 - (Date.now() - ultimaRicercaCap)); if (attesa) await new Promise(ok => setTimeout(ok, attesa)); ultimaRicercaCap = Date.now();
   try {
     const q = new URLSearchParams({ format: 'jsonv2', addressdetails: '1', countrycodes: 'it', limit: '10', 'accept-language': 'it', q: [via, comune, m ? m[2] : '', 'Italia'].filter(Boolean).join(', ') });
@@ -1207,6 +1231,29 @@ async function cercaCap(e) {
     S.capRis[key] = { stato: 'ok', ris: j.filter(x => x.address).map(x => { const a = x.address; return { cap: a.postcode || '', via: a.road || a.pedestrian || a.square || '', civico: a.house_number || '', zona: a.suburb || a.quarter || a.neighbourhood || a.hamlet || a.village || '', comune: a.city || a.town || a.village || a.municipality || '', prov: a.county || '', indirizzo: x.display_name }; }), avviso };
   } catch (err) { S.capRis[key] = { stato: 'errore', msg: err.message, avviso }; }
   ricalcolaVista();
+}
+/* CAP del tratto di strada più vicino alla posizione del civico (solo tratti della stessa via, nel comune) */
+async function capDaPosizione(a, via, comune) {
+  const attesa = Math.max(0, 1100 - (Date.now() - ultimaRicercaCap)); if (attesa) await new Promise(ok => setTimeout(ok, attesa)); ultimaRicercaCap = Date.now();
+  const q = new URLSearchParams({ format: 'jsonv2', addressdetails: '1', polygon_geojson: '1', countrycodes: 'it', limit: '20', 'accept-language': 'it', q: [via, comune, 'Italia'].join(', ') });
+  const r = await fetch('https://nominatim.openstreetmap.org/search?' + q, { headers: { Accept: 'application/json' } });
+  if (!r.ok) return null;
+  const nc = normNome(comune), nv = normNome(a.strada), lat0 = a.lat * Math.PI / 180;
+  const xy = ([lon, lat]) => [(lon - a.lon) * 111320 * Math.cos(lat0), (lat - a.lat) * 110540];
+  const distSeg = (p, q2) => { const [x1, y1] = xy(p), [x2, y2] = xy(q2), dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy; let t = l ? -(x1 * dx + y1 * dy) / l : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(x1 + t * dx, y1 + t * dy); };
+  const perCap = {};
+  for (const x of await r.json()) {
+    const ad = x.address || {}, g = x.geojson; if (!ad.postcode || !g) continue;
+    if (normNome(ad.city || ad.town || ad.village || ad.municipality || '') !== nc) continue;
+    if (normNome(ad.road || ad.pedestrian || '') !== nv && !nv.endsWith(normNome(ad.road || ''))) continue;
+    const linee = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : g.type === 'Point' ? [[g.coordinates, g.coordinates]] : [];
+    for (const l of linee) for (let k = 0; k + 1 < l.length; k++) { const d = distSeg(l[k], l[k + 1]), b = perCap[ad.postcode]; if (!b || d < b.dist) perCap[ad.postcode] = { dist: d, cap: ad.postcode, zona: ad.suburb || ad.quarter || '' }; }
+  }
+  const ord = Object.values(perCap).sort((x, y) => x.dist - y.dist), best = ord[0];
+  if (!best || best.dist > 150) return null;
+  // civico vicino al punto in cui la via cambia CAP: risultato incerto
+  const alt = ord.slice(1).filter(x => x.dist - best.dist < 30).map(x => x.cap);
+  return { cap: best.cap, dist: Math.round(best.dist), zona: best.zona, alt };
 }
 /* pointerdown: parte prima che l'uscita dal campo ridisegni il risultato e faccia perdere il clic */
 document.addEventListener('pointerdown', cercaCap); document.addEventListener('click', cercaCap);

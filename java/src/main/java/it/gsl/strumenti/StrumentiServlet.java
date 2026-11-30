@@ -21,6 +21,7 @@ import javax.servlet.http.HttpSession;
  *   POST aggiorna/{id}                 aggiornamento immediato di una tabella automatica (bce, foi)
  *   GET  vies?paese=&numero=           verifica di una partita IVA nell'archivio europeo VIES
  *   GET  cap?indirizzo=                CAP di un indirizzo con Openapi Geocoding (entro il limite mensile gratuito)
+ *   GET  civico?comune=&via=&civico=&esponente=   posizione del numero civico nell'archivio ANNCSU
  */
 public class StrumentiServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -62,6 +63,13 @@ public class StrumentiServlet extends HttpServlet {
                 String numero = String.valueOf(req.getParameter("numero")).trim().toUpperCase().replaceAll("[\\s.\\-]", "");
                 if (!paese.matches("[A-Z]{2}") || !numero.matches("[A-Z0-9+*]{2,14}")) { errore(res, 400, "Paese o numero non validi"); return; }
                 invia(res, 200, Json.scrivi(Vies.verifica(paese, numero, cfg().timeoutSecondi)));
+            } else if (p.equals("civico")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                String com = String.valueOf(req.getParameter("comune")).trim().toUpperCase(), via = String.valueOf(req.getParameter("via")).trim();
+                String civ = String.valueOf(req.getParameter("civico")).trim(), esp = req.getParameter("esponente") == null ? "" : req.getParameter("esponente").trim();
+                if (!com.matches("[A-Z]\\d{3}") || via.length() < 2 || via.length() > 200 || !civ.matches("\\d{1,5}") || esp.length() > 10) { errore(res, 400, "Dati non validi"); return; }
+                try { invia(res, 200, Json.scrivi(Anncsu.cerca(com, via, civ, esp, Math.min(cfg().timeoutSecondi, 20)))); }
+                catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: ANNCSU non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
             } else if (p.equals("cap")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String ind = String.valueOf(req.getParameter("indirizzo")).replaceAll("[\\p{Cntrl}]", " ").trim();
