@@ -87,6 +87,10 @@ button,input,select,textarea{font:inherit}
 .kv{display:grid;gap:8px;margin-top:14px}
 .kv div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:6px;gap:12px}
 .kv b{color:var(--strong);font-variant-numeric:tabular-nums;text-align:right}
+/* elenco con i valori allineati a sinistra in colonna (es. uffici competenti) */
+.kv-sx div{display:grid;grid-template-columns:minmax(140px,40%) 1fr;justify-content:start}
+.kv-sx b{text-align:left;font-weight:600}
+@container vista (max-width:480px){.kv-sx div{grid-template-columns:1fr;gap:2px}}
 .note{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:6px}
 .note li{font-size:14px;padding-left:16px;position:relative}
 .note li::before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;border-radius:50%;background:var(--warning)}

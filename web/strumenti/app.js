@@ -772,11 +772,14 @@ const TOOLS = [
         if (integ.tribunale) trib = [integ.tribunale]; if (integ.giudice_pace) gdp = [integ.giudice_pace]; if (integ.corte) corti = [integ.corte];
         note.push({ t: 'Dato corretto dal gestore' + (integ.nota ? ': ' + integ.nota : '.'), ok: 1 });
       }
-      const kv = [['Comune', etichettaLuogo(cm) + ' · ' + cm.codice]];
-      if (cm.soppresso && rec && rec.v) { const d = C.perCodice.get(rec.v); kv.push(['Oggi nel comune di', d ? etichettaLuogo(d) : rec.v]); }
-      kv.push([trib.length > 1 ? 'Tribunali' : 'Tribunale', trib.join(' · ') || '—']);
-      if (rec && rec.p && rec.l && rec.l.length && !integ) kv.push(['Per la tabella di legge', rec.l.map(i => U[i]).join(' · ')]);
-      kv.push( [gdp.length > 1 ? 'Giudici di pace' : 'Giudice di pace', gdp.join(' · ') || '—'], [corti.length > 1 ? 'Corti d’appello' : 'Corte d’appello', corti.join(' · ') || '—']);
+      // nel risultato si indica solo il territorio quando la descrizione nomina già l'ufficio («Tribunale» → «Firenze»)
+      const corto = (pref, x) => String(x).replace(new RegExp('^' + pref + ' (di |della |del )?', 'i'), '');
+      let oggiIn = '';
+      if (cm.soppresso && rec && rec.v) { const d = C.perCodice.get(rec.v); oggiIn = d ? etichettaLuogo(d) : rec.v; }
+      const kv = [];
+      kv.push([trib.length > 1 ? 'Tribunali' : 'Tribunale', trib.map(x => corto('Tribunale', x)).join(' · ') || '—']);
+      if (rec && rec.p && rec.l && rec.l.length && !integ) kv.push(['Tribunale secondo la tabella di legge', rec.l.map(i => corto('Tribunale', U[i])).join(' · ')]);
+      kv.push([gdp.length > 1 ? 'Giudici di pace' : 'Giudice di pace', gdp.map(x => corto('Giudice di pace', x)).join(' · ') || '—'], [corti.length > 1 ? 'Corti d’appello' : 'Corte d’appello', corti.map(x => corto("Corte d['’]appello", x)).join(' · ') || '—']);
       if (rec && K.altri && !integ) altriUffici(K, rec, cm, kv, note);
       if (trib.length > 1 || gdp.length > 1) note.push({ t: rec && rec.s ? 'Comune costituito con territori di più comuni: la competenza resta quella del comune di provenienza del territorio. Verifica in quale parte si trova il luogo che interessa.' : 'Il comune è diviso tra più uffici: verifica in quale parte si trova il luogo che interessa.' });
       else if (rec && rec.s) note.push({ t: 'Comune nato da fusione o scorporo dopo la riforma: la competenza è ricavata dai comuni di origine, che la legge lascia invariata.', ok: 1 });
@@ -784,8 +787,8 @@ const TOOLS = [
       if (rec && rec.m && !(integ && integ.giudice_pace)) for (const [k, t] of Object.entries(rec.m)) note.push({ t: `${U[+k.slice(1)]}: ${t}.`, ok: 1 });
       note.push({ t: `Fonte: tribunali dalla Tabella A del R.D. 12/1941 nel testo vigente su Normattiva al ${fS(P(K.aggiornato))}; giudici di pace dal D.M. 10/11/2014 con i decreti successivi fino al ${fS(P(K.gdp_aggiornato || K.aggiornato))}; codici ISTAT.`, ok: 1 });
       note.push({ t: 'Per i giudici di pace verificare eventuali decreti ministeriali più recenti: le correzioni si inseriscono nella tabella «Competenza territoriale: integrazioni».' });
-      kv.shift();   // il comune è già nel titolo
-      return { k: 'Uffici giudiziari competenti per', v: etichettaLuogo(cm), sub: 'Codice catastale ' + cm.codice, kv, note };
+      kv.sort((a, b) => a[0].localeCompare(b[0], 'it', { sensitivity: 'base' }));   // in ordine alfabetico della descrizione
+      return { k: 'Uffici giudiziari competenti per', v: etichettaLuogo(cm), sub: 'Codice catastale ' + cm.codice + (oggiIn ? ' · oggi nel comune di ' + oggiIn : ''), kv, kvSx: 1, note };
     } },
   { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'Openapi · OpenStreetMap', tabelle: [],
     campi: [{ id: 'comune', l: 'Comune', tipo: 'testo', val: 'Casal Velino (SA)', lista: 'dl-comuni', larga: 1 },
@@ -1165,27 +1168,28 @@ function altriUffici(K, rec, cm, kv, note) {
   const dist = corti.map(c => A.dist[c]).filter(Boolean), citta = dist.map(d => d.c);
   const sigla = rec.ps || cm.prov, hp = A.hprov[rec.h || A.hp[sigla]] || {}, reg = rec.rg || A.reg[sigla] || hp.r || '', regN = reg.split('/')[0];
   const r = [];
-  r.push(['Procura della Repubblica', j(tt.map(i => 'Procura della Repubblica presso il ' + U[i]))]);
-  r.push(['Procura generale', j(corti.map(c => 'Procura generale presso la ' + U[c]))]);
-  r.push(['Tribunale per i minorenni', j(citta.map(c => 'Tribunale per i minorenni di ' + c))]);
-  r.push(['Procura per i minorenni', j(citta.map(c => 'Procura della Repubblica presso il Tribunale per i minorenni di ' + c))]);
-  r.push(['Tribunale di sorveglianza', j(tt.map(i => da(A.tsorv, i))) ]);
-  r.push(['Ufficio di sorveglianza', j(tt.map(i => da(A.sorv, i)))]);
-  const ass = tt.map(i => da(A.assise, i));
+  const via = (pref, x) => String(x || '').replace(new RegExp('^' + pref + ' di '), '');
+  r.push(['Procura della Repubblica', j(tt.map(i => 'presso il ' + U[i]))]);
+  r.push(['Procura generale', j(corti.map(c => 'presso la ' + U[c]))]);
+  r.push(['Tribunale per i minorenni', j(citta)]);
+  r.push(['Procura per i minorenni', j(citta.map(c => 'presso il Tribunale per i minorenni di ' + c))]);
+  r.push(['Tribunale di sorveglianza', j(tt.map(i => via('Tribunale di sorveglianza', da(A.tsorv, i))))]);
+  r.push(['Ufficio di sorveglianza', j(tt.map(i => via('Ufficio di sorveglianza', da(A.sorv, i))))]);
+  const ass = tt.map(i => via("Corte d'assise", da(A.assise, i)));
   r.push(['Corte d’assise', ass.some(Boolean) ? j(ass) : 'non indicata nella tabella N: verificare']);
-  r.push(['Corte d’assise d’appello', j(citta.map(c => 'Corte d’assise d’appello di ' + c))]);
+  r.push(['Corte d’assise d’appello', j(citta)]);
   r.push(['Ufficiali giudiziari (UNEP)', j(tt.map(i => 'UNEP presso il ' + U[i]))]);
   const regImp = reg.startsWith('Valle') ? 'Torino' : A.capoluoghi[reg];
   const impSede = i => { const d = A.dist[K.corte[i]] || {}, rt = A.treg[i] || reg; return d.imp || (rt.startsWith('Valle') ? 'Torino' : A.capoluoghi[rt]) || regImp; };
-  r.push(['Sezione specializzata imprese', j(tt.map(i => 'Tribunale di ' + impSede(i)))]);
+  r.push(['Sezione specializzata imprese', j(tt.map(i => 'presso il Tribunale di ' + impSede(i)))]);
   const capo = A.capoluoghi[reg] || '';
   let tar;
-  if (reg.startsWith('Trentino')) tar = hp.tar === 'Bolzano' ? 'TRGA – sezione autonoma di Bolzano' : 'TRGA di Trento';
-  else tar = (hp.tar && !rec.rg) ? `TAR ${regN} – sezione staccata di ${hp.tar}` : `TAR ${regN} (${capo})`;
+  if (reg.startsWith('Trentino')) tar = hp.tar === 'Bolzano' ? 'Tribunale regionale di giustizia amministrativa, sezione autonoma di Bolzano' : 'Tribunale regionale di giustizia amministrativa di Trento';
+  else tar = (hp.tar && !rec.rg) ? `${regN}, sezione staccata di ${hp.tar}` : `${regN} (${capo})`;
   r.push(['TAR', tar]);
-  r.push(['Giustizia tributaria, 1° grado', hp.cgt ? 'Corte di giustizia tributaria di primo grado di ' + hp.cgt : '—']);
-  r.push(['Giustizia tributaria, 2° grado', reg.startsWith('Trentino') ? 'Corte di giustizia tributaria di secondo grado di ' + (hp.cgt || 'Trento') : 'Corte di giustizia tributaria di secondo grado ' + (ART_REG[regN] || regN)]);
-  const usi = A.usi[reg]; if (usi) r.push(['Usi civici', 'Commissario per la liquidazione degli usi civici di ' + usi]);
+  r.push(['Corte di giustizia tributaria di primo grado', hp.cgt || '—']);
+  r.push(['Corte di giustizia tributaria di secondo grado', reg.startsWith('Trentino') ? (hp.cgt || 'Trento') : regN]);
+  const usi = A.usi[reg]; if (usi) r.push(['Commissario per gli usi civici', usi]);
   kv.push(...r);
   const est = uniq(dist.map(d => d.e)), anti = uniq(dist.map(d => d.a));
   note.push({ t: `Sezioni specializzate in materia di impresa: per le cause con società con sede all’estero è competente ${est.map(x => 'Tribunale di ' + x).join(' o ')}; per le cause antitrust (art. 3, comma 1, lett. c e d, D.Lgs. 168/2003) ${anti.map(x => 'Tribunale di ' + x).join(' o ')}. In appello, la sezione della corte d’appello della stessa sede.`, ok: 1 });
@@ -1675,7 +1679,7 @@ function calcolaTool(t, v) {
   let R; try { R = t.calcola(v); } catch (err) { R = { errore: 'Calcolo non riuscito: ' + err.message }; }
   if (R.errore) { $('risultato').innerHTML = `<p class="errore">${esc(R.errore)}</p>`; $('dettaglio').innerHTML = ''; $('dett-n').textContent = ''; S.ultimo = null; return; }
   $('risultato').innerHTML = `<div class="big-k">${esc(R.k)}</div><div class="big">${esc(R.v)}</div>${R.sub ? `<div class="hint" style="color:var(--gray);margin-top:4px">${esc(R.sub)}</div>` : ''}
-    <div class="kv">${(R.kv || []).map(([k, x]) => `<div><span>${esc(k)}</span><b>${esc(x)}</b></div>`).join('')}</div>
+    <div class="kv${R.kvSx ? ' kv-sx' : ''}">${(R.kv || []).map(([k, x]) => `<div><span>${esc(k)}</span><b>${esc(x)}</b></div>`).join('')}</div>
     ${R.note && R.note.length ? `<ul class="note">${R.note.map(n => `<li class="${n.ok ? 'ok' : ''}">${esc(n.t)}</li>`).join('')}</ul>` : ''}${R.extra || ''}`;
   const D = R.dett;
   $('card-dett').hidden = !D;
@@ -1889,7 +1893,7 @@ function docTool() {
     else if (c.tipo === 'data') x = fIso(x);
     return [lab(c, v), String(x == null ? '' : x)];
   }).filter(r => r && r[1] !== '' && r[0] !== 'Termini ricorrenti');
-  const sez = [{ titolo: 'Risultato', col: [{ l: 'Voce' }, { l: 'Valore', n: 1 }], righe: [[R.k, R.v]].concat(R.sub ? [['', R.sub]] : []).concat(R.kv || []) }];
+  const sez = [{ titolo: 'Risultato', col: [{ l: 'Voce' }, R.kvSx ? { l: 'Valore' } : { l: 'Valore', n: 1 }], righe: [[R.k, R.v]].concat(R.sub ? [['', R.sub]] : []).concat(R.kv || []) }];
   if (R.dett) sez.push({ titolo: R.dett.titolo, col: R.dett.col, righe: R.dett.righe });
   if (t.tabelle.length) sez.push({ titolo: 'Tabelle di riferimento usate', col: [{ l: 'Tabella' }, { l: 'Fonte' }, { l: 'Ultimo aggiornamento' }, { l: 'Stato' }], righe: t.tabelle.map(id => { const u2 = ultimoAgg(id); return [T(id).titolo, T(id).fonte, u2 ? fIso(u2.data) + ' (' + (u2.utente || '') + ')' : '', statoTab(id).testo]; }) });
   return { titolo: R.doc ? R.doc.titolo : t.titolo, sottotitolo: R.doc ? t.titolo + ' · ' + t.norma : t.norma, info: R.doc ? R.doc.info.concat(info) : info, sezioni: sez, note: (R.note || []).map(n => n.t) };
