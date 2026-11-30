@@ -1409,6 +1409,7 @@ async function chiamaNormattiva(urn) {
   const prova = async n => {
     if (S.modo === 'server') return api('GET', 'normattiva?urn=' + encodeURIComponent(urn));   // dentro GSL la richiesta parte dal server
     const r = await fetch(NORMATTIVA_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ urn }) });
+    if (r.status === 404) return { data: {} };   // articolo inesistente (es. un bis che non c'è)
     if (r.status >= 500 && n < 3) { await new Promise(ok => setTimeout(ok, 1200 * (n + 1))); return prova(n + 1); }
     if (!r.ok) throw new Error('Normattiva ha risposto ' + r.status); return r.json();
   };
@@ -1447,7 +1448,7 @@ function diffParole(a, b) {
   return out.replace(/<\/del>(\s*)<del>/g, '$1').replace(/<\/ins>(\s*)<ins>/g, '$1');
 }
 function vistaCodice(k, artIn) {
-  const c = CODICE(k), st = S.cod && S.cod.k === k ? S.cod : (S.cod = { k, art: null, vers: [], sel: 0, confronto: false, stato: '' });
+  const c = CODICE(k), st = S.cod && S.cod.k === k ? S.cod : (S.cod = { k, art: null, vers: [], sel: 0, evid: '', stato: '' });
   const a = normArt(artIn || (st.art && st.art.label) || c.es);
   $('vista').innerHTML = `
   <section class="card" id="card-cerca"><div class="card-b cerca-art">
@@ -1457,15 +1458,20 @@ function vistaCodice(k, artIn) {
   </div></section>
   <div class="grid2">
     <section class="card" id="card-art"><div class="card-h"><h2>${svg('i-doc')}<span id="art-tit">Articolo</span></h2><span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div>
-      <div class="card-b"><div class="art-meta" id="art-meta"></div><div class="art-testo" id="art-testo"><p class="hint">Caricamento da Normattiva…</p></div><div id="art-agg"></div></div></section>
+      <div class="card-b"><div class="art-meta" id="art-meta"></div>
+        <div class="art-evid"><label class="check"><input type="checkbox" id="ev-conf"${st.evid === 'conf' ? ' checked' : ''}> Evidenzia le modifiche rispetto alla versione precedente</label><label class="check"><input type="checkbox" id="ev-mod"${st.evid === 'mod' ? ' checked' : ''}> Evidenzia le parti modificate nel tempo</label></div>
+        <div class="art-testo" id="art-testo"><p class="hint">Caricamento da Normattiva…</p></div><div id="art-agg"></div></div></section>
     <div class="colonna-dx"><section class="card"><div class="card-h"><h2>${svg('i-log')}Versioni e aggiornamenti <span class="badge bg-i" id="vers-n"></span></h2><span class="r">${chev()}</span></div>
-      <div class="card-b"><label class="check" style="margin-bottom:8px"><input type="checkbox" id="vers-conf"${st.confronto ? ' checked' : ''}> Evidenzia le modifiche rispetto alla versione precedente</label><ul class="vers" id="vers"></ul><p class="hint" id="vers-stato"></p></div></section></div>
+      <div class="card-b"><ul class="vers" id="vers"></ul><p class="hint" id="vers-stato"></p></div></section></div>
+    <section class="card"><div class="card-h"><h2>${svg('i-doc')}Articoli vicini</h2><span class="r">${chev()}</span></div><div class="card-b" id="vicini"></div></section>
   </div>`;
   const vai2 = () => { const x = normArt($('cod-art').value); if (!x) { toast('Numero di articolo non valido (es. 2043 o 2645-bis)', true); return; } vai('c-' + $('cod-k').value + '-' + x.id); };
   $('cod-vai').onclick = vai2; $('cod-art').addEventListener('keydown', e => { if (e.key === 'Enter') vai2(); });
   $('cod-k').onchange = () => vai('c-' + $('cod-k').value);
   document.querySelectorAll('[data-art-p]').forEach(b => b.onclick = () => { const x = normArt($('cod-art').value) || a; const n = Math.max(1, x.n + (+b.dataset.artP)); vai('c-' + k + '-' + n); });
-  $('vers-conf').onchange = () => { st.confronto = $('vers-conf').checked; mostraVersione(); };
+  // le due evidenziazioni sono alternative: attivarne una spegne l'altra
+  $('ev-conf').onchange = () => { st.evid = $('ev-conf').checked ? 'conf' : ''; $('ev-mod').checked = false; mostraVersione(); };
+  $('ev-mod').onchange = () => { st.evid = $('ev-mod').checked ? 'mod' : ''; $('ev-conf').checked = false; mostraVersione(); };
   $('vers').onclick = e => { const b = e.target.closest('[data-vers]'); if (!b) return; st.sel = +b.dataset.vers; mostraVersione(); };
   S.esportaVista = docArticolo;
   if (!a) { $('art-testo').innerHTML = '<p class="errore">Numero di articolo non valido: scrivi per esempio 2043 o 2645-bis.</p>'; return; }
@@ -1491,7 +1497,7 @@ async function cercaVersioni(c, a, st, tok) {
   }
   if (st.token !== tok || S.cod !== st) return;
   st.completo = true; $('vers-stato').textContent = st.vers.length > 1 ? 'Dalla più recente al testo originario.' : 'L’articolo non ha versioni precedenti.'; disegnaVersioni();
-  if (st.confronto) mostraVersione();
+  if (st.evid === 'conf') mostraVersione();
 }
 const periodoVers = v => { const d1 = dataNT(v.dal), d2 = dataNT(v.al); return d2 ? `dal ${fS(d1)} al ${fS(d2)}` : `in vigore dal ${fS(d1)}`; };
 function disegnaVersioni() {
@@ -1499,21 +1505,93 @@ function disegnaVersioni() {
   $('vers-n').textContent = st.vers.length + (st.completo ? '' : '…');
   $('vers').innerHTML = st.vers.map((v, i) => `<li><button type="button" data-vers="${i}" aria-pressed="${i === st.sel}"><b>${i === 0 && !dataNT(v.al) ? 'Testo vigente' : i === st.vers.length - 1 && st.completo ? 'Testo originario' : 'Versione ' + (st.vers.length - i)}</b><span>${esc(periodoVers(v))}</span></button></li>`).join('');
 }
+/* testo vigente pulito: senza i segni (( )) di Normattiva e senza i rimandi alle parti soppresse ((...)) */
+const pulisciArt = r => r.replace(/<\/?mark>/g, '').replace(/\(\(\s*(\.\s*){3}\s*\)\)/g, '').replace(/\(\(\s*\d{1,3}\s*\)\)/g, '')
+  .replace(/\(\(\s?/g, '').replace(/\s?\)\)/g, '').replace(/\s?\(\d{1,3}\)(?=[\s.;,:]|$)/g, '').replace(/\s{2,}/g, ' ').replace(/\s+([.;,:])/g, '$1').trim();
+/* righe del testo pulito: le parti inserite nel tempo, che Normattiva mette su righe a sé, tornano nella frase */
+function righePulite(righe) {
+  const out = [];
+  righe.map(pulisciArt).filter(Boolean).forEach(r => {
+    const prec = out[out.length - 1], testoR = r.replace(/<[^>]+>/g, '');
+    if (prec && !/[.;:!?]$/.test(prec.replace(/<[^>]+>/g, '')) && /^[a-zà-ù(,]/.test(testoR) && out.length > 2) out[out.length - 1] = prec + ' ' + r;
+    else out.push(r);
+  });
+  return out;
+}
+/* anteprima degli articoli vicini: due prima e due dopo, compresi i bis, ter… (Normattiva non dà l'indice: si provano i numeri in ordine) */
+const sufIdx = suf => suf ? LATINI.indexOf(suf) + 1 : 0;                 // 0 = articolo base, 1 = bis, 2 = ter…
+const idArt = (n, k) => String(n) + (k ? LATINI[k - 1] : '');
+const etArt = (n, k) => String(n) + (k ? '-' + LATINI[k - 1] : '');
+async function provaArt(c, n, k) {
+  const v = await chiamaNormattiva(urnArt(c, { id: idArt(n, k) })).catch(() => 'errore');
+  if (v === 'errore') { (S.cod || {}).viciniIncerti = true; return null; }   // Normattiva non risponde: si considera assente e lo si segnala
+  if (!v || (/NON ANCORA ESISTENTE/i.test(v.html) && !dataNT(v.dal))) return null;
+  return { stato: 'ok', v };
+}
+async function cercaVicini(c, a, verso, quanti) {
+  const out = []; let n = a.n, k = sufIdx(a.suf), vuoti = 0;
+  while (out.length < quanti && vuoti < 4) {
+    if (verso > 0) {
+      const r = await provaArt(c, n, k + 1);                                 // prima i bis, ter… dello stesso numero
+      if (r) { k++; out.push({ n, k, r }); continue; }
+      n++; k = 0; if (n > 9999) break;
+      const b = await provaArt(c, n, 0);
+      if (b) { vuoti = 0; out.push({ n, k: 0, r: b }); } else vuoti++;     // numero mancante: si passa al successivo
+    } else {
+      if (k > 0) { k--; const r = await provaArt(c, n, k); if (r) out.push({ n, k, r }); continue; }
+      n--; if (n < 1) break;
+      let ultimo = 0; while (ultimo < LATINI.length && await provaArt(c, n, ultimo + 1)) ultimo++;   // ultimo bis, ter… del numero precedente
+      k = ultimo + 1;
+      if (ultimo === 0 && !(await provaArt(c, n, 0))) { vuoti++; k = 0; continue; }
+      vuoti = 0;
+    }
+  }
+  return out;
+}
+function articoliVicini() {
+  const st = S.cod; if (!st || !st.art || !$('vicini')) return;
+  const c = CODICE(st.k), a = st.art, chiave = st.k + ':' + a.id;
+  if (st.vicini && st.vicini.chiave === chiave) return disegnaVicini();
+  st.vicini = { chiave, prima: null, dopo: null }; st.viciniIncerti = false;
+  disegnaVicini();
+  const prepara = l => l.map(({ n, k, r }) => {
+    if (r.stato !== 'ok') return { id: idArt(n, k), label: etArt(n, k), stato: 'errore' };
+    const an = analizzaArticolo(r.v.html);
+    return { id: idArt(n, k), label: etArt(n, k), stato: 'ok', righe: righePulite(an.righe), anteprima: righePulite(an.testo.map(esc)).slice(1).join(' ').replace(/<[^>]+>/g, '') };
+  });
+  const fatto = () => S.cod === st && st.vicini && st.vicini.chiave === chiave;
+  cercaVicini(c, a, -1, 2).then(l => { if (fatto()) { st.vicini.prima = prepara(l).reverse(); disegnaVicini(); } });
+  cercaVicini(c, a, 1, 2).then(l => { if (fatto()) { st.vicini.dopo = prepara(l); disegnaVicini(); } });
+}
+function disegnaVicini() {
+  const st = S.cod, el = $('vicini'); if (!el || !st.vicini) return;
+  const voce = x => {
+    if (x.stato !== 'ok') return `<div class="vic"><b>Art. ${esc(x.label)}</b><p class="hint">Non disponibile.</p></div>`;
+    const [tit, ...corpo] = x.righe;
+    const ant = x.anteprima.length > 260 ? x.anteprima.slice(0, 260).replace(/\s+\S*$/, '') + '…' : x.anteprima;   // già in forma HTML sicura
+    return `<details class="vic"><summary><b>${tit}</b><span class="vic-ant">${ant}</span><span class="vic-apri">Leggi tutto</span></summary>${corpo.map(r => `<p>${r}</p>`).join('')}<button type="button" class="btn b-light b-sm" data-vic="${esc(x.id)}">Apri l’articolo ${esc(x.label)}</button></details>`;
+  };
+  const gruppo = l => l === null ? '<p class="hint">Ricerca degli articoli…</p>' : l.length ? l.map(voce).join('') : '<p class="hint">Nessuno.</p>';
+  el.innerHTML = `<p class="vic-t">Precedenti</p>${gruppo(st.vicini.prima)}<p class="vic-t">Successivi</p>${gruppo(st.vicini.dopo)}` + (st.viciniIncerti && st.vicini.prima && st.vicini.dopo ? '<p class="hint">Normattiva non ha risposto ad alcune richieste: potrebbe mancare qualche articolo. Riapri l’articolo per riprovare.</p>' : '');
+  el.querySelectorAll('[data-vic]').forEach(b => b.onclick = () => vai('c-' + st.k + '-' + b.dataset.vic));
+}
 function mostraVersione() {
   const st = S.cod, c = CODICE(st.k), v = st.vers[st.sel]; if (!v || !$('art-testo')) return;
   const prec = st.vers[st.sel + 1];
   $('art-tit').textContent = `Art. ${st.art.label} ${c.sigla}`;
   $('art-meta').innerHTML = `<span class="badge ${dataNT(v.al) ? 'bg-g' : 'bg-s'}">${dataNT(v.al) ? 'Versione non più vigente' : 'Testo vigente'}</span> <span>${esc(periodoVers(v))}</span> · <a href="${esc(linkNormattiva(c, st.art, iso(dataNT(v.dal))))}" target="_blank" rel="noopener">questa versione su Normattiva</a>`;
-  if (st.confronto && prec) {
+  if (st.evid === 'conf' && prec) {
     const pul = t => t.join('\n').replace(/\(\(\s*|\s*\)\)/g, ' ').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n'), dd = diffParole(pul(prec.testo), pul(v.testo));
-    $('art-testo').innerHTML = dd ? `<p class="hint">Confronto con la versione ${esc(periodoVers(prec))}: <ins>testo aggiunto</ins> · <del>testo eliminato</del></p>` + dd.split('\n').map(r => `<p>${r}</p>`).join('') : '<p class="hint">Testo troppo lungo per il confronto.</p>' + v.righe.map(r => `<p>${r}</p>`).join('');
-  } else $('art-testo').innerHTML = (st.confronto && !prec ? '<p class="hint">Non c’è una versione precedente da confrontare.</p>' : '') + v.righe.map(r => `<p>${r}</p>`).join('') + (v.righe.some(r => r.includes('<mark>')) ? '<p class="hint">Le parti tra (( )) sono quelle modificate nel tempo, come le segna Normattiva.</p>' : '');
+    $('art-testo').innerHTML = dd ? `<p class="hint">Confronto con la versione ${esc(periodoVers(prec))}: <ins>testo aggiunto</ins> · <del>testo eliminato</del></p>` + dd.split('\n').map(r => `<p>${r}</p>`).join('') : '<p class="hint">Testo troppo lungo per il confronto.</p>' + v.righe.map(r => `<p>${pulisciArt(r)}</p>`).join('');
+  } else if (st.evid === 'mod') $('art-testo').innerHTML = (v.righe.some(r => r.includes('<mark>')) ? '<p class="hint">Le parti tra (( )) sono quelle modificate nel tempo, come le segna Normattiva.</p>' : '<p class="hint">Normattiva non segna parti modificate in questo testo.</p>') + v.righe.map(r => `<p>${r}</p>`).join('');
+  else $('art-testo').innerHTML = (st.evid === 'conf' && !prec ? '<p class="hint">Non c’è una versione precedente da confrontare.</p>' : '') + righePulite(v.righe).map(r => `<p>${r}</p>`).join('');
+  articoliVicini();
   $('art-agg').innerHTML = v.agg.length ? `<details class="art-agg"><summary>Note di aggiornamento (${v.agg.length})</summary>${v.agg.map(x => `<p><b>${esc(x.titolo)}</b> ${esc(x.testo)}</p>`).join('')}</details>` : '';
   disegnaVersioni();
 }
 function docArticolo() {
   const st = S.cod; if (!st || !st.vers.length) return null; const c = CODICE(st.k), v = st.vers[st.sel];
-  const sez = [{ titolo: `Testo (${periodoVers(v)})`, col: [{ l: 'Testo' }], righe: v.testo.map(r => [r]) }];
+  const sez = [{ titolo: `Testo (${periodoVers(v)})`, col: [{ l: 'Testo' }], righe: (st.evid === 'mod' ? v.testo : righePulite(v.testo)).map(r => [r]) }];
   sez.push({ titolo: 'Versioni dell’articolo', col: [{ l: 'Versione' }, { l: 'Inizio vigenza' }, { l: 'Fine vigenza' }], righe: st.vers.map((x, i) => [i === 0 && !dataNT(x.al) ? 'Testo vigente' : i === st.vers.length - 1 && st.completo ? 'Testo originario' : 'Versione ' + (st.vers.length - i), fS(dataNT(x.dal)), dataNT(x.al) ? fS(dataNT(x.al)) : 'in vigore']) });
   if (v.agg.length) sez.push({ titolo: 'Note di aggiornamento', col: [{ l: 'Nota' }, { l: 'Testo' }], righe: v.agg.map(x => [x.titolo, x.testo]) });
   return { titolo: `Art. ${st.art.label} ${c.titolo.toLowerCase()}`, sottotitolo: `${c.atto} · fonte: Normattiva, ${fS(oggi())}`, info: [], sezioni: sez, note: ['Testo tratto da Normattiva (www.normattiva.it). Fa fede la Gazzetta Ufficiale.'] };

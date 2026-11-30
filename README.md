@@ -150,12 +150,13 @@ Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio
 
 ## Codici
 
-I testi non sono salvati nella pagina: il browser dell'utente li chiede al momento al servizio ufficiale di Normattiva (portale open data, `api.normattiva.it`), che non richiede credenziali. Per ogni articolo la pagina mostra il testo vigente e risale una versione alla volta fino al testo originario, usando le date di inizio vigenza.
+I testi non sono salvati nella pagina: si chiedono al momento al servizio ufficiale di Normattiva (portale open data, `api.normattiva.it`), che non richiede credenziali. Dentro GSL la richiesta parte dal server (`GET api/normattiva`); fuori da GSL dal browser. Per ogni articolo la pagina mostra il testo vigente e risale una versione alla volta fino al testo originario, usando le date di inizio vigenza.
 
-- I computer degli utenti devono poter raggiungere `api.normattiva.it` (e `api.gleif.org` per la banca dati LEI) in HTTPS. Il server di Tomcat non è coinvolto.
-- Se Normattiva non risponde, la pagina offre il collegamento all'articolo sul sito di Normattiva.
-- Le parti tra (( )) sono quelle che Normattiva segna come modificate. Fa fede il testo pubblicato in Gazzetta Ufficiale.
-- Nell'anteprima pubblicata su claude.ai i testi non si caricano, perché quell'ambiente blocca i collegamenti verso siti esterni. Funzionano aprendo la pagina dal proprio computer e nella versione installata.
+- **Testo pulito:** l'articolo si apre senza i segni (( )) di Normattiva, senza i numeri delle note di aggiornamento e senza i rimandi alle parti soppresse; le parti inserite nel tempo tornano dentro la frase.
+- **Due evidenziazioni alternative** (attivarne una spegne l'altra): «Evidenzia le modifiche rispetto alla versione precedente» (aggiunte in verde, eliminazioni barrate) ed «Evidenzia le parti modificate nel tempo» (le parti tra (( )) come le segna Normattiva).
+- **Articoli vicini:** i due precedenti e i due successivi, compresi i bis, ter… (Normattiva non fornisce l'indice: la pagina prova i numeri in ordine e scarta quelli inesistenti), con anteprima, lettura completa e apertura.
+- Le esportazioni riportano il testo pulito, o quello con le (( )) se è attiva la seconda evidenziazione.
+- Se Normattiva non risponde, la pagina offre il collegamento all'articolo sul sito di Normattiva. Fa fede il testo pubblicato in Gazzetta Ufficiale.
 
 ## Competenza territoriale
 

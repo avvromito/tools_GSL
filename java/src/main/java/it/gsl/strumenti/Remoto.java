@@ -36,7 +36,7 @@ final class Remoto {
         for (int n = 0; n < 4; n++) {
             try {
                 String r = chiama(NORMATTIVA, Json.scrivi(corpo), "application/json", timeoutSecondi);
-                if (r == null) throw new IOException("Normattiva non ha trovato l'atto");
+                if (r == null) r = "{\"data\":{}}";   // articolo inesistente (risposta 404): la pagina lo tratta come assente
                 CACHE.put(k, new Object[] { System.currentTimeMillis(), r });
                 return r;
             } catch (Errore5xx e) {
