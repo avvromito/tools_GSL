@@ -1,0 +1,57 @@
+STRUMENTI FORENSI - PROVA LOCALE
+================================
+
+Serve a provare TUTTO (anche le funzioni che passano dal server di GSL) sul proprio computer,
+senza installare nulla sul server di GSL e senza toccare GSL.
+Il programma avvia un piccolo server Tomcat 9 identico a quello usato da GSL, raggiungibile solo
+da questo computer.
+
+
+1. COSA SERVE
+-------------
+- Java 8 o successivo. Se non è installato: https://adoptium.net  ->  "Temurin 21 (LTS)", installazione standard.
+- Una connessione a Internet (per tassi, CAP, codici, partita IVA, Agenzia delle Entrate).
+
+
+2. AVVIO
+--------
+Windows:  doppio clic su  avvia-windows.bat
+Mac:      tasto destro su  avvia-mac.command  ->  Apri  (la prima volta il Mac chiede conferma)
+          (oppure da Terminale:  java -jar avvio.jar)
+
+Si apre una finestra nera con i messaggi e poi il browser su  http://localhost:8080/strumenti/
+(se la porta 8080 è occupata, il programma ne usa un'altra e la scrive nella finestra).
+Se Windows chiede di consentire l'accesso alla rete a Java, si può rispondere di sì solo per le reti private.
+
+Il browser chiede utente e password (in GSL questo lo fa il login del gestionale):
+  prova   / prova     -> utente gestore: vede anche la pagina di gestione e può modificare le tabelle
+  lettore / lettore   -> utente normale: solo strumenti, tabelle in sola lettura
+
+In alto a destra la pagina deve indicare "Dati del server" (non "Modalità dimostrativa").
+
+Per fermare la prova: chiudere la finestra nera.
+
+
+3. COSA PROVARE
+---------------
+- Verifiche su DB pubblici -> Trova CAP: Napoli, "Via Domenico Fontana 22"  ->  80128 (fonte: archivio ANNCSU)
+- Verifiche su DB pubblici -> Imposta di registro -> "Conosco gli estremi":
+    ufficio NAPOLI 3 UT DPNA2, Tribunale di Napoli, sentenza civile, 2022, numero 5384  ->  totale 462,75 euro
+- Verifiche su DB pubblici -> Uffici giudiziari competenti: Napoli  ->  tutte le autorità competenti
+- Verifiche su DB pubblici -> Verifica partita IVA: 00484960588  ->  dati ENI dalla banca dati LEI; pulsante VIES
+- Verifiche su DB pubblici -> Codice fiscale: decodifica e calcolo (es. Abano Terme, nata il 01/01/1922)
+- Codici -> Codice civile, art. 2043 (testo e versioni precedenti)
+- Pagina di gestione (utente prova):  http://localhost:8080/strumenti/gestione.html
+    modificare una tabella e controllare il registro delle modifiche
+- Esportazioni PDF, DOCX e XLSX dal riquadro Risultato
+
+Ricerca CAP con Openapi (facoltativa): copiare il token nel file
+  lavoro/dati/strumenti-forensi/openapi-token.txt
+(la cartella "lavoro" si crea al primo avvio, accanto a questo file) e riavviare la prova.
+
+
+4. DATI DELLA PROVA
+-------------------
+Tabelle modificate, registro e copie di sicurezza stanno nella cartella "lavoro" accanto a questo file.
+Per ricominciare da zero: fermare la prova e cancellare la cartella "lavoro".
+Nulla viene scritto nel server di GSL.

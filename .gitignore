@@ -3,3 +3,5 @@ java/target/
 .DS_Store
 strumenti-dati/.cookie-normattiva.txt
 __pycache__/
+prova-locale/dist/
+prova-locale/lavoro/

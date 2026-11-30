@@ -55,6 +55,14 @@ Senza server la verifica nell'archivio VIES non è disponibile: la pagina offre 
 
 Se si modifica `dati-iniziali.json`, va rigenerato anche `dati-iniziali.js`, che contiene lo stesso JSON preceduto da `window.DATI_INIZIALI = `.
 
+## Prova locale completa, senza server
+
+La cartella `prova-locale/` prepara un pacchetto che avvia sul proprio computer un piccolo Tomcat 9 con la stessa servlet di GSL, per provare **tutto**, anche le funzioni che passano dal server (CAP per civico, importo liquidato dall'Agenzia, codici, VIES, banca dati LEI), senza toccare GSL. Serve solo Java 8 o successivo.
+
+- Preparazione (sviluppatore, serve Maven): `prova-locale/prepara.sh` crea `prova-locale/dist/strumenti-forensi-prova`.
+- Uso: doppio clic su `avvia-windows.bat` (o `avvia-mac.command`), si apre il browser su `http://localhost:8080/strumenti/`. Utenti di prova: `prova`/`prova` (gestore) e `lettore`/`lettore`. Istruzioni e prove da fare in `LEGGIMI-PROVA.txt`.
+- Il server di prova ascolta solo sul computer locale; i dati stanno nella cartella `lavoro` accanto al programma.
+
 ## Provarla online con GitHub Pages
 
 Con GitHub Pages attivo sul repository, l'indirizzo principale apre direttamente la pagina degli strumenti (`index.html` nella cartella principale rimanda a `web/strumenti/`). La pagina del gestore è in `web/strumenti/gestione.html`. Online la pagina lavora in modalità dimostrativa, come aperta dal proprio computer.

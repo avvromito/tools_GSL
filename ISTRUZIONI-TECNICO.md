@@ -5,6 +5,10 @@ Aggiornato al 30/11/2026. Ogni nuova versione del pacchetto aggiorna questo file
 
 ---
 
+## 0. Prova prima dell'installazione **[nuovo]**
+
+Il pacchetto `strumenti-forensi-prova` (cartella `prova-locale/` del repository, preparata con `prepara.sh`) avvia gli strumenti su un Tomcat 9 locale, con la stessa servlet: serve solo Java. Utile per provare tutto prima di toccare GSL. Istruzioni in `LEGGIMI-PROVA.txt`. Il suo `web.xml` usa utenti di prova con autenticazione BASIC: **non** va copiato in GSL.
+
 ## 1. File da copiare
 
 | Cosa | Dove |
