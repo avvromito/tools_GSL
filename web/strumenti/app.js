@@ -1085,7 +1085,9 @@ const GLEIF = 'https://api.gleif.org/api/v1';
 const qGl = s => s.replace(/\[/g, '%5B').replace(/\]/g, '%5D');
 function gleif(path) {
   const k = 'gleif:' + path; if (cacheNT.has(k)) return cacheNT.get(k);
-  const p = fetch(GLEIF + qGl(path), { headers: { Accept: 'application/vnd.api+json' } }).then(r => { if (r.status === 404) return null; if (!r.ok) throw new Error('GLEIF ha risposto ' + r.status); return r.json(); });
+  const p = S.modo === 'server'
+    ? api('GET', 'gleif?percorso=' + encodeURIComponent(path)).then(j => j.nontrovato ? null : j)   // dentro GSL la richiesta parte dal server
+    : fetch(GLEIF + qGl(path), { headers: { Accept: 'application/vnd.api+json' } }).then(r => { if (r.status === 404) return null; if (!r.ok) throw new Error('GLEIF ha risposto ' + r.status); return r.json(); });
   cacheNT.set(k, p); p.catch(() => cacheNT.delete(k)); return p;
 }
 const dRoma = s => s ? new Date(s).toLocaleDateString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
@@ -1321,6 +1323,7 @@ const cacheNT = new Map();
 async function chiamaNormattiva(urn) {
   if (cacheNT.has(urn)) return cacheNT.get(urn);
   const prova = async n => {
+    if (S.modo === 'server') return api('GET', 'normattiva?urn=' + encodeURIComponent(urn));   // dentro GSL la richiesta parte dal server
     const r = await fetch(NORMATTIVA_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ urn }) });
     if (r.status >= 500 && n < 3) { await new Promise(ok => setTimeout(ok, 1200 * (n + 1))); return prova(n + 1); }
     if (!r.ok) throw new Error('Normattiva ha risposto ' + r.status); return r.json();

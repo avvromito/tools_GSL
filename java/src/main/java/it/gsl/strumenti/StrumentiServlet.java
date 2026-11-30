@@ -23,6 +23,8 @@ import javax.servlet.http.HttpSession;
  *   GET  cap?indirizzo=                CAP di un indirizzo con Openapi Geocoding (entro il limite mensile gratuito)
  *   GET  civico?comune=&nome=&via=&civico=&esponente=   posizione del civico (ANNCSU) e CAP del tratto di via (OpenStreetMap)
  *   GET  osm?q=                        ricerca di un indirizzo su OpenStreetMap (Nominatim)
+ *   GET  normattiva?urn=               testo di un articolo da Normattiva (sezione Codici)
+ *   GET  gleif?percorso=               dati della banca dati pubblica dei codici LEI (GLEIF)
  */
 public class StrumentiServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -82,6 +84,18 @@ public class StrumentiServlet extends HttpServlet {
                     invia(res, 200, Json.scrivi(o));
                 }
                 catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: ANNCSU non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
+            } else if (p.equals("normattiva")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                String urn = String.valueOf(req.getParameter("urn")).trim();
+                if (urn.length() > 300 || !urn.matches("urn:nir:[A-Za-z0-9.:;~!=@_\\-]+")) { errore(res, 400, "Riferimento non valido"); return; }
+                try { invia(res, 200, Remoto.normattiva(urn, Math.min(cfg().timeoutSecondi, 30))); }
+                catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: Normattiva non raggiungibile", e); errore(res, 502, "Normattiva non raggiungibile: " + e.getMessage()); }
+            } else if (p.equals("gleif")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                String per = String.valueOf(req.getParameter("percorso")).trim();
+                if (per.length() > 400 || !per.matches("/(lei-records|entity-legal-forms)[A-Za-z0-9/_.,:%&=?\\[\\]\\-]*")) { errore(res, 400, "Richiesta non valida"); return; }
+                try { String r = Remoto.gleif(per, Math.min(cfg().timeoutSecondi, 20)); invia(res, 200, r == null ? "{\"nontrovato\":true}" : r); }
+                catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: GLEIF non raggiungibile", e); errore(res, 502, "Banca dati LEI non raggiungibile: " + e.getMessage()); }
             } else if (p.equals("osm")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String q = String.valueOf(req.getParameter("q")).replaceAll("[\\p{Cntrl}]", " ").trim();

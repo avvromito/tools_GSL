@@ -64,19 +64,17 @@ Senza token la ricerca funziona lo stesso con le altre fonti. Il server conta le
 | `anncsu.open.agenziaentrate.gov.it` **[nuovo]** | posizione dei numeri civici (archivio ANNCSU, gratuito, senza chiave) | ricerca CAP |
 | `nominatim.openstreetmap.org` **[nuovo]** | tratti di strada e indirizzi (OpenStreetMap) | ricerca CAP |
 | `geocoding.openapi.it` **[nuovo]** | ricerca CAP con Openapi | solo se è installato il token |
+| `api.normattiva.it` **[nuovo]** | sezione «Codici»: testo degli articoli e versioni precedenti | quando l'utente apre un articolo |
+| `api.gleif.org` **[nuovo]** | dati dell'impresa nella verifica della partita IVA (banca dati LEI) | quando l'utente verifica una partita IVA |
 
 Se il server esce tramite proxy: nella JVM di Tomcat `-Dhttps.proxyHost=… -Dhttps.proxyPort=…`.
 Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regola d'uso del servizio) e i risultati restano in memoria: non servono altre impostazioni.
 
 ### I computer degli utenti (browser) devono poter raggiungere:
 
-| Indirizzo | Uso |
-|---|---|
-| GSL stesso | pagina e servizi |
-| `api.normattiva.it` | sezione «Codici» (testo degli articoli e versioni precedenti) |
-| `api.gleif.org` | dati dell'impresa nella verifica della partita IVA (banca dati LEI) |
+**Solo GSL.** **[nuovo]** Tutte le richieste verso siti esterni (CAP, Codici, banca dati LEI) partono dal server: i PC degli utenti non devono raggiungere nessun altro indirizzo. I testi degli articoli e i dati LEI restano in memoria sul server per 6 ore, così gli articoli già consultati si aprono subito.
 
-Per la ricerca del CAP i computer degli utenti **non** devono più raggiungere OpenStreetMap: dentro GSL lo fa il server **[nuovo]**.
+(Solo fuori da GSL, cioè nell'anteprima o su GitHub Pages, il browser contatta direttamente Normattiva, GLEIF e OpenStreetMap.)
 
 ## 6. Menù di GSL
 
@@ -96,6 +94,8 @@ Per la ricerca del CAP i computer degli utenti **non** devono più raggiungere O
 | Ufficio giudiziario competente: Napoli | Giudice di pace di Barra (municipalità VI) e di Napoli, procure, sorveglianza, TAR, giustizia tributaria… **[nuovo]** |
 | Codice fiscale: Abano Terme, nata il 01/01/1922 | «Alla data di nascita: Abano (PD)» **[nuovo]** |
 | Verifica partita IVA, pulsante VIES | risposta dell'archivio europeo |
+| Verifica partita IVA 00484960588 | compaiono i dati dell'impresa (ENI S.p.A.) dalla banca dati LEI **[nuovo: passa dal server]** |
+| Codici → Codice civile, art. 2043 | testo dell'articolo e, con «Versioni precedenti», le versioni storiche **[nuovo: passa dal server]** |
 
 ## 8. Servizi esposti dalla servlet (`/webapp/strumenti/api/…`, JSON)
 
@@ -107,6 +107,8 @@ Per la ricerca del CAP i computer degli utenti **non** devono più raggiungere O
 | `GET civico?comune=&nome=&via=&civico=&esponente=` **[nuovo]** | civico nell'ANNCSU e CAP del tratto di via |
 | `GET cap?indirizzo=` **[nuovo]** | CAP con Openapi, entro il limite mensile |
 | `GET osm?q=` **[nuovo]** | ricerca indirizzo su OpenStreetMap |
+| `GET normattiva?urn=` **[nuovo]** | testo di un articolo da Normattiva (sezione Codici) |
+| `GET gleif?percorso=` **[nuovo]** | dati della banca dati LEI (verifica partita IVA) |
 
 Le richieste `POST` devono avere `Content-Type: application/json` e venire dalla stessa origine della pagina.
 

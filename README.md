@@ -89,7 +89,9 @@ L'aggiornamento automatico richiede che il server possa uscire in HTTPS verso:
 - `anncsu.open.agenziaentrate.gov.it` e `nominatim.openstreetmap.org` (ricerca del CAP per indirizzo)
 - `geocoding.openapi.it` (ricerca del CAP con Openapi, solo se è installato il token)
 
-I browser degli utenti devono raggiungere `api.normattiva.it` (sezione Codici) e `api.gleif.org` (dati LEI nella verifica della partita IVA). L'elenco completo di installazione, parametri, rete e verifiche è in `ISTRUZIONI-TECNICO.md`.
+- `api.normattiva.it` (sezione Codici) e `api.gleif.org` (dati LEI nella verifica della partita IVA)
+
+Dentro GSL tutte le richieste a siti esterni partono dal server: i browser degli utenti devono raggiungere solo GSL. Fuori da GSL (anteprima, GitHub Pages) il browser contatta direttamente Normattiva, GLEIF e OpenStreetMap. L'elenco completo di installazione, parametri, rete e verifiche è in `ISTRUZIONI-TECNICO.md`.
 
 Se serve un proxy, si imposta nella JVM di Tomcat con `-Dhttps.proxyHost=… -Dhttps.proxyPort=…`. Senza rete la pagina funziona lo stesso: le tabelle automatiche si correggono a mano.
 
@@ -198,6 +200,8 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 | `POST aggiorna/{id}` (solo gestore) | Aggiornamento immediato di `bce` o `foi` |
 | `GET vies?paese=&numero=` | Verifica di una partita IVA nell'archivio VIES della Commissione europea |
 | `GET civico?comune=&nome=&via=&civico=&esponente=` | Posizione del numero civico nell'archivio ANNCSU e CAP del tratto di via su OpenStreetMap: `{stato: ok o non_trovato, strada, civico, lat, lon, metodo, vicino, cap, alt, distanza, zona}` (`vicino`: civico usato al posto di quello indicato, se assente; `alt`: altri CAP possibili vicino al cambio di CAP) |
+| `GET normattiva?urn=` | Testo di un articolo da Normattiva, come lo restituisce il servizio open data (risposte in memoria per 6 ore) |
+| `GET gleif?percorso=` | Dati della banca dati LEI (GLEIF) per il percorso indicato (`/lei-records…` o `/entity-legal-forms…`); `{nontrovato: true}` se assenti |
 | `GET osm?q=` | Ricerca di un indirizzo su OpenStreetMap fatta dal server: `{stato, risultati: [{cap, via, civico, zona, comune, prov, indirizzo}]}` |
 | `GET cap?indirizzo=` | CAP di un indirizzo con Openapi Geocoding, entro il limite mensile; risposta `{stato: ok, esaurito, non_configurato, non_trovato, non_autorizzato o errore, cap, via, civico, comune, prov, usate, limite}` |
 
