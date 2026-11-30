@@ -86,6 +86,10 @@ L'aggiornamento automatico richiede che il server possa uscire in HTTPS verso:
 - `data-api.ecb.europa.eu` (tassi BCE)
 - `esploradati.istat.it` (indice FOI)
 - `ec.europa.eu` (verifica delle partite IVA nell'archivio VIES, solo quando l'utente la chiede)
+- `anncsu.open.agenziaentrate.gov.it` e `nominatim.openstreetmap.org` (ricerca del CAP per indirizzo)
+- `geocoding.openapi.it` (ricerca del CAP con Openapi, solo se è installato il token)
+
+I browser degli utenti devono raggiungere `api.normattiva.it` (sezione Codici) e `api.gleif.org` (dati LEI nella verifica della partita IVA). L'elenco completo di installazione, parametri, rete e verifiche è in `ISTRUZIONI-TECNICO.md`.
 
 Se serve un proxy, si imposta nella JVM di Tomcat con `-Dhttps.proxyHost=… -Dhttps.proxyPort=…`. Senza rete la pagina funziona lo stesso: le tabelle automatiche si correggono a mano.
 
@@ -174,9 +178,9 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 - Per i comuni con un solo CAP, come Casal Velino, lo strumento «Trova CAP» lo mostra subito, senza chiedere l'indirizzo.
 - Per i comuni con più CAP per le frazioni li mostra tutti.
 - Solo per le 40 città con CAP diversi per zona (Roma, Milano, Napoli, Torino…) compare il campo «Via e numero civico», e la ricerca parte solo su richiesta:
-  - dentro GSL la pagina cerca prima la posizione del numero civico nell'**Archivio nazionale dei numeri civici (ANNCSU)** di Agenzia delle Entrate e Istat (dati aperti, licenza CC BY 4.0), tramite il server (`GET api/civico`), perché l'archivio non accetta richieste dirette dal browser. Il CAP è quello del tratto della stessa via più vicino al civico su OpenStreetMap. Se il civico non è nell'archivio si usa il più vicino dello stesso lato della strada; se il civico è a meno di 30 metri dal punto in cui la via cambia CAP, il risultato è incerto e si passa alla fonte successiva. Il server deve poter raggiungere `anncsu.open.agenziaentrate.gov.it`; non serve alcuna chiave e non ci sono limiti di interrogazioni;
+  - dentro GSL la pagina cerca prima la posizione del numero civico nell'**Archivio nazionale dei numeri civici (ANNCSU)** di Agenzia delle Entrate e Istat (dati aperti, licenza CC BY 4.0), tramite il server (`GET api/civico`), perché l'archivio non accetta richieste dirette dal browser. Il CAP è quello del tratto della stessa via più vicino al civico su OpenStreetMap. Se il civico non è nell'archivio si usa il più vicino dello stesso lato della strada; se il civico è a meno di 30 metri dal punto in cui la via cambia CAP, il risultato è incerto e si passa alla fonte successiva. Il server deve poter raggiungere `anncsu.open.agenziaentrate.gov.it` e `nominatim.openstreetmap.org`; non serve alcuna chiave e non ci sono limiti di interrogazioni;
   - poi la pagina chiede al server (`GET api/cap`), che interroga **Openapi Geocoding** (dati HERE, Google Maps o OpenStreetMap). Il piano gratuito comprende 1.000 richieste al mese (verificato sul listino Openapi: oltre il limite costano da 0,001 a 0,01 € l'una). Il server conta le richieste del mese in `openapi-conteggio.json` nella cartella dei dati e si ferma al limite impostato (`strumenti.openapi.limiteMensile`, predefinito 1000), così non si paga nulla;
-  - raggiunto il limite, senza token o se Openapi non risponde, la pagina usa OpenStreetMap (servizio Nominatim) dal browser dell'utente, al massimo una volta al secondo, e lo segnala nel risultato. Dati © OpenStreetMap contributors (licenza ODbL). I computer degli utenti devono poter raggiungere `nominatim.openstreetmap.org`.
+  - raggiunto il limite, senza token o se Openapi non risponde, si usa OpenStreetMap (servizio Nominatim) e il risultato lo segnala. Dentro GSL anche OpenStreetMap si interroga dal server (`GET api/osm`, e per i tratti di via `GET api/civico`), al massimo una volta al secondo per tutto il server e con i risultati tenuti in memoria: i computer degli utenti non devono raggiungere siti esterni. Fuori da GSL (anteprima, GitHub Pages) lo fa il browser. Dati © OpenStreetMap contributors (licenza ODbL).
 - Il token Openapi (con l'autorizzazione `POST:geocoding.openapi.it/geocode`) non va mai scritto nella pagina né in `web.xml`: si mette nella variabile d'ambiente `STRUMENTI_OPENAPI_TOKEN` di Tomcat oppure nel file `openapi-token.txt` nella cartella dei dati. Il server deve poter raggiungere `geocoding.openapi.it`. Il contatore conta anche le richieste non andate a buon fine; le richieste fatte dalla console di Openapi o da altri programmi con lo stesso account non sono contate: in quel caso conviene abbassare il limite.
 
 ## Elenco dei codici catastali
@@ -193,7 +197,8 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 | `POST tabelle/{id}/righe` (solo gestore) | `{azione: modifica, nuova, elimina, accetta o mantieni, id, v, nota}` |
 | `POST aggiorna/{id}` (solo gestore) | Aggiornamento immediato di `bce` o `foi` |
 | `GET vies?paese=&numero=` | Verifica di una partita IVA nell'archivio VIES della Commissione europea |
-| `GET civico?comune=&via=&civico=&esponente=` | Posizione del numero civico nell'archivio ANNCSU: `{stato: ok o non_trovato, strada, civico, lat, lon, metodo, vicino}` (`vicino`: civico usato al posto di quello indicato, se assente) |
+| `GET civico?comune=&nome=&via=&civico=&esponente=` | Posizione del numero civico nell'archivio ANNCSU e CAP del tratto di via su OpenStreetMap: `{stato: ok o non_trovato, strada, civico, lat, lon, metodo, vicino, cap, alt, distanza, zona}` (`vicino`: civico usato al posto di quello indicato, se assente; `alt`: altri CAP possibili vicino al cambio di CAP) |
+| `GET osm?q=` | Ricerca di un indirizzo su OpenStreetMap fatta dal server: `{stato, risultati: [{cap, via, civico, zona, comune, prov, indirizzo}]}` |
 | `GET cap?indirizzo=` | CAP di un indirizzo con Openapi Geocoding, entro il limite mensile; risposta `{stato: ok, esaurito, non_configurato, non_trovato, non_autorizzato o errore, cap, via, civico, comune, prov, usate, limite}` |
 
 Le richieste `POST` devono avere `Content-Type: application/json` e provenire dalla stessa origine della pagina.

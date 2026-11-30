@@ -1,0 +1,123 @@
+# Strumenti forensi – istruzioni per il tecnico
+
+Promemoria di tutto ciò che va installato, configurato e verificato in GSL (Tomcat 9, Java 8 o superiore).
+Aggiornato al 30/11/2026. Ogni nuova versione del pacchetto aggiorna questo file: le voci nuove sono segnate con **[nuovo]**.
+
+---
+
+## 1. File da copiare
+
+| Cosa | Dove |
+|---|---|
+| Cartella `web/strumenti/` (tutto il contenuto, compresa `lib/`) | radice dell'applicazione, così la pagina risponde su `/webapp/strumenti/` |
+| `java/dist/strumenti-forensi-1.0.0.jar` | `WEB-INF/lib/` (sostituire la versione precedente) |
+
+I file di dati della cartella `web/strumenti/` (`*.json` e le copie `*.js`) vanno copiati tutti a ogni aggiornamento:
+
+- `dati-iniziali.json`: tabelle di partenza (usate solo al primo avvio);
+- `codici-catastali.json`: comuni e Stati per il codice fiscale;
+- `comuni-storici.json` **[nuovo]**: nomi e province dei comuni nel tempo, per il codice fiscale;
+- `competenza-territoriale.json` **[aggiornato]**: tribunali, giudici di pace (ricostruiti dal D.M. 10/11/2014 e dai decreti successivi) e tutti gli altri uffici competenti;
+- `cap-comuni.json` **[aggiornato]**: CAP dei comuni.
+
+## 2. `WEB-INF/web.xml`
+
+Aggiungere i blocchi di `java/web.xml.esempio`:
+
+- il listener `it.gsl.strumenti.Avvio`;
+- la servlet `it.gsl.strumenti.StrumentiServlet` mappata su `/strumenti/api/*`;
+- i `context-param` che servono (tabella al punto 3).
+
+La pagina e i servizi `/strumenti/api/*` devono essere protetti dallo stesso controllo di accesso del resto di GSL (filtro di login).
+
+## 3. Parametri (`context-param`)
+
+| Parametro | Da impostare? | Significato |
+|---|---|---|
+| `strumenti.cartellaDati` | consigliato | Cartella di tabelle, registro, backup, contatore Openapi e token. **Fuori dall'applicazione**, per non perderla agli aggiornamenti. Predefinita: `${catalina.base}/dati/strumenti-forensi` |
+| `strumenti.attributoUtente` | sì, se GSL non usa l'autenticazione del container | Attributo di sessione con il nome dell'utente; accetta `oggetto.proprieta` (es. `utente.username`) |
+| `strumenti.gestore.ruolo` / `.attributo` + `.valore` / `.utenti` | sì, almeno uno | Chi può modificare le tabelle dalla pagina di gestione |
+| `strumenti.richiediUtente` | no | Predefinito `true` |
+| `strumenti.aggiornamentoAutomatico`, `strumenti.oraAggiornamento` | no | Aggiornamento giornaliero di tassi BCE e indice FOI (predefinito alle 6) |
+| `strumenti.openapi.fileToken` **[nuovo]** | no | File con il token Openapi. Predefinito: `openapi-token.txt` nella cartella dei dati |
+| `strumenti.openapi.limiteMensile` **[nuovo]** | no | Ricerche CAP con Openapi al mese (predefinito 1000, la quota gratuita). Abbassarlo se lo stesso account Openapi è usato anche da altri programmi |
+
+## 4. Token Openapi (ricerca CAP) **[nuovo]**
+
+1. Sulla console Openapi creare un token con l'autorizzazione `POST:geocoding.openapi.it/geocode`.
+2. Metterlo **in uno solo** di questi posti:
+   - variabile d'ambiente `STRUMENTI_OPENAPI_TOKEN` di Tomcat (per esempio in `setenv.sh` / `setenv.bat`), oppure
+   - file `openapi-token.txt` nella cartella dei dati (solo il token, su una riga).
+3. **Mai** nel `web.xml`, nella pagina o in un repository.
+
+Senza token la ricerca funziona lo stesso con le altre fonti. Il server conta le richieste del mese in `openapi-conteggio.json` (cartella dei dati) e si ferma al limite, così non si paga nulla oltre la quota gratuita.
+
+## 5. Rete
+
+### Il server di GSL deve poter uscire in HTTPS (porta 443) verso:
+
+| Indirizzo | Uso | Quando |
+|---|---|---|
+| `data-api.ecb.europa.eu` | tassi BCE | ogni giorno, automatico |
+| `esploradati.istat.it` | indice FOI | ogni giorno, automatico |
+| `ec.europa.eu` | verifica partita IVA (VIES) | su richiesta dell'utente |
+| `anncsu.open.agenziaentrate.gov.it` **[nuovo]** | posizione dei numeri civici (archivio ANNCSU, gratuito, senza chiave) | ricerca CAP |
+| `nominatim.openstreetmap.org` **[nuovo]** | tratti di strada e indirizzi (OpenStreetMap) | ricerca CAP |
+| `geocoding.openapi.it` **[nuovo]** | ricerca CAP con Openapi | solo se è installato il token |
+
+Se il server esce tramite proxy: nella JVM di Tomcat `-Dhttps.proxyHost=… -Dhttps.proxyPort=…`.
+Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regola d'uso del servizio) e i risultati restano in memoria: non servono altre impostazioni.
+
+### I computer degli utenti (browser) devono poter raggiungere:
+
+| Indirizzo | Uso |
+|---|---|
+| GSL stesso | pagina e servizi |
+| `api.normattiva.it` | sezione «Codici» (testo degli articoli e versioni precedenti) |
+| `api.gleif.org` | dati dell'impresa nella verifica della partita IVA (banca dati LEI) |
+
+Per la ricerca del CAP i computer degli utenti **non** devono più raggiungere OpenStreetMap: dentro GSL lo fa il server **[nuovo]**.
+
+## 6. Menù di GSL
+
+- Voce **per tutti**: `/webapp/strumenti/`.
+- Voce **solo per l'amministrazione** («Tabelle di riferimento»): `/webapp/strumenti/gestione.html`, protetta dal controllo di accesso.
+- Se le pagine sono in un `<iframe>` con `sandbox`, servono almeno `allow-scripts allow-same-origin allow-downloads` (altrimenti non partono le esportazioni PDF, Word ed Excel).
+
+## 7. Verifiche dopo l'installazione
+
+| Prova | Risultato atteso |
+|---|---|
+| Log di Tomcat all'avvio | `Strumenti forensi: archivio in …` |
+| `/webapp/strumenti/api/tabelle` (da collegati) | JSON che inizia con `{"utente":"<nome>"` |
+| Pagina, in alto a destra | «Dati del server» (non «Modalità dimostrativa») |
+| Trova CAP: Napoli, `Via Domenico Fontana 22` | 80128, con nota che cita l'archivio ANNCSU **[nuovo]** |
+| Trova CAP con il token installato, un indirizzo non presente nell'ANNCSU | nota «Ricerche gratuite usate questo mese: n di 1000» **[nuovo]** |
+| Ufficio giudiziario competente: Napoli | Giudice di pace di Barra (municipalità VI) e di Napoli, procure, sorveglianza, TAR, giustizia tributaria… **[nuovo]** |
+| Codice fiscale: Abano Terme, nata il 01/01/1922 | «Alla data di nascita: Abano (PD)» **[nuovo]** |
+| Verifica partita IVA, pulsante VIES | risposta dell'archivio europeo |
+
+## 8. Servizi esposti dalla servlet (`/webapp/strumenti/api/…`, JSON)
+
+| Metodo e percorso | Uso |
+|---|---|
+| `GET tabelle`, `GET versione`, `GET registro` | tabelle e registro delle modifiche |
+| `POST tabelle/{id}/righe`, `POST aggiorna/{id}` | modifiche (solo gestore) |
+| `GET vies?paese=&numero=` | verifica partita IVA |
+| `GET civico?comune=&nome=&via=&civico=&esponente=` **[nuovo]** | civico nell'ANNCSU e CAP del tratto di via |
+| `GET cap?indirizzo=` **[nuovo]** | CAP con Openapi, entro il limite mensile |
+| `GET osm?q=` **[nuovo]** | ricerca indirizzo su OpenStreetMap |
+
+Le richieste `POST` devono avere `Content-Type: application/json` e venire dalla stessa origine della pagina.
+
+## 9. Aggiornamento dei dati (quando serve)
+
+Gli script sono in `strumenti-dati/` (Python 3, nessuna libreria esterna). Dopo averli eseguiti si ricopiano i file di `web/strumenti/` sul server.
+
+| Script | Rigenera | Quando |
+|---|---|---|
+| `genera_competenza.py` | `competenza-territoriale.json` | nuova legge sulle circoscrizioni o nuovo decreto sui giudici di pace (da aggiungere prima in `strumenti-dati/gdp/modifiche.json`) |
+| `genera_cap.py --file <csv>` | `cap-comuni.json` | nuovo elenco dei CAP (colonne `codice_belfiore;cap`) |
+| `genera_storico.py --file <csv>` | `comuni-storici.json` | nuovo elenco storico dei comuni |
+
+Correzioni puntuali senza rigenerare: tabelle «Competenza territoriale: integrazioni» e «Codici catastali: integrazioni» nella pagina di gestione.

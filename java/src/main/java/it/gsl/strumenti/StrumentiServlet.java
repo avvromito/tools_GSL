@@ -21,7 +21,8 @@ import javax.servlet.http.HttpSession;
  *   POST aggiorna/{id}                 aggiornamento immediato di una tabella automatica (bce, foi)
  *   GET  vies?paese=&numero=           verifica di una partita IVA nell'archivio europeo VIES
  *   GET  cap?indirizzo=                CAP di un indirizzo con Openapi Geocoding (entro il limite mensile gratuito)
- *   GET  civico?comune=&via=&civico=&esponente=   posizione del numero civico nell'archivio ANNCSU
+ *   GET  civico?comune=&nome=&via=&civico=&esponente=   posizione del civico (ANNCSU) e CAP del tratto di via (OpenStreetMap)
+ *   GET  osm?q=                        ricerca di un indirizzo su OpenStreetMap (Nominatim)
  */
 public class StrumentiServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -68,8 +69,25 @@ public class StrumentiServlet extends HttpServlet {
                 String com = String.valueOf(req.getParameter("comune")).trim().toUpperCase(), via = String.valueOf(req.getParameter("via")).trim();
                 String civ = String.valueOf(req.getParameter("civico")).trim(), esp = req.getParameter("esponente") == null ? "" : req.getParameter("esponente").trim();
                 if (!com.matches("[A-Z]\\d{3}") || via.length() < 2 || via.length() > 200 || !civ.matches("\\d{1,5}") || esp.length() > 10) { errore(res, 400, "Dati non validi"); return; }
-                try { invia(res, 200, Json.scrivi(Anncsu.cerca(com, via, civ, esp, Math.min(cfg().timeoutSecondi, 20)))); }
+                String nome = String.valueOf(req.getParameter("nome")).trim();
+                try {
+                    int to = Math.min(cfg().timeoutSecondi, 20);
+                    Map<String, Object> o = Anncsu.cerca(com, via, civ, esp, to);
+                    if ("ok".equals(o.get("stato")) && o.get("lat") instanceof Double && nome.length() > 1 && nome.length() < 100) {
+                        try {
+                            Map<String, Object> c = Osm.capDaPosizione(String.valueOf(o.get("strada")), nome, (Double) o.get("lat"), (Double) o.get("lon"), to);
+                            if (c != null) o.putAll(c);
+                        } catch (IOException e) { o.put("osm", "OpenStreetMap non raggiungibile: " + e.getMessage()); }
+                    }
+                    invia(res, 200, Json.scrivi(o));
+                }
                 catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: ANNCSU non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
+            } else if (p.equals("osm")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                String q = String.valueOf(req.getParameter("q")).replaceAll("[\\p{Cntrl}]", " ").trim();
+                if (q.length() < 3 || q.length() > 300) { errore(res, 400, "Indirizzo non valido"); return; }
+                try { Map<String, Object> o = new LinkedHashMap<String, Object>(); o.put("stato", "ok"); o.put("risultati", Osm.indirizzi(q, Math.min(cfg().timeoutSecondi, 20))); invia(res, 200, Json.scrivi(o)); }
+                catch (IOException e) { invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
             } else if (p.equals("cap")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String ind = String.valueOf(req.getParameter("indirizzo")).replaceAll("[\\p{Cntrl}]", " ").trim();
