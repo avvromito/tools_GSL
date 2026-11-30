@@ -1,6 +1,6 @@
 # Strumenti forensi per GSL
 
-Pagina con 21 calcolatori e la consultazione di 7 codici e della Costituzione per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
+Pagina con 21 calcolatori e la consultazione di 12 codici e della Costituzione per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
 
 Ci sono due pagine:
 
@@ -14,7 +14,7 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 | Termini e quote | Termini processuali, giorni tra due date (anche liberi), impugnazioni civili, amministrative e tributarie, quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
 | Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario |
-| Codici | Codice civile, di procedura civile, penale, di procedura penale, dei contratti pubblici, della strada, del consumo e Costituzione, con i testi collegati (preleggi, disposizioni di attuazione e di coordinamento, regolamento del Codice della strada): testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
+| Codici | Codice civile, di procedura civile, penale, di procedura penale (in testa, separati da una linea); poi codice dei contratti pubblici, del consumo, del processo amministrativo, della crisi d'impresa e dell'insolvenza, della navigazione, della privacy, della strada, delle assicurazioni private e Costituzione; con i testi collegati (preleggi, disposizioni di attuazione e di coordinamento, norme di attuazione e transitorie del processo amministrativo, regolamenti del Codice della strada e della navigazione marittima): testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
 | Verifiche su DB pubblici | Uffici giudiziari competenti per comune (tribunale, giudice di pace, corte d'appello, procure, minorenni, sorveglianza, corte d'assise, UNEP, sezione imprese, TAR, giustizia tributaria, usi civici), CAP per indirizzo, codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES; se la partita IVA è corretta e l'impresa è nella banca dati pubblica dei codici LEI di GLEIF, ne mostra anche i dati), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), imposta di registro: se si conoscono gli estremi dell'atto giudiziario, verifica dell'importo liquidato dall'Agenzia delle Entrate (dentro GSL, con ufficio, ufficio giudiziario, tipo e anno da menu a tendina); altrimenti calcolo per sentenze, compravendite e locazioni |
 
 ## Contenuto del repository

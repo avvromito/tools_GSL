@@ -27,6 +27,14 @@ CODICI = {   # stessa lista di IndiceCodici.TESTI nel servizio Java
     'cdsreg': 'decreto.del.presidente.della.repubblica:1992-12-16;495',
     'consumo': 'decreto.legislativo:2005-09-06;206',
     'cost': 'costituzione:1947-12-27',
+    'cpa': 'decreto.legislativo:2010-07-02;104:2',
+    'cpaatt': 'decreto.legislativo:2010-07-02;104:3',
+    'cpatrans': 'decreto.legislativo:2010-07-02;104:4',
+    'crisi': 'decreto.legislativo:2019-01-12;14',
+    'nav': 'regio.decreto:1942-03-30;327:1',
+    'navreg': 'decreto.del.presidente.della.repubblica:1952-02-15;328:1',
+    'privacy': 'decreto.legislativo:2003-06-30;196',
+    'assic': 'decreto.legislativo:2005-09-07;209',
 }
 
 def curl(url):
@@ -55,7 +63,7 @@ def main():
         for u, e in voci:
             i = id_articolo(e)
             if i and tipo_di(u) == tipo and not re.search(r'art\.idGruppo=0&', u) and i not in ids: ids.append(i)
-        if len(ids) < 20: raise SystemExit(f'Indice di {k} troppo corto ({len(ids)} articoli): pagina di Normattiva cambiata?')
+        if len(ids) < 2: raise SystemExit(f'Indice di {k} troppo corto ({len(ids)} articoli): pagina di Normattiva cambiata?')
         indice[k] = ids
         print(f'{k}: {len(ids)} articoli, da {ids[0]} a {ids[-1]}')
     dati = {'aggiornato': datetime.date.today().isoformat(), 'fonte': 'Normattiva, elenco degli articoli di ciascun atto', 'codici': indice}

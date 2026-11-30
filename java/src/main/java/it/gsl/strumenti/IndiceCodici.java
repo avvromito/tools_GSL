@@ -46,6 +46,14 @@ final class IndiceCodici {
         TESTI.put("cdsreg", "decreto.del.presidente.della.repubblica:1992-12-16;495");
         TESTI.put("consumo", "decreto.legislativo:2005-09-06;206");
         TESTI.put("cost", "costituzione:1947-12-27");
+        TESTI.put("cpa", "decreto.legislativo:2010-07-02;104:2");
+        TESTI.put("cpaatt", "decreto.legislativo:2010-07-02;104:3");
+        TESTI.put("cpatrans", "decreto.legislativo:2010-07-02;104:4");
+        TESTI.put("crisi", "decreto.legislativo:2019-01-12;14");
+        TESTI.put("nav", "regio.decreto:1942-03-30;327:1");
+        TESTI.put("navreg", "decreto.del.presidente.della.repubblica:1952-02-15;328:1");
+        TESTI.put("privacy", "decreto.legislativo:2003-06-30;196");
+        TESTI.put("assic", "decreto.legislativo:2005-09-07;209");
     }
     private static final Pattern VOCE = Pattern.compile("showArticle\\('([^']+)', this\\);\" class=\"numero_articolo\">([^<]+)<");
     private static final Pattern ETICHETTA = Pattern.compile("^(?:art\\.\\s*)?(\\d+)\\s*[- ]?\\s*([a-z]*)\\s*(?:\\.\\s*(\\d+))?\\s*$");
@@ -75,7 +83,7 @@ final class IndiceCodici {
         for (Map.Entry<String, String> t : TESTI.entrySet()) {
             try {
                 List<String> ids = articoli(scarica("https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:" + t.getValue(), timeoutSecondi), t.getValue());
-                if (ids.size() < 20) throw new IOException("indice troppo corto (" + ids.size() + " articoli)");
+                if (ids.size() < 2) throw new IOException("indice troppo corto (" + ids.size() + " articoli)");
                 Object v = vecchi.get(t.getKey());
                 if (v instanceof List) for (String id : ids) if (!((List<Object>) v).contains(id)) nuovi++;
                 codici.put(t.getKey(), ids);

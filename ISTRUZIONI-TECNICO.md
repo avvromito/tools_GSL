@@ -23,7 +23,7 @@ I file di dati della cartella `web/strumenti/` (`*.json` e le copie `*.js`) vann
 - `comuni-storici.json` **[nuovo]**: nomi e province dei comuni nel tempo, per il codice fiscale;
 - `competenza-territoriale.json` **[aggiornato]**: tribunali, giudici di pace (ricostruiti dal D.M. 10/11/2014 e dai decreti successivi) e tutti gli altri uffici competenti;
 - `cap-comuni.json` **[aggiornato]**: CAP dei comuni;
-- `codici-indice.json` **[nuovo]**: sequenza degli articoli di ciascun codice, per gli articoli vicini e i pulsanti ‹ ›.
+- `codici-indice.json` **[aggiornato]**: sequenza degli articoli di ciascun codice (ora 22 testi, con i nuovi codici delle assicurazioni, del processo amministrativo, della navigazione, della crisi d'impresa e della privacy), per gli articoli vicini e i pulsanti ‹ ›.
 
 ## 2. `WEB-INF/web.xml`
 
@@ -105,10 +105,11 @@ Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regol
 | Imposta di registro → «Conosco gli estremi»: dai menu ufficio Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile, 2022, numero 5384 | totale liquidato € 462,75 (imposta di registro € 454,00 e notifica € 8,75) **[nuovo]** |
 | Codici → Codice civile, art. 2043 | testo dell'articolo e, con «Versioni precedenti», le versioni storiche **[nuovo: passa dal server]** |
 | Codici → Codice civile, art. 2044, poi clic sull'articolo a destra | gli articoli scorrono e l'art. 2045 passa al centro, con i pulsanti PDF, DOCX, XLSX **[nuovo]** |
+| Codici → Codice del processo amministrativo, casella «Testo»: Norme di attuazione, art. 1 | testo dell'art. 1 (Registro generale dei ricorsi) **[nuovo]** |
 | Codici → Codice civile, casella «Testo»: Disposizioni di attuazione, art. 79 | testo dell'art. 79 disp. att. c.c. **[nuovo]** |
 | Codici → Codice di procedura civile, art. 473, menu dei sottonumeri: bis.12 | si apre l'art. 473-bis.12 **[nuovo]** |
-| Log di Tomcat qualche minuto dopo il primo avvio | `Strumenti forensi: indice dei codici aggiornato (14 testi, …)` e file `codici-indice.json` nella cartella dei dati **[nuovo]** |
-| Pagina di gestione → «Aggiorna l'indice dei codici» | messaggio «Indice dei codici aggiornato: 14 testi, n articoli nuovi» **[nuovo]** |
+| Log di Tomcat qualche minuto dopo il primo avvio | `Strumenti forensi: indice dei codici aggiornato (22 testi, …)` e file `codici-indice.json` nella cartella dei dati **[nuovo]** |
+| Pagina di gestione → «Aggiorna l'indice dei codici» | messaggio «Indice dei codici aggiornato: 22 testi, n articoli nuovi» **[nuovo]** |
 
 ## 8. Servizi esposti dalla servlet (`/webapp/strumenti/api/…`, JSON)
 

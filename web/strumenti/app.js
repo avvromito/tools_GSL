@@ -1396,11 +1396,20 @@ const CODICI = [
   { k: 'cpp', titolo: 'Codice di procedura penale', breve: 'Codice di procedura penale', sigla: 'c.p.p.', urn: 'decreto.del.presidente.della.repubblica:1988-09-22;447', atto: 'D.P.R. 22 settembre 1988, n. 447', es: '405' },
   { k: 'cppatt', padre: 'cpp', titolo: 'Norme di attuazione del codice di procedura penale', breve: 'Norme di attuazione, di coordinamento e transitorie', sigla: 'disp. att. c.p.p.', urn: 'decreto.legislativo:1989-07-28;271:1', atto: 'D.Lgs. 28 luglio 1989, n. 271', es: '1' },
   { k: 'appalti', titolo: 'Codice dei contratti pubblici', breve: 'Codice dei contratti pubblici', sigla: 'D.Lgs. 36/2023', urn: 'decreto.legislativo:2023-03-31;36', atto: 'D.Lgs. 31 marzo 2023, n. 36', es: '17' },
+  { k: 'consumo', titolo: 'Codice del consumo', breve: 'Codice del consumo', sigla: 'cod. cons.', urn: 'decreto.legislativo:2005-09-06;206', atto: 'D.Lgs. 6 settembre 2005, n. 206', es: '33' },
+  { k: 'cpa', titolo: 'Codice del processo amministrativo', breve: 'Codice del processo amministrativo', sigla: 'c.p.a.', urn: 'decreto.legislativo:2010-07-02;104:2', atto: 'D.Lgs. 2 luglio 2010, n. 104, allegato 1', es: '29' },
+  { k: 'cpaatt', padre: 'cpa', titolo: 'Norme di attuazione del codice del processo amministrativo', breve: 'Norme di attuazione', sigla: 'disp. att. c.p.a.', urn: 'decreto.legislativo:2010-07-02;104:3', atto: 'D.Lgs. 2 luglio 2010, n. 104, allegato 2', es: '1' },
+  { k: 'cpatrans', padre: 'cpa', titolo: 'Norme transitorie del codice del processo amministrativo', breve: 'Norme transitorie', sigla: 'norme trans. c.p.a.', urn: 'decreto.legislativo:2010-07-02;104:4', atto: 'D.Lgs. 2 luglio 2010, n. 104, allegato 3', es: '1' },
+  { k: 'crisi', titolo: 'Codice della crisi d’impresa e dell’insolvenza', breve: 'Codice della crisi d’impresa e dell’insolvenza', sigla: 'CCII', urn: 'decreto.legislativo:2019-01-12;14', atto: 'D.Lgs. 12 gennaio 2019, n. 14', es: '2' },
+  { k: 'nav', titolo: 'Codice della navigazione', breve: 'Codice della navigazione', sigla: 'c. nav.', urn: 'regio.decreto:1942-03-30;327:1', atto: 'R.D. 30 marzo 1942, n. 327', es: '1' },
+  { k: 'navreg', padre: 'nav', titolo: 'Regolamento per l’esecuzione del codice della navigazione (navigazione marittima)', breve: 'Regolamento di esecuzione (navigazione marittima)', sigla: 'reg. nav. mar.', urn: 'decreto.del.presidente.della.repubblica:1952-02-15;328:1', atto: 'D.P.R. 15 febbraio 1952, n. 328', es: '1' },
+  { k: 'privacy', titolo: 'Codice della privacy', breve: 'Codice in materia di protezione dei dati personali', sigla: 'cod. privacy', urn: 'decreto.legislativo:2003-06-30;196', atto: 'D.Lgs. 30 giugno 2003, n. 196', es: '2-ter' },
   { k: 'strada', titolo: 'Codice della strada', breve: 'Codice della strada', sigla: 'C.d.S.', urn: 'decreto.legislativo:1992-04-30;285', atto: 'D.Lgs. 30 aprile 1992, n. 285', es: '142' },
   { k: 'cdsreg', padre: 'strada', titolo: 'Regolamento di esecuzione e di attuazione del codice della strada', breve: 'Regolamento di esecuzione e di attuazione', sigla: 'reg. C.d.S.', urn: 'decreto.del.presidente.della.repubblica:1992-12-16;495', atto: 'D.P.R. 16 dicembre 1992, n. 495', es: '1' },
-  { k: 'consumo', titolo: 'Codice del consumo', breve: 'Codice del consumo', sigla: 'cod. cons.', urn: 'decreto.legislativo:2005-09-06;206', atto: 'D.Lgs. 6 settembre 2005, n. 206', es: '33' },
+  { k: 'assic', titolo: 'Codice delle assicurazioni private', breve: 'Codice delle assicurazioni private', sigla: 'cod. ass.', urn: 'decreto.legislativo:2005-09-07;209', atto: 'D.Lgs. 7 settembre 2005, n. 209', es: '148' },
   { k: 'cost', titolo: 'Costituzione', breve: 'Costituzione della Repubblica italiana', sigla: 'Cost.', urn: 'costituzione:1947-12-27', atto: 'Costituzione della Repubblica italiana', es: '24' }];
-const PRINCIPALI = CODICI.filter(c => !c.padre), testiDi = k => CODICI.filter(c => c.k === k || c.padre === k);
+const PRINCIPALI = CODICI.filter(c => !c.padre), N_MAGGIORI = 4,   // codice civile, di procedura civile, penale, di procedura penale; poi una linea
+  testiDi = k => CODICI.filter(c => c.k === k || c.padre === k);
 const CODICE = k => CODICI.find(c => c.k === k);
 const LATINI = ['bis', 'ter', 'quater', 'quinquies', 'sexies', 'septies', 'octies', 'novies', 'decies', 'undecies', 'duodecies', 'terdecies', 'quaterdecies', 'quinquiesdecies', 'sexiesdecies', 'septiesdecies', 'octiesdecies'];
 function normArt(s) {
@@ -1460,6 +1469,10 @@ function analizzaArticolo(html) {
     const i = righeH.findIndex(r => /^(<mark>)?(\(\()?\s*Art\.\s*\d/i.test(r.replace(/<\/?mark>/g, '').trim()));
     if (i > 0) righeH = righeH.slice(i);
   }
+  if (righeH.length && !/^(<mark>)?(\(\()?\s*Art\./i.test(righeH[0].replace(/<\/?mark>/g, '').trim())) {
+    const i = righeH.slice(0, 6).findIndex(r => /^(<mark>)?(\(\()?\s*Art\.\s*\d/i.test(r.replace(/<\/?mark>/g, '').trim()));
+    if (i > 0) righeH = righeH.slice(i);
+  }
   let aperto = false;
   righeH = righeH.map(r => { let x = (aperto ? '<mark>' : '') + r.replace(/\(\(/g, () => { aperto = true; return '<mark>(('; }).replace(/\)\)/g, () => { aperto = false; return '))</mark>'; }); if (aperto) x += '</mark>'; return x; });
   const testo = righeH.map(r => r.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
@@ -1482,7 +1495,7 @@ function vistaCodice(k, artIn) {
   if (!($('palco') && $('palco').dataset.k === k)) {
     $('vista').innerHTML = `
   <section class="card" id="card-cerca"><div class="card-b cerca-art">
-    <div class="f"><label for="cod-k">Codice</label><select id="cod-k">${PRINCIPALI.map(x => `<option value="${x.k}"${x.k === (c.padre || c.k) ? ' selected' : ''}>${esc(x.titolo)}</option>`).join('')}</select></div>
+    <div class="f"><label for="cod-k">Codice</label><select id="cod-k">${PRINCIPALI.map((x, i) => (i === N_MAGGIORI ? '<option disabled>──────────────</option>' : '') + `<option value="${x.k}"${x.k === (c.padre || c.k) ? ' selected' : ''}>${esc(x.titolo)}</option>`).join('')}</select></div>
     <div class="f"><label for="cod-t">Testo</label><select id="cod-t"${testiDi(c.padre || c.k).length < 2 ? ' disabled' : ''}>${testiDi(c.padre || c.k).map(x => `<option value="${x.k}"${x.k === k ? ' selected' : ''}>${esc(x.breve)}</option>`).join('')}</select></div>
     <div class="f"><label for="cod-art">Articolo</label><div class="art-nav"><button type="button" class="btn b-light b-sm" data-art-p="-1" aria-label="Articolo precedente">‹</button><input type="text" id="cod-art" inputmode="numeric" value="${esc(a ? String(a.n) : '')}" placeholder="es. ${esc(c.es)}" autocomplete="off"><select id="cod-sub" aria-label="Sottonumero" title="Sottonumero (bis, ter…)"></select><button type="button" class="btn b-light b-sm" data-art-p="1" aria-label="Articolo successivo">›</button><button type="button" class="btn b-doc b-sm" id="cod-vai">Mostra</button></div></div>
     <div class="hint" id="cod-link"></div>
@@ -1644,7 +1657,7 @@ function disponi() {
 }
 function altezzaPalco() {
   const st = S.cod, palco = $('palco'); if (!palco || !st || !st.carte) return;
-  const c = st.seq && st.carte[st.seq.centro], h = Math.max(c ? c.offsetHeight : 0, 280);
+  const c = st.seq && st.carte[st.seq.centro], h = Math.max(c ? c.offsetHeight : 0, 420);
   palco.style.height = (h + 16) + 'px'; palco.style.setProperty('--h', h + 'px');
 }
 async function cercaVersioni(c, a, st, tok) {
@@ -1777,7 +1790,7 @@ function vistaHome() {
     <ul class="tl">${TOOLS.filter(t => t.cat === k).map(t => `<li><a href="#t-${t.id}">${icoTool(t)}<span class="tx">${esc(t.titolo)}<small>${esc(t.descr || t.norma)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section>`).join('')}
 
     <section class="card"><div class="card-h"><h2>Codici</h2><span class="badge bg-i">${PRINCIPALI.length}</span></div>
-    <ul class="tl">${PRINCIPALI.map(c => `<li><a href="#c-${c.k}"><span class="ico">${svg('ic-codice')}</span><span class="tx">${esc(c.titolo)}<small>${esc(c.atto)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section></div>`;
+    <ul class="tl">${PRINCIPALI.map((c, i) => `<li${i === N_MAGGIORI ? ' class="sep-sopra"' : ''}><a href="#c-${c.k}"><span class="ico">${svg('ic-codice')}</span><span class="tx">${esc(c.titolo)}<small>${esc(c.atto)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section></div>`;
 }
 window.addEventListener('hashchange', () => { if (S.tab) vai(location.hash.slice(1)); });
 function mostra() {
