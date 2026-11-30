@@ -96,7 +96,7 @@ Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regol
 | Codice fiscale: Abano Terme, nata il 01/01/1922 | «Alla data di nascita: Abano (PD)» **[nuovo]** |
 | Verifica partita IVA, pulsante VIES | risposta dell'archivio europeo |
 | Verifica partita IVA 00484960588 | compaiono i dati dell'impresa (ENI S.p.A.) dalla banca dati LEI **[nuovo: passa dal server]** |
-| Imposta di registro → «Importo liquidato dall'Agenzia delle Entrate»: ufficio Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile n. 5384/2022 | totale liquidato € 462,75 (imposta di registro € 454,00 e notifica € 8,75) **[nuovo]** |
+| Imposta di registro → «Conosco gli estremi»: dai menu ufficio Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile, 2022, numero 5384 | totale liquidato € 462,75 (imposta di registro € 454,00 e notifica € 8,75) **[nuovo]** |
 | Codici → Codice civile, art. 2043 | testo dell'articolo e, con «Versioni precedenti», le versioni storiche **[nuovo: passa dal server]** |
 
 ## 8. Servizi esposti dalla servlet (`/webapp/strumenti/api/…`, JSON)

@@ -827,29 +827,30 @@ const TOOLS = [
         dett: lista.length > 1 ? { titolo: nel.length ? 'Tratti della via trovati nel comune' : 'Risultati trovati', col: [{ l: 'CAP' }, { l: 'Indirizzo' }], righe: lista.map(r => [r.cap || '—', r.indirizzo]) } : null };
     } },
   { id: 'registro', cat: 'compensi', titolo: 'Imposta di registro', norma: 'D.P.R. 131/1986 · D.Lgs. 123/2025', tabelle: ['imposta_registro', 'tasso_legale'],
-    campi: [{ id: 'tipo', l: 'Atto', tipo: 'select', larga: 1, opz: [['giud', 'Sentenza o altro provvedimento giudiziario civile'], ['trasf', 'Compravendita di immobile'], ['loc', 'Locazione o affitto di immobile'], ['ade', 'Importo liquidato dall’Agenzia delle Entrate (atto giudiziario)']], val: 'giud' },
-      { id: 'data', l: 'Data dell’atto', tipo: 'data', val: () => iso(oggi()), mostra: v => v.tipo !== 'ade' },
-      { id: 'a_uff', l: 'Ufficio dell’Agenzia', tipo: 'testo', val: '', lista: 'dl-uffici-ade', larga: 1, hint: 'Scrivi il nome dell’ufficio (es. Napoli 3) e scegli dall’elenco.', mostra: v => v.tipo === 'ade' },
-      { id: 'a_ente', l: 'Ufficio giudiziario che ha emesso l’atto', tipo: 'select', larga: 1, opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).enti || [['', '— scegli prima l’ufficio dell’Agenzia —']], val: '', mostra: v => v.tipo === 'ade' },
-      { id: 'a_nat', l: 'Tipo di provvedimento', tipo: 'select', opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).nature || [['SC', 'SC - SENTENZA CIVILE']], val: 'SC', mostra: v => v.tipo === 'ade' },
-      { id: 'a_anno', l: 'Anno', tipo: 'select', opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).anni || [[String(oggi().getUTCFullYear()), String(oggi().getUTCFullYear())]], val: String(new Date().getFullYear() - 1), mostra: v => v.tipo === 'ade' },
-      { id: 'a_num', l: 'Numero del provvedimento', tipo: 'testo', val: '', mostra: v => v.tipo === 'ade' },
-      { id: 'g_cond', l: 'Somme di condanna (€)', tipo: 'euro', val: '25.000,00', mostra: v => v.tipo === 'giud' },
-      { id: 'g_acc', l: 'Diritti patrimoniali accertati (€)', tipo: 'euro', val: '0,00', mostra: v => v.tipo === 'giud' && !v.g_amm },
-      { id: 'g_iva', l: 'Di cui corrispettivi soggetti a IVA (€)', tipo: 'euro', val: '0,00', hint: 'Esclusi dall’imposta proporzionale.', mostra: v => v.tipo === 'giud' },
-      { id: 'g_amm', l: 'Provvedimento del TAR o del Consiglio di Stato', tipo: 'check', val: false, mostra: v => v.tipo === 'giud' },
-      { id: 'g_concil', l: 'Verbale di conciliazione giudiziale', tipo: 'check', val: false, mostra: v => v.tipo === 'giud' && !v.g_amm },
-      { id: 'g_gdp', l: 'Causa davanti al giudice di pace', tipo: 'check', val: false, mostra: v => v.tipo === 'giud' && !v.g_amm },
-      { id: 't_tipo', l: 'Immobile', tipo: 'select', larga: 1, opz: [['prima', 'Abitazione «prima casa» (non A1, A8, A9)'], ['abit', 'Altra abitazione'], ['altro', 'Altri fabbricati o terreni non agricoli'], ['agricolo', 'Terreno agricolo (acquirente non coltivatore diretto o IAP)'], ['iva', 'Abitazione acquistata da impresa con IVA']], val: 'prima', mostra: v => v.tipo === 'trasf' },
-      { id: 't_base', l: 'Base imponibile', tipo: 'seg', opz: [['prezzo', 'Prezzo'], ['pv', 'Valore catastale (prezzo-valore)']], val: 'pv', mostra: v => v.tipo === 'trasf' && (v.t_tipo === 'prima' || v.t_tipo === 'abit') },
-      { id: 't_prezzo', l: 'Prezzo dichiarato (€)', tipo: 'euro', val: '180.000,00', mostra: v => v.tipo === 'trasf' && v.t_tipo !== 'iva' },
-      { id: 't_rendita', l: 'Rendita catastale (€)', tipo: 'euro', val: '750,00', hint: 'Abitazione più pertinenze, come da visura.', mostra: v => v.tipo === 'trasf' && (v.t_tipo === 'prima' || v.t_tipo === 'abit') && v.t_base === 'pv' },
-      { id: 'l_tipo', l: 'Immobile locato', tipo: 'select', larga: 1, opz: [['abit', 'Abitazione o altro immobile urbano'], ['strum', 'Immobile strumentale (anche con IVA)'], ['rustico', 'Fondo rustico']], val: 'abit', mostra: v => v.tipo === 'loc' },
-      { id: 'l_canone', l: 'Canone annuo (€)', tipo: 'euro', val: '9.600,00', mostra: v => v.tipo === 'loc' },
-      { id: 'l_anni', l: 'Durata in anni', tipo: 'int', val: '4', mostra: v => v.tipo === 'loc' },
-      { id: 'l_pag', l: 'Pagamento', tipo: 'seg', opz: [['annuo', 'Anno per anno'], ['intero', 'Per l’intera durata']], val: 'annuo', mostra: v => v.tipo === 'loc' }],
+    campi: [{ id: 'modo', l: 'Estremi dell’atto', tipo: 'seg', larga: 1, opz: [['ade', 'Conosco gli estremi: verifica sull’Agenzia delle Entrate'], ['calc', 'Non conosco gli estremi: calcolo dell’imposta']], val: () => S.modo === 'server' ? 'ade' : 'calc' },
+      { id: 'tipo', l: 'Atto', tipo: 'select', larga: 1, opz: [['giud', 'Sentenza o altro provvedimento giudiziario civile'], ['trasf', 'Compravendita di immobile'], ['loc', 'Locazione o affitto di immobile']], val: 'giud', mostra: v => v.modo !== 'ade' },
+      { id: 'data', l: 'Data dell’atto', tipo: 'data', val: () => iso(oggi()), mostra: v => v.modo !== 'ade' },
+      { id: 'a_uff', l: 'Ufficio dell’Agenzia delle Entrate', tipo: 'select', larga: 1, opz: () => adeUffici() || [['', S.modo === 'server' ? 'Caricamento degli uffici…' : '— disponibile in GSL —']], val: '', mostra: v => v.modo === 'ade' },
+      { id: 'a_ente', l: 'Ufficio giudiziario che ha emesso l’atto', tipo: 'select', larga: 1, opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).enti || [['', adeCodice(v.a_uff) ? 'Caricamento…' : '— scegli prima l’ufficio dell’Agenzia —']], val: '', mostra: v => v.modo === 'ade' },
+      { id: 'a_nat', l: 'Tipo di provvedimento', tipo: 'select', opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).nature || [['SC', 'SC - SENTENZA CIVILE']], val: 'SC', mostra: v => v.modo === 'ade' },
+      { id: 'a_anno', l: 'Anno', tipo: 'select', opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).anni || [[String(oggi().getUTCFullYear()), String(oggi().getUTCFullYear())]], val: String(new Date().getFullYear() - 1), mostra: v => v.modo === 'ade' },
+      { id: 'a_num', l: 'Numero del provvedimento', tipo: 'testo', val: '', mostra: v => v.modo === 'ade' },
+      { id: 'g_cond', l: 'Somme di condanna (€)', tipo: 'euro', val: '25.000,00', mostra: v => v.modo !== 'ade' && v.tipo === 'giud' },
+      { id: 'g_acc', l: 'Diritti patrimoniali accertati (€)', tipo: 'euro', val: '0,00', mostra: v => v.modo !== 'ade' && v.tipo === 'giud' && !v.g_amm },
+      { id: 'g_iva', l: 'Di cui corrispettivi soggetti a IVA (€)', tipo: 'euro', val: '0,00', hint: 'Esclusi dall’imposta proporzionale.', mostra: v => v.modo !== 'ade' && v.tipo === 'giud' },
+      { id: 'g_amm', l: 'Provvedimento del TAR o del Consiglio di Stato', tipo: 'check', val: false, mostra: v => v.modo !== 'ade' && v.tipo === 'giud' },
+      { id: 'g_concil', l: 'Verbale di conciliazione giudiziale', tipo: 'check', val: false, mostra: v => v.modo !== 'ade' && v.tipo === 'giud' && !v.g_amm },
+      { id: 'g_gdp', l: 'Causa davanti al giudice di pace', tipo: 'check', val: false, mostra: v => v.modo !== 'ade' && v.tipo === 'giud' && !v.g_amm },
+      { id: 't_tipo', l: 'Immobile', tipo: 'select', larga: 1, opz: [['prima', 'Abitazione «prima casa» (non A1, A8, A9)'], ['abit', 'Altra abitazione'], ['altro', 'Altri fabbricati o terreni non agricoli'], ['agricolo', 'Terreno agricolo (acquirente non coltivatore diretto o IAP)'], ['iva', 'Abitazione acquistata da impresa con IVA']], val: 'prima', mostra: v => v.modo !== 'ade' && v.tipo === 'trasf' },
+      { id: 't_base', l: 'Base imponibile', tipo: 'seg', opz: [['prezzo', 'Prezzo'], ['pv', 'Valore catastale (prezzo-valore)']], val: 'pv', mostra: v => v.modo !== 'ade' && v.tipo === 'trasf' && (v.t_tipo === 'prima' || v.t_tipo === 'abit') },
+      { id: 't_prezzo', l: 'Prezzo dichiarato (€)', tipo: 'euro', val: '180.000,00', mostra: v => v.modo !== 'ade' && v.tipo === 'trasf' && v.t_tipo !== 'iva' },
+      { id: 't_rendita', l: 'Rendita catastale (€)', tipo: 'euro', val: '750,00', hint: 'Abitazione più pertinenze, come da visura.', mostra: v => v.modo !== 'ade' && v.tipo === 'trasf' && (v.t_tipo === 'prima' || v.t_tipo === 'abit') && v.t_base === 'pv' },
+      { id: 'l_tipo', l: 'Immobile locato', tipo: 'select', larga: 1, opz: [['abit', 'Abitazione o altro immobile urbano'], ['strum', 'Immobile strumentale (anche con IVA)'], ['rustico', 'Fondo rustico']], val: 'abit', mostra: v => v.modo !== 'ade' && v.tipo === 'loc' },
+      { id: 'l_canone', l: 'Canone annuo (€)', tipo: 'euro', val: '9.600,00', mostra: v => v.modo !== 'ade' && v.tipo === 'loc' },
+      { id: 'l_anni', l: 'Durata in anni', tipo: 'int', val: '4', mostra: v => v.modo !== 'ade' && v.tipo === 'loc' },
+      { id: 'l_pag', l: 'Pagamento', tipo: 'seg', opz: [['annuo', 'Anno per anno'], ['intero', 'Per l’intera durata']], val: 'annuo', mostra: v => v.modo !== 'ade' && v.tipo === 'loc' }],
     calcola(v) {
-      if (v.tipo === 'ade') return verificaTassazione(v);
+      if (v.modo === 'ade') return verificaTassazione(v);
       const d = P(v.data) || oggi(), tu = d >= new Date(Date.UTC(2027, 0, 1)), rif = art => tu ? `D.Lgs. 123/2025, all. 1, Tariffa parte I art. ${art}` : `D.P.R. 131/1986, Tariffa parte I art. ${art}`;
       const R = k => { const x = preg(k); if (!isFinite(x)) throw new Error('manca la voce «' + k + '» nella tabella Imposta di registro'); return x; };
       const arr = x => Math.round(x), note = [{ t: tu ? 'Atto dal 1° gennaio 2027: si applica il Testo unico D.Lgs. 1 agosto 2025 n. 123.' : 'Atto fino al 31 dicembre 2026: si applica il D.P.R. 26 aprile 1986 n. 131. Dal 2027 vale il Testo unico D.Lgs. 123/2025, con le stesse aliquote per questi atti.', ok: 1 }];
@@ -1254,14 +1255,16 @@ async function cercaCap(e) {
 /* ---------- importi liquidati dall'Agenzia delle Entrate per gli atti giudiziari (servizio pubblico, letto dal server) ---------- */
 S.ade = { uffici: null, estremi: {}, ris: {} };
 const adeCodice = t => { const m = String(t || '').match(/·\s*([A-Z0-9]{3})\s*$/) || String(t || '').trim().toUpperCase().match(/^([A-Z0-9]{3})$/); return m ? m[1] : ''; };
+/* elenco degli uffici dell'Agenzia come opzioni del menu a tendina (null finché non è caricato) */
 function adeUffici() {
-  if (S.ade.uffici || S.modo !== 'server') return S.ade.uffici;
+  if (S.modo !== 'server') return null;
+  if (Array.isArray(S.ade.uffici)) return S.ade.uffici;
+  if (S.ade.uffici === 'carico') return null;
   S.ade.uffici = 'carico';
   api('GET', 'tassazione?azione=uffici').then(o => {
     if (o.stato !== 'ok') throw new Error(o.messaggio || 'servizio non disponibile');
-    S.ade.uffici = o.uffici;
-    let el = $('dl-uffici-ade'); if (!el) { el = document.createElement('datalist'); el.id = 'dl-uffici-ade'; document.body.append(el); }
-    el.innerHTML = o.uffici.map(([c, n]) => `<option value="${esc(n + ' · ' + c)}"></option>`).join('');
+    S.ade.uffici = [['', '— scegli l’ufficio —']].concat(o.uffici.map(([c, n]) => [c, n.replace(/\s+/g, ' ')]));
+    if (S.vista && S.vista.tipo === 'tool' && S.vista.id === 'registro') vistaTool(TOOL('registro'));
   }).catch(err => { S.ade.uffici = null; toast('Elenco degli uffici dell’Agenzia non disponibile: ' + err.message, true); });
   return null;
 }
@@ -1281,7 +1284,7 @@ function verificaTassazione(v) {
   if (S.modo !== 'server') return { k: 'Importo liquidato', v: 'Disponibile in GSL', sub: 'Verifica sull’Agenzia delle Entrate', kv: [], note: [{ t: 'La verifica dell’importo liquidato interroga l’Agenzia delle Entrate tramite il server di GSL: in questa anteprima non è disponibile.' }] };
   adeUffici();
   const cod = adeCodice(v.a_uff);
-  if (!cod) return { errore: S.ade.uffici === 'carico' ? 'Caricamento dell’elenco degli uffici dell’Agenzia…' : 'Scegli l’ufficio dell’Agenzia delle Entrate dall’elenco.' };
+  if (!cod) return { errore: Array.isArray(S.ade.uffici) ? 'Scegli l’ufficio dell’Agenzia delle Entrate.' : 'Caricamento dell’elenco degli uffici dell’Agenzia…' };
   if (!adeEstremi(cod)) return { errore: 'Caricamento degli uffici giudiziari collegati…' };
   const num = String(v.a_num || '').trim();
   if (!/^\d{1,9}$/.test(num)) return { errore: 'Inserisci il numero del provvedimento (solo cifre).' };
