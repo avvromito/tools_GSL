@@ -12,14 +12,21 @@ from collections import Counter
 QUI = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(QUI, '..', 'web', 'strumenti')
 CK = os.path.join(QUI, '.cookie-normattiva.txt')
-CODICI = {
+CODICI = {   # stessa lista di IndiceCodici.TESTI nel servizio Java
     'cc': 'regio.decreto:1942-03-16;262:2',
+    'ccprel': 'regio.decreto:1942-03-16;262:1',
+    'ccatt': 'regio.decreto:1942-03-30;318:1',
     'cpc': 'regio.decreto:1940-10-28;1443:1',
+    'cpcatt': 'regio.decreto:1941-12-18;1368:1',
     'cp': 'regio.decreto:1930-10-19;1398:1',
+    'cpcoord': 'regio.decreto:1931-05-28;601',
     'cpp': 'decreto.del.presidente.della.repubblica:1988-09-22;447',
+    'cppatt': 'decreto.legislativo:1989-07-28;271:1',
     'appalti': 'decreto.legislativo:2023-03-31;36',
     'strada': 'decreto.legislativo:1992-04-30;285',
+    'cdsreg': 'decreto.del.presidente.della.repubblica:1992-12-16;495',
     'consumo': 'decreto.legislativo:2005-09-06;206',
+    'cost': 'costituzione:1947-12-27',
 }
 
 def curl(url):
@@ -42,12 +49,13 @@ def main():
         # il corpo del codice è la parte con più articoli: si escludono il decreto di approvazione, le
         # disposizioni preliminari (codice civile) e gli allegati, che hanno una numerazione propria
         conta = Counter(tipo_di(u) for u, e in voci if id_articolo(e) and not re.search(r'art\.idGruppo=0&', u))
-        tipo = conta.most_common(1)[0][0] if conta else None
+        parte = re.search(r':(\d+)$', urn)                        # «:N» = allegato N dell'atto
+        tipo = parte.group(1) if parte else (conta.most_common(1)[0][0] if conta else None)
         ids = []
         for u, e in voci:
             i = id_articolo(e)
             if i and tipo_di(u) == tipo and not re.search(r'art\.idGruppo=0&', u) and i not in ids: ids.append(i)
-        if len(ids) < 50: raise SystemExit(f'Indice di {k} troppo corto ({len(ids)} articoli): pagina di Normattiva cambiata?')
+        if len(ids) < 20: raise SystemExit(f'Indice di {k} troppo corto ({len(ids)} articoli): pagina di Normattiva cambiata?')
         indice[k] = ids
         print(f'{k}: {len(ids)} articoli, da {ids[0]} a {ids[-1]}')
     dati = {'aggiornato': datetime.date.today().isoformat(), 'fonte': 'Normattiva, elenco degli articoli di ciascun atto', 'codici': indice}

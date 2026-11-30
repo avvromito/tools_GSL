@@ -43,7 +43,7 @@ La pagina e i servizi `/strumenti/api/*` devono essere protetti dallo stesso con
 | `strumenti.attributoUtente` | sì, se GSL non usa l'autenticazione del container | Attributo di sessione con il nome dell'utente; accetta `oggetto.proprieta` (es. `utente.username`) |
 | `strumenti.gestore.ruolo` / `.attributo` + `.valore` / `.utenti` | sì, almeno uno | Chi può modificare le tabelle dalla pagina di gestione |
 | `strumenti.richiediUtente` | no | Predefinito `true` |
-| `strumenti.aggiornamentoAutomatico`, `strumenti.oraAggiornamento` | no | Aggiornamento giornaliero di tassi BCE e indice FOI (predefinito alle 6) |
+| `strumenti.aggiornamentoAutomatico`, `strumenti.oraAggiornamento` | no | Aggiornamento giornaliero di tassi BCE e indice FOI (predefinito alle 6) e settimanale dell'indice dei codici **[nuovo]** |
 | `strumenti.openapi.fileToken` **[nuovo]** | no | File con il token Openapi. Predefinito: `openapi-token.txt` nella cartella dei dati |
 | `strumenti.openapi.limiteMensile` **[nuovo]** | no | Ricerche CAP con Openapi al mese (predefinito 1000, la quota gratuita). Abbassarlo se lo stesso account Openapi è usato anche da altri programmi |
 
@@ -70,6 +70,7 @@ Senza token la ricerca funziona lo stesso con le altre fonti. Il server conta le
 | `nominatim.openstreetmap.org` **[nuovo]** | tratti di strada e indirizzi (OpenStreetMap) | ricerca CAP |
 | `geocoding.openapi.it` **[nuovo]** | ricerca CAP con Openapi | solo se è installato il token |
 | `api.normattiva.it` **[nuovo]** | sezione «Codici»: testo degli articoli e versioni precedenti | quando l'utente apre un articolo |
+| `www.normattiva.it` **[nuovo]** | sezione «Codici»: elenco aggiornato degli articoli di ogni codice (per i nuovi «bis», «ter»…) | ogni settimana, automatico, e quando il gestore preme «Aggiorna l'indice dei codici» |
 | `api.gleif.org` **[nuovo]** | dati dell'impresa nella verifica della partita IVA (banca dati LEI) | quando l'utente verifica una partita IVA |
 | `www1.agenziaentrate.gov.it` **[nuovo]** | importo liquidato per la registrazione di un atto giudiziario (servizio pubblico «Calcolo degli importi per la tassazione degli atti giudiziari», senza credenziali) | quando l'utente lo chiede nello strumento «Imposta di registro» |
 
@@ -103,6 +104,10 @@ Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regol
 | Verifica partita IVA 00484960588 | compaiono i dati dell'impresa (ENI S.p.A.) dalla banca dati LEI **[nuovo: passa dal server]** |
 | Imposta di registro → «Conosco gli estremi»: dai menu ufficio Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile, 2022, numero 5384 | totale liquidato € 462,75 (imposta di registro € 454,00 e notifica € 8,75) **[nuovo]** |
 | Codici → Codice civile, art. 2043 | testo dell'articolo e, con «Versioni precedenti», le versioni storiche **[nuovo: passa dal server]** |
+| Codici → Codice civile, casella «Testo»: Disposizioni di attuazione, art. 79 | testo dell'art. 79 disp. att. c.c. **[nuovo]** |
+| Codici → Codice di procedura civile, art. 473, menu dei sottonumeri: bis.12 | si apre l'art. 473-bis.12 **[nuovo]** |
+| Log di Tomcat qualche minuto dopo il primo avvio | `Strumenti forensi: indice dei codici aggiornato (14 testi, …)` e file `codici-indice.json` nella cartella dei dati **[nuovo]** |
+| Pagina di gestione → «Aggiorna l'indice dei codici» | messaggio «Indice dei codici aggiornato: 14 testi, n articoli nuovi» **[nuovo]** |
 
 ## 8. Servizi esposti dalla servlet (`/webapp/strumenti/api/…`, JSON)
 
@@ -116,6 +121,8 @@ Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regol
 | `GET osm?q=` **[nuovo]** | ricerca indirizzo su OpenStreetMap |
 | `GET normattiva?urn=` **[nuovo]** | testo di un articolo da Normattiva (sezione Codici) |
 | `GET gleif?percorso=` **[nuovo]** | dati della banca dati LEI (verifica partita IVA) |
+| `GET indice` **[nuovo]** | indice degli articoli dei codici salvato dal server (`{}` se non c'è ancora) |
+| `POST aggiorna-indice` **[nuovo]** | rifà subito l'indice dei codici da Normattiva (solo gestore) |
 | `GET tassazione?azione=uffici` / `azione=estremi&ufficio=` / `azione=atto&ufficio=&ente=&anno=&natura=&numero=` **[nuovo]** | uffici dell'Agenzia, uffici giudiziari collegati e importi liquidati per un atto giudiziario |
 
 Le richieste `POST` devono avere `Content-Type: application/json` e venire dalla stessa origine della pagina.
@@ -129,6 +136,6 @@ Gli script sono in `strumenti-dati/` (Python 3, nessuna libreria esterna). Dopo 
 | `genera_competenza.py` | `competenza-territoriale.json` | nuova legge sulle circoscrizioni o nuovo decreto sui giudici di pace (da aggiungere prima in `strumenti-dati/gdp/modifiche.json`) |
 | `genera_cap.py --file <csv>` | `cap-comuni.json` | nuovo elenco dei CAP (colonne `codice_belfiore;cap`) |
 | `genera_storico.py --file <csv>` | `comuni-storici.json` | nuovo elenco storico dei comuni |
-| `genera_indici_codici.py` **[nuovo]** | `codici-indice.json` | quando un codice riceve articoli nuovi (serve www.normattiva.it) |
+| `genera_indici_codici.py` **[nuovo]** | `codici-indice.json` | facoltativo: il server rifà da solo l'indice ogni settimana (nella cartella dei dati); lo script aggiorna la copia di partenza della pagina (serve www.normattiva.it) |
 
 Correzioni puntuali senza rigenerare: tabelle «Competenza territoriale: integrazioni» e «Codici catastali: integrazioni» nella pagina di gestione.

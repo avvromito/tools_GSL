@@ -1386,13 +1386,21 @@ function vai(h) {
 /* ======================= codici (testi da Normattiva) ======================= */
 const NORMATTIVA_API = 'https://api.normattiva.it/t/normattiva.api/bff-opendata/v1/api/v1/atto/dettaglio-atto-urn';
 const CODICI = [
-  { k: 'cc', titolo: 'Codice civile', sigla: 'c.c.', urn: 'regio.decreto:1942-03-16;262:2', atto: 'R.D. 16 marzo 1942, n. 262', es: '2043' },
-  { k: 'cpc', titolo: 'Codice di procedura civile', sigla: 'c.p.c.', urn: 'regio.decreto:1940-10-28;1443:1', atto: 'R.D. 28 ottobre 1940, n. 1443', es: '183' },
-  { k: 'cp', titolo: 'Codice penale', sigla: 'c.p.', urn: 'regio.decreto:1930-10-19;1398:1', atto: 'R.D. 19 ottobre 1930, n. 1398', es: '640' },
-  { k: 'cpp', titolo: 'Codice di procedura penale', sigla: 'c.p.p.', urn: 'decreto.del.presidente.della.repubblica:1988-09-22;447', atto: 'D.P.R. 22 settembre 1988, n. 447', es: '405' },
-  { k: 'appalti', titolo: 'Codice dei contratti pubblici', sigla: 'D.Lgs. 36/2023', urn: 'decreto.legislativo:2023-03-31;36', atto: 'D.Lgs. 31 marzo 2023, n. 36', es: '17' },
-  { k: 'strada', titolo: 'Codice della strada', sigla: 'C.d.S.', urn: 'decreto.legislativo:1992-04-30;285', atto: 'D.Lgs. 30 aprile 1992, n. 285', es: '142' },
-  { k: 'consumo', titolo: 'Codice del consumo', sigla: 'cod. cons.', urn: 'decreto.legislativo:2005-09-06;206', atto: 'D.Lgs. 6 settembre 2005, n. 206', es: '33' }];
+  { k: 'cc', titolo: 'Codice civile', breve: 'Codice civile', sigla: 'c.c.', urn: 'regio.decreto:1942-03-16;262:2', atto: 'R.D. 16 marzo 1942, n. 262', es: '2043' },
+  { k: 'ccprel', padre: 'cc', titolo: 'Disposizioni sulla legge in generale (preleggi)', breve: 'Disposizioni sulla legge in generale (preleggi)', sigla: 'prel.', urn: 'regio.decreto:1942-03-16;262:1', atto: 'R.D. 16 marzo 1942, n. 262', es: '12' },
+  { k: 'ccatt', padre: 'cc', titolo: 'Disposizioni di attuazione del codice civile', breve: 'Disposizioni di attuazione e transitorie', sigla: 'disp. att. c.c.', urn: 'regio.decreto:1942-03-30;318:1', atto: 'R.D. 30 marzo 1942, n. 318', es: '79' },
+  { k: 'cpc', titolo: 'Codice di procedura civile', breve: 'Codice di procedura civile', sigla: 'c.p.c.', urn: 'regio.decreto:1940-10-28;1443:1', atto: 'R.D. 28 ottobre 1940, n. 1443', es: '183' },
+  { k: 'cpcatt', padre: 'cpc', titolo: 'Disposizioni di attuazione del codice di procedura civile', breve: 'Disposizioni di attuazione e transitorie', sigla: 'disp. att. c.p.c.', urn: 'regio.decreto:1941-12-18;1368:1', atto: 'R.D. 18 dicembre 1941, n. 1368', es: '118' },
+  { k: 'cp', titolo: 'Codice penale', breve: 'Codice penale', sigla: 'c.p.', urn: 'regio.decreto:1930-10-19;1398:1', atto: 'R.D. 19 ottobre 1930, n. 1398', es: '640' },
+  { k: 'cpcoord', padre: 'cp', titolo: 'Disposizioni di coordinamento e transitorie del codice penale', breve: 'Disposizioni di coordinamento e transitorie', sigla: 'disp. coord. c.p.', urn: 'regio.decreto:1931-05-28;601', atto: 'R.D. 28 maggio 1931, n. 601', es: '1' },
+  { k: 'cpp', titolo: 'Codice di procedura penale', breve: 'Codice di procedura penale', sigla: 'c.p.p.', urn: 'decreto.del.presidente.della.repubblica:1988-09-22;447', atto: 'D.P.R. 22 settembre 1988, n. 447', es: '405' },
+  { k: 'cppatt', padre: 'cpp', titolo: 'Norme di attuazione del codice di procedura penale', breve: 'Norme di attuazione, di coordinamento e transitorie', sigla: 'disp. att. c.p.p.', urn: 'decreto.legislativo:1989-07-28;271:1', atto: 'D.Lgs. 28 luglio 1989, n. 271', es: '1' },
+  { k: 'appalti', titolo: 'Codice dei contratti pubblici', breve: 'Codice dei contratti pubblici', sigla: 'D.Lgs. 36/2023', urn: 'decreto.legislativo:2023-03-31;36', atto: 'D.Lgs. 31 marzo 2023, n. 36', es: '17' },
+  { k: 'strada', titolo: 'Codice della strada', breve: 'Codice della strada', sigla: 'C.d.S.', urn: 'decreto.legislativo:1992-04-30;285', atto: 'D.Lgs. 30 aprile 1992, n. 285', es: '142' },
+  { k: 'cdsreg', padre: 'strada', titolo: 'Regolamento di esecuzione e di attuazione del codice della strada', breve: 'Regolamento di esecuzione e di attuazione', sigla: 'reg. C.d.S.', urn: 'decreto.del.presidente.della.repubblica:1992-12-16;495', atto: 'D.P.R. 16 dicembre 1992, n. 495', es: '1' },
+  { k: 'consumo', titolo: 'Codice del consumo', breve: 'Codice del consumo', sigla: 'cod. cons.', urn: 'decreto.legislativo:2005-09-06;206', atto: 'D.Lgs. 6 settembre 2005, n. 206', es: '33' },
+  { k: 'cost', titolo: 'Costituzione', breve: 'Costituzione della Repubblica italiana', sigla: 'Cost.', urn: 'costituzione:1947-12-27', atto: 'Costituzione della Repubblica italiana', es: '24' }];
+const PRINCIPALI = CODICI.filter(c => !c.padre), testiDi = k => CODICI.filter(c => c.k === k || c.padre === k);
 const CODICE = k => CODICI.find(c => c.k === k);
 const LATINI = ['bis', 'ter', 'quater', 'quinquies', 'sexies', 'septies', 'octies', 'novies', 'decies', 'undecies', 'duodecies', 'terdecies', 'quaterdecies', 'quinquiesdecies', 'sexiesdecies', 'septiesdecies', 'octiesdecies'];
 function normArt(s) {
@@ -1404,10 +1412,13 @@ function normArt(s) {
 let caricamentoIndice = null;
 function indiceCodici() {
   if (S.indiceCod) return S.indiceCod;
-  if (!caricamentoIndice) caricamentoIndice = (window.CODICI_INDICE ? Promise.resolve(window.CODICI_INDICE)
+  const fisso = () => (window.CODICI_INDICE ? Promise.resolve(window.CODICI_INDICE)
     : fetch(document.body.dataset.codiciIndice || 'codici-indice.json', { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error('risposta ' + r.status); return r.json(); })
-      .catch(() => new Promise((ok, ko) => { const x = document.createElement('script'); x.src = 'codici-indice.js'; x.onload = () => window.CODICI_INDICE ? ok(window.CODICI_INDICE) : ko(new Error('file non valido')); x.onerror = () => ko(new Error('file non trovato')); document.head.append(x); })))
-    .then(d => { S.indiceCod = d.codici; if (S.cod && S.cod.vicini) { S.cod.vicini = null; articoliVicini(); } })
+      .catch(() => new Promise((ok, ko) => { const x = document.createElement('script'); x.src = 'codici-indice.js'; x.onload = () => window.CODICI_INDICE ? ok(window.CODICI_INDICE) : ko(new Error('file non valido')); x.onerror = () => ko(new Error('file non trovato')); document.head.append(x); })));
+  // dentro GSL l'indice aggiornato ogni settimana dal server ha la precedenza su quello della pagina
+  const server = () => S.modo === 'server' ? api('GET', 'indice').then(d => (d && d.codici) || {}).catch(() => ({})) : Promise.resolve({});
+  if (!caricamentoIndice) caricamentoIndice = Promise.all([fisso().catch(() => ({ codici: {} })), server()])
+    .then(([f, sv]) => { S.indiceCod = Object.assign({}, f.codici || {}, sv); if (S.aggiornaSottonumeri) S.aggiornaSottonumeri(); if (S.cod && S.cod.vicini) { S.cod.vicini = null; articoliVicini(); } })
     .catch(() => { caricamentoIndice = null; S.indiceCod = {}; if (S.cod && S.cod.vicini) { S.cod.vicini = null; articoliVicini(); } });
   return null;
 }
@@ -1444,6 +1455,11 @@ function analizzaArticolo(html) {
   };
   let righeH = ricco(d.body).split('\n').map(r => r.replace(/\s+/g, ' ').trim()).filter(Boolean);
   if (righeH.length && /^[A-Z ]{6,}$/.test(righeH[0].replace(/<[^>]+>/g, '')) && !/^ART/i.test(righeH[0])) righeH.shift();
+  // Normattiva unisce all'art. 1 di alcuni atti la formula di emanazione del decreto: la si toglie
+  if (righeH.length && /^(VITTORIO|IL PRESIDENTE|PER GRAZIA|Vist[oa]\b|UMBERTO)/i.test(righeH[0].replace(/<[^>]+>/g, ''))) {
+    const i = righeH.findIndex(r => /^(<mark>)?(\(\()?\s*Art\.\s*\d/i.test(r.replace(/<\/?mark>/g, '').trim()));
+    if (i > 0) righeH = righeH.slice(i);
+  }
   let aperto = false;
   righeH = righeH.map(r => { let x = (aperto ? '<mark>' : '') + r.replace(/\(\(/g, () => { aperto = true; return '<mark>(('; }).replace(/\)\)/g, () => { aperto = false; return '))</mark>'; }); if (aperto) x += '</mark>'; return x; });
   const testo = righeH.map(r => r.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
@@ -1464,8 +1480,9 @@ function vistaCodice(k, artIn) {
   const a = normArt(artIn || (st.art && st.art.label) || c.es);
   $('vista').innerHTML = `
   <section class="card" id="card-cerca"><div class="card-b cerca-art">
-    <div class="f"><label for="cod-k">Codice</label><select id="cod-k">${CODICI.map(x => `<option value="${x.k}"${x.k === k ? ' selected' : ''}>${esc(x.titolo)}</option>`).join('')}</select></div>
-    <div class="f"><label for="cod-art">Articolo</label><div class="art-nav"><button type="button" class="btn b-light b-sm" data-art-p="-1" aria-label="Articolo precedente">‹</button><input type="text" id="cod-art" value="${esc(a ? a.label : '')}" placeholder="es. ${esc(c.es)} o 2645-bis" autocomplete="off"><button type="button" class="btn b-light b-sm" data-art-p="1" aria-label="Articolo successivo">›</button><button type="button" class="btn b-doc b-sm" id="cod-vai">Mostra</button></div></div>
+    <div class="f"><label for="cod-k">Codice</label><select id="cod-k">${PRINCIPALI.map(x => `<option value="${x.k}"${x.k === (c.padre || c.k) ? ' selected' : ''}>${esc(x.titolo)}</option>`).join('')}</select></div>
+    <div class="f"><label for="cod-t">Testo</label><select id="cod-t"${testiDi(c.padre || c.k).length < 2 ? ' disabled' : ''}>${testiDi(c.padre || c.k).map(x => `<option value="${x.k}"${x.k === k ? ' selected' : ''}>${esc(x.breve)}</option>`).join('')}</select></div>
+    <div class="f"><label for="cod-art">Articolo</label><div class="art-nav"><button type="button" class="btn b-light b-sm" data-art-p="-1" aria-label="Articolo precedente">‹</button><input type="text" id="cod-art" inputmode="numeric" value="${esc(a ? String(a.n) : '')}" placeholder="es. ${esc(c.es)}" autocomplete="off"><select id="cod-sub" aria-label="Sottonumero" title="Sottonumero (bis, ter…)"></select><button type="button" class="btn b-light b-sm" data-art-p="1" aria-label="Articolo successivo">›</button><button type="button" class="btn b-doc b-sm" id="cod-vai">Mostra</button></div></div>
     <div class="hint" id="cod-link"></div>
   </div></section>
   <div class="grid2">
@@ -1477,11 +1494,26 @@ function vistaCodice(k, artIn) {
       <div class="card-b"><ul class="vers" id="vers"></ul><p class="hint" id="vers-stato"></p></div></section></div>
     <section class="card"><div class="card-h"><h2>${svg('i-doc')}Articoli vicini</h2><span class="r">${chev()}</span></div><div class="card-b" id="vicini"></div></section>
   </div>`;
-  const vai2 = () => { const x = normArt($('cod-art').value); if (!x) { toast('Numero di articolo non valido (es. 2043 o 2645-bis)', true); return; } vai('c-' + $('cod-k').value + '-' + x.id); };
-  $('cod-vai').onclick = vai2; $('cod-art').addEventListener('keydown', e => { if (e.key === 'Enter') vai2(); });
+  // sottonumeri (bis, ter, bis.1…) previsti per il numero scritto, presi dall'indice del testo
+  const sottonumeri = () => {
+    const sel = $('cod-sub'), x = normArt($('cod-art').value), L = (S.indiceCod || {})[k] || [];
+    if (!x) { sel.innerHTML = '<option value="">—</option>'; return; }
+    const varianti = L.filter(id => id === String(x.n) || (id.startsWith(String(x.n)) && /^[a-z.]/.test(id.slice(String(x.n).length))));
+    const voci = varianti.length ? varianti : [x.id];
+    const scelto = x.suf || x.sub ? x.id : (sel.dataset.voluto && voci.includes(sel.dataset.voluto) ? sel.dataset.voluto : voci[0]);
+    sel.innerHTML = voci.map(id => { const r = id.slice(String(x.n).length); return `<option value="${esc(id)}"${id === scelto ? ' selected' : ''}>${r ? esc(r.replace(/^([a-z]+)/, '$1').replace('.', '.')) : '—'}</option>`; }).join('');
+    if (x.suf || x.sub) $('cod-art').value = String(x.n);   // il sottonumero passa nel menu accanto
+  };
+  $('cod-sub').dataset.voluto = a ? a.id : '';
+  sottonumeri();
+  $('cod-art').addEventListener('input', () => { $('cod-sub').dataset.voluto = ''; sottonumeri(); });
+  S.aggiornaSottonumeri = sottonumeri;
+  const vai2 = () => { const x = normArt($('cod-art').value); if (!x) { toast('Numero di articolo non valido (es. 2043)', true); return; } vai('c-' + $('cod-t').value + '-' + ($('cod-sub').value || x.id)); };
+  $('cod-vai').onclick = vai2; $('cod-art').addEventListener('keydown', e => { if (e.key === 'Enter') vai2(); }); $('cod-sub').onchange = vai2;
   $('cod-k').onchange = () => vai('c-' + $('cod-k').value);
+  $('cod-t').onchange = () => vai('c-' + $('cod-t').value);
   document.querySelectorAll('[data-art-p]').forEach(b => b.onclick = () => {
-    const x = normArt($('cod-art').value) || a, L = (S.indiceCod || {})[k], pos = L ? L.indexOf(x.id) : -1, d = +b.dataset.artP;
+    const x = normArt($('cod-sub').value || $('cod-art').value) || a, L = (S.indiceCod || {})[k], pos = L ? L.indexOf(x.id) : -1, d = +b.dataset.artP;
     if (pos >= 0) { const nuovo = L[Math.min(L.length - 1, Math.max(0, pos + d))]; vai('c-' + k + '-' + nuovo); return; }
     vai('c-' + k + '-' + Math.max(1, x.n + d));
   });
@@ -1565,6 +1597,18 @@ async function cercaVicini(c, a, verso, quanti) {
   }
   return out;
 }
+/* numerazioni che potrebbero seguire l'articolo: 2043 → 2043-bis; 2043-bis → 2043-ter; 473-bis.72 → 473-bis.73 */
+function prossimeNumerazioni(a) {
+  const out = [];
+  if (a.sub) out.push(a.n + a.suf + '.' + (a.sub + 1));
+  else if (a.suf) { const i = LATINI.indexOf(a.suf); if (i >= 0 && i + 1 < LATINI.length) out.push(a.n + LATINI[i + 1]); }
+  else out.push(a.n + 'bis');
+  return out;
+}
+async function provaId(c, id) {
+  const v = await chiamaNormattiva(urnArt(c, { id })).catch(() => null);
+  return !!(v && !(/NON ANCORA ESISTENTE/i.test(v.html) && !dataNT(v.dal)));
+}
 function articoliVicini() {
   const st = S.cod; if (!st || !st.art || !$('vicini')) return;
   const c = CODICE(st.k), a = st.art, chiave = st.k + ':' + a.id;
@@ -1581,7 +1625,14 @@ function articoliVicini() {
     }).catch(() => ({ id, label: etichettaId(id), stato: 'errore' }))));
     const fattoI = () => S.cod === st && st.vicini && st.vicini.chiave === chiave;
     scarica(L.slice(Math.max(0, pos - 2), pos)).then(l => { if (fattoI()) { st.vicini.prima = l; disegnaVicini(); } });
-    scarica(L.slice(pos + 1, pos + 3)).then(l => { if (fattoI()) { st.vicini.dopo = l; disegnaVicini(); } });
+    // un articolo inserito da una legge recente (es. un nuovo bis) potrebbe non essere ancora nell'indice:
+    // si chiede a Normattiva la numerazione che verrebbe subito dopo e, se esiste, la si aggiunge
+    const succ = prossimeNumerazioni(a).filter(id => !L.includes(id));
+    Promise.all(succ.map(id => provaId(c, id))).then(ok => {
+      const nuovi = succ.filter((id, i) => ok[i]);
+      if (nuovi.length && fattoI()) { L.splice(pos + 1, 0, ...nuovi); if (S.aggiornaSottonumeri) S.aggiornaSottonumeri(); }
+      scarica(L.slice(pos + 1, pos + 3)).then(l => { if (fattoI()) { st.vicini.dopo = l; disegnaVicini(); } });
+    });
     return;
   }
   const prepara = l => l.map(({ n, k, r }) => {
@@ -1630,8 +1681,8 @@ function vistaHome() {
   $('vista').innerHTML = `<div class="home4" style="--n:${CATS.length + 1}">${CATS.map(([k, l]) => `<section class="card"><div class="card-h"><h2>${esc(l)}</h2><span class="badge bg-i">${TOOLS.filter(t => t.cat === k).length}</span></div>
     <ul class="tl">${TOOLS.filter(t => t.cat === k).map(t => `<li><a href="#t-${t.id}">${icoTool(t)}<span class="tx">${esc(t.titolo)}<small>${esc(t.descr || t.norma)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section>`).join('')}
 
-    <section class="card"><div class="card-h"><h2>Codici</h2><span class="badge bg-i">${CODICI.length}</span></div>
-    <ul class="tl">${CODICI.map(c => `<li><a href="#c-${c.k}"><span class="ico">${svg('ic-codice')}</span><span class="tx">${esc(c.titolo)}<small>${esc(c.atto)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section></div>`;
+    <section class="card"><div class="card-h"><h2>Codici</h2><span class="badge bg-i">${PRINCIPALI.length}</span></div>
+    <ul class="tl">${PRINCIPALI.map(c => `<li><a href="#c-${c.k}"><span class="ico">${svg('ic-codice')}</span><span class="tx">${esc(c.titolo)}<small>${esc(c.atto)}</small></span><span class="go" aria-hidden="true">›</span></a></li>`).join('')}</ul></section></div>`;
 }
 window.addEventListener('hashchange', () => { if (S.tab) vai(location.hash.slice(1)); });
 function mostra() {
@@ -1930,6 +1981,19 @@ function vistaPannelli() {
   <div class="home4 home-gest" style="--n:${gruppi.filter(g => g[1].length).length}">${gruppi.filter(g => g[1].length).map(([g, l]) => `<section class="card"><div class="card-h"><h2>${esc(g)}</h2><span class="badge bg-i">${l.length}</span></div>
     <ul class="tl">${l.map(id => { const t = T(id), u = ultimoAgg(id), s = statoTab(id); return `<li><a href="#tab-${id}"><span class="ico">${svg(gruppoTab(id)[1])}</span><span class="tx">${esc(t.titolo)}<small>${t.aggiornamento === 'automatico' ? 'Automatico' : 'Manuale'}${u ? ' · agg. ' + esc(fIso(u.data)) : ''}</small>${s.warn ? `<small class="avv">${esc(s.testo)}</small>` : ''}</span>${s.warn ? '<span class="badge bg-w" title="Da verificare">!</span>' : ''}<span class="go" aria-hidden="true">›</span></a></li>`; }).join('')}</ul></section>`).join('')}</div>`;
   $('vista').querySelectorAll('[data-h]').forEach(b => b.onclick = () => vai(b.dataset.h));
+  if (S.modo === 'server' && S.gestore) {
+    const bar = $('vista').querySelector('.barra-home'), b = document.createElement('button');
+    b.className = 'btn b-light b-sm'; b.type = 'button'; b.innerHTML = svg('ic-codice') + 'Aggiorna l’indice dei codici';
+    b.title = 'Rifà subito da Normattiva l’elenco degli articoli dei codici (il server lo fa da solo ogni settimana)';
+    b.onclick = async () => {
+      b.disabled = true; b.lastChild.textContent = 'Aggiornamento in corso…';
+      try { const r = await api('POST', 'aggiorna-indice', {}); S.indiceCod = null; caricamentoIndice = null;
+        toast(`Indice dei codici aggiornato: ${r.testi} testi, ${r.articoliNuovi} articoli nuovi` + (r.errori && r.errori.length ? `. Non aggiornati: ${r.errori.join('; ')}` : '.'), !!(r.errori && r.errori.length)); }
+      catch (err) { toast('Aggiornamento dell’indice non riuscito: ' + err.message, true); }
+      b.disabled = false; b.lastChild.textContent = 'Aggiorna l’indice dei codici';
+    };
+    bar.append(b);
+  }
   S.esportaVista = docRiepilogo;
 }
 function vistaRiepilogo() {

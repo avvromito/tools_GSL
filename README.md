@@ -1,6 +1,6 @@
 # Strumenti forensi per GSL
 
-Pagina con 21 calcolatori e la consultazione di 7 codici per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
+Pagina con 21 calcolatori e la consultazione di 7 codici e della Costituzione per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
 
 Ci sono due pagine:
 
@@ -14,7 +14,7 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 | Termini e quote | Termini processuali, giorni tra due date (anche liberi), impugnazioni civili, amministrative e tributarie, quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
 | Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario |
-| Codici | Codice civile, di procedura civile, penale, di procedura penale, dei contratti pubblici, della strada, del consumo: testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
+| Codici | Codice civile, di procedura civile, penale, di procedura penale, dei contratti pubblici, della strada, del consumo e Costituzione, con i testi collegati (preleggi, disposizioni di attuazione e di coordinamento, regolamento del Codice della strada): testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
 | Verifiche su DB pubblici | Uffici giudiziari competenti per comune (tribunale, giudice di pace, corte d'appello, procure, minorenni, sorveglianza, corte d'assise, UNEP, sezione imprese, TAR, giustizia tributaria, usi civici), CAP per indirizzo, codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES; se la partita IVA è corretta e l'impresa è nella banca dati pubblica dei codici LEI di GLEIF, ne mostra anche i dati), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), imposta di registro: se si conoscono gli estremi dell'atto giudiziario, verifica dell'importo liquidato dall'Agenzia delle Entrate (dentro GSL, con ufficio, ufficio giudiziario, tipo e anno da menu a tendina); altrimenti calcolo per sentenze, compravendite e locazioni |
 
 ## Contenuto del repository
@@ -156,7 +156,12 @@ I testi non sono salvati nella pagina: si chiedono al momento al servizio uffici
 
 - **Testo pulito:** l'articolo si apre senza i segni (( )) di Normattiva, senza i numeri delle note di aggiornamento e senza i rimandi alle parti soppresse; le parti inserite nel tempo tornano dentro la frase.
 - **Due evidenziazioni alternative** (attivarne una spegne l'altra): «Evidenzia le modifiche rispetto alla versione precedente» (aggiunte in verde, eliminazioni barrate) ed «Evidenzia le parti modificate nel tempo» (le parti tra (( )) come le segna Normattiva).
-- **Articoli vicini e pulsanti ‹ ›:** seguono la sequenza esatta del codice, comprese le numerazioni particolari (bis, ter… fino a viciessemel, e forme come 473-bis.1 o 2409-duodecies.1). L'indice ordinato è in `codici-indice.json`, ricavato dall'elenco degli articoli che Normattiva mostra per ciascun atto (`python3 strumenti-dati/genera_indici_codici.py`, serve www.normattiva.it; esclude decreto di approvazione, disposizioni preliminari e allegati). Va rigenerato quando un codice riceve articoli nuovi; per un articolo non ancora nell'indice la pagina cerca i vicini provando i numeri in ordine.
+- **Barra di ricerca:** casella «Codice» (per esempio Codice civile), casella «Testo» con il codice e i testi collegati (preleggi, disposizioni di attuazione; per il codice penale le disposizioni di coordinamento; per il Codice della strada il regolamento), poi il numero dell'articolo e il menu dei sottonumeri (bis, ter…, bis.1, bis.2…), che si riempie da solo appena si scrive il numero con i soli sottonumeri esistenti per quell'articolo.
+- **Articoli vicini e pulsanti ‹ ›:** seguono la sequenza esatta del codice, comprese le numerazioni particolari (bis, ter… fino a viciessemel, e forme come 473-bis.1 o 2409-duodecies.1). L'indice ordinato si ricava dall'elenco degli articoli che Normattiva mostra per ciascun atto (esclusi decreto di approvazione e allegati non richiesti):
+  - dentro GSL il server lo rifà **ogni settimana** e quando il gestore preme «Aggiorna l'indice dei codici» nella pagina di gestione (`GET api/indice`, `POST api/aggiorna-indice`; serve www.normattiva.it); il file è `codici-indice.json` nella cartella dei dati;
+  - la pagina ha anche una copia di partenza, `web/strumenti/codici-indice.json` (`python3 strumenti-dati/genera_indici_codici.py`);
+  - in più, quando si apre un articolo, la pagina prova il numero immediatamente successivo non ancora nell'indice (per esempio dopo 2645-bis il 2645-ter, dopo 473-bis.72 il 473-bis.73): un articolo appena inserito da una legge compare subito tra i vicini.
+- Nell'art. 1 dei testi approvati con decreto (disposizioni di coordinamento, regolamento del Codice della strada) la pagina toglie la formula di promulgazione del decreto.
 - Le esportazioni riportano il testo pulito, o quello con le (( )) se è attiva la seconda evidenziazione.
 - Se Normattiva non risponde, la pagina offre il collegamento all'articolo sul sito di Normattiva. Fa fede il testo pubblicato in Gazzetta Ufficiale.
 

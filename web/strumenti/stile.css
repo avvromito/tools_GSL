@@ -304,7 +304,9 @@ th{font-size:11.5px}
 .cerca-art .f{min-width:0}
 .cerca-art select{min-width:240px}
 .art-nav{display:flex;gap:6px;align-items:stretch}
-.art-nav input{width:130px}
+.art-nav #cod-art{width:84px;flex:0 0 84px}
+.cerca-art .art-nav #cod-sub{min-width:0;width:130px;flex:0 0 130px}
+.cerca-art #cod-t{min-width:280px}
 .cerca-art .hint{flex-basis:100%}
 #card-cerca{margin-bottom:16px}
 .art-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;color:var(--gray);margin-bottom:10px}
@@ -335,7 +337,7 @@ th{font-size:11.5px}
 .vers button{width:100%;text-align:left;display:flex;flex-direction:column;gap:1px;padding:7px 10px;border:1px solid var(--line);border-radius:.3rem;background:var(--white);cursor:pointer;font-size:13px;color:var(--dark)}
 .vers button b{color:var(--strong);font-size:13.5px}
 .vers button[aria-pressed="true"]{border-color:var(--primary);background:#eef2fd}
-@media (max-width:640px){.cerca-art select{min-width:0;width:100%}.cerca-art .f{flex:1 1 100%}.art-nav input{flex:1;width:auto}}
+@media (max-width:640px){.cerca-art select{min-width:0;width:100%}.cerca-art #cod-t{min-width:0}.cerca-art .f{flex:1 1 100%}.art-nav #cod-art{flex:1 1 0;width:auto}.cerca-art .art-nav #cod-sub{flex:1 1 0;width:auto}}
 
 /* ---- pagine iniziali: colonne che si stringono, poi forma compatta, poi righe simmetriche ---- */
 #vista{container:vista/inline-size}

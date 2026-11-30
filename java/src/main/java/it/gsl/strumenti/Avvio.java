@@ -37,6 +37,11 @@ public class Avvio implements ServletContextListener {
                 pianificatore = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "strumenti-forensi-aggiornamento"); t.setDaemon(true); return t; });
                 pianificatore.schedule(agg::aggiornaTutto, 5, TimeUnit.MINUTES);
                 pianificatore.scheduleAtFixedRate(agg::aggiornaTutto, minutiFinoAlle(cfg.oraAggiornamento), 24 * 60, TimeUnit.MINUTES);
+                // indice degli articoli dei codici: ogni settimana (e all'avvio se manca o è vecchio)
+                final java.nio.file.Path indice = cfg.cartellaDati.resolve("codici-indice.json");
+                final int to = cfg.timeoutSecondi;
+                Runnable rifai = () -> { try { IndiceCodici.aggiorna(indice, to); } catch (Exception e) { LOG.log(Level.WARNING, "Strumenti forensi: indice dei codici non aggiornato", e); } };
+                pianificatore.scheduleAtFixedRate(rifai, IndiceCodici.daAggiornare(indice) ? 15 : minutiFinoAlle(cfg.oraAggiornamento) + 60, 7 * 24 * 60, TimeUnit.MINUTES);
             }
         } catch (Exception e) {
             LOG.log(Level.SEVERE, "Strumenti forensi: avvio non riuscito: " + e.getMessage(), e);

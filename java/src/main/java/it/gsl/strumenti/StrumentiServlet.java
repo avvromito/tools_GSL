@@ -26,6 +26,8 @@ import javax.servlet.http.HttpSession;
  *   GET  normattiva?urn=               testo di un articolo da Normattiva (sezione Codici)
  *   GET  gleif?percorso=               dati della banca dati pubblica dei codici LEI (GLEIF)
  *   GET  tassazione?azione=uffici|estremi|atto&…   importi liquidati dall'Agenzia delle Entrate per un atto giudiziario
+ *   GET  indice                         indice degli articoli dei codici aggiornato dal server ({} se non c'è ancora)
+ *   POST aggiorna-indice               rifà subito l'indice dei codici da Normattiva (solo gestore)
  */
 public class StrumentiServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -97,6 +99,10 @@ public class StrumentiServlet extends HttpServlet {
                 if (per.length() > 400 || !per.matches("/(lei-records|entity-legal-forms)[A-Za-z0-9/_.,:%&=?\\[\\]\\-]*")) { errore(res, 400, "Richiesta non valida"); return; }
                 try { String r = Remoto.gleif(per, Math.min(cfg().timeoutSecondi, 20)); invia(res, 200, r == null ? "{\"nontrovato\":true}" : r); }
                 catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: GLEIF non raggiungibile", e); errore(res, 502, "Banca dati LEI non raggiungibile: " + e.getMessage()); }
+            } else if (p.equals("indice")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                String j = IndiceCodici.leggi(cfg().cartellaDati.resolve("codici-indice.json"));
+                invia(res, 200, j == null ? "{}" : j);
             } else if (p.equals("tassazione")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String az = String.valueOf(req.getParameter("azione")), uff = String.valueOf(req.getParameter("ufficio")).trim().toUpperCase();
@@ -158,6 +164,8 @@ public class StrumentiServlet extends HttpServlet {
                 Map<String, Object> corpo = Json.oggetto(leggiCorpo(req));
                 Map<String, Object> voce = a.modifica(p[1], corpo, utente);
                 invia(res, 200, "{\"tabella\":" + a.tabellaJson(p[1]) + ",\"voce\":" + Json.scrivi(voce) + "}");
+            } else if (p.length == 1 && p[0].equals("aggiorna-indice")) {
+                invia(res, 200, Json.scrivi(IndiceCodici.aggiorna(a.cartella().resolve("codici-indice.json"), cfg().timeoutSecondi)));
             } else if (p.length == 2 && p[0].equals("aggiorna")) {
                 Aggiornatore ag = aggiornatore();
                 if (!ag.automatica(p[1])) { errore(res, 400, "Questa tabella si aggiorna solo a mano"); return; }
