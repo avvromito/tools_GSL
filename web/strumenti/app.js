@@ -11,7 +11,7 @@ const nf = (v, d) => Number(v).toLocaleString('it-IT', { minimumFractionDigits: 
 const fmtE = v => (v < 0 ? '− ' : '') + '€ ' + nf(Math.abs(Math.round(v * 100) / 100), 2);
 const fmtP = (v, d) => nf(v, d == null ? 2 : d) + '%';
 const fmtI = v => nf(v, 0);
-const num = s => { s = String(s == null ? '' : s).trim().replace(/\s|€|%/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const v = parseFloat(s); return isFinite(v) ? v : NaN; };
+const num = s => { s = String(s == null ? '' : s).trim().replace(/\s|€|%/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); const v = parseFloat(s); return isFinite(v) ? v : NaN; };
 const P = s => { if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
 const iso = d => d.toISOString().slice(0, 10);
 const add = (d, n) => new Date(d.getTime() + n * DAY);
@@ -828,19 +828,18 @@ const TOOLS = [
     } },
   { id: 'registro', cat: 'verifiche', titolo: 'Imposta di registro', norma: 'D.P.R. 131/1986 · D.Lgs. 123/2025', tabelle: ['imposta_registro', 'tasso_legale'],
     campi: [{ id: 'modo', l: 'Estremi dell’atto', tipo: 'seg', larga: 1, opz: [['ade', 'Conosco gli estremi: verifica sull’Agenzia delle Entrate'], ['calc', 'Non conosco gli estremi: calcolo dell’imposta']], val: () => S.modo === 'server' ? 'ade' : 'calc' },
-      { id: 'tipo', l: 'Atto', tipo: 'select', larga: 1, opz: [['giud', 'Sentenza o altro provvedimento giudiziario civile'], ['trasf', 'Compravendita di immobile'], ['loc', 'Locazione o affitto di immobile']], val: 'giud', mostra: v => v.modo !== 'ade' },
+      { id: 'tipo', l: 'Atto', tipo: 'select', larga: 1, opz: [['giud', 'Sentenza o altro provvedimento giudiziario civile'], ['concil', 'Verbale di conciliazione giudiziale'], ['trasf', 'Compravendita di immobile'], ['loc', 'Locazione o affitto di immobile']], val: 'giud', mostra: v => v.modo !== 'ade' },
       { id: 'data', l: 'Data dell’atto', tipo: 'data', val: () => iso(oggi()), mostra: v => v.modo !== 'ade' },
       { id: 'a_uff', l: 'Ufficio dell’Agenzia delle Entrate', tipo: 'select', larga: 1, opz: () => adeUffici() || [['', S.modo === 'server' ? 'Caricamento degli uffici…' : '— disponibile in GSL —']], val: '', mostra: v => v.modo === 'ade' },
       { id: 'a_ente', l: 'Ufficio giudiziario che ha emesso l’atto', tipo: 'select', larga: 1, opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).enti || [['', adeCodice(v.a_uff) ? 'Caricamento…' : '— scegli prima l’ufficio dell’Agenzia —']], val: '', mostra: v => v.modo === 'ade' },
       { id: 'a_nat', l: 'Tipo di provvedimento', tipo: 'select', opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).nature || [['SC', 'SC - SENTENZA CIVILE']], val: 'SC', mostra: v => v.modo === 'ade' },
       { id: 'a_anno', l: 'Anno', tipo: 'select', opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).anni || [[String(oggi().getUTCFullYear()), String(oggi().getUTCFullYear())]], val: String(new Date().getFullYear() - 1), mostra: v => v.modo === 'ade' },
       { id: 'a_num', l: 'Numero del provvedimento', tipo: 'testo', val: '', mostra: v => v.modo === 'ade' },
-      { id: 'g_cond', l: 'Somme di condanna (€)', tipo: 'euro', val: '25.000,00', mostra: v => v.modo !== 'ade' && v.tipo === 'giud' },
+      { id: 'g_cond', l: v => v.tipo === 'concil' ? 'Somme o valori oggetto della conciliazione (€)' : 'Somme di condanna (€)', tipo: 'euro', val: '25.000,00', mostra: v => v.modo !== 'ade' && (v.tipo === 'giud' || v.tipo === 'concil') },
       { id: 'g_acc', l: 'Diritti patrimoniali accertati (€)', tipo: 'euro', val: '0,00', mostra: v => v.modo !== 'ade' && v.tipo === 'giud' && !v.g_amm },
-      { id: 'g_iva', l: 'Di cui corrispettivi soggetti a IVA (€)', tipo: 'euro', val: '0,00', hint: 'Esclusi dall’imposta proporzionale.', mostra: v => v.modo !== 'ade' && v.tipo === 'giud' },
+      { id: 'g_iva', l: 'Di cui corrispettivi soggetti a IVA (€)', tipo: 'euro', val: '0,00', hint: 'Esclusi dall’imposta proporzionale.', mostra: v => v.modo !== 'ade' && (v.tipo === 'giud' || v.tipo === 'concil') },
       { id: 'g_amm', l: 'Provvedimento del TAR o del Consiglio di Stato', tipo: 'check', val: false, mostra: v => v.modo !== 'ade' && v.tipo === 'giud' },
-      { id: 'g_concil', l: 'Verbale di conciliazione giudiziale', tipo: 'check', val: false, mostra: v => v.modo !== 'ade' && v.tipo === 'giud' && !v.g_amm },
-      { id: 'g_gdp', l: 'Causa davanti al giudice di pace', tipo: 'check', val: false, mostra: v => v.modo !== 'ade' && v.tipo === 'giud' && !v.g_amm },
+      { id: 'g_gdp', l: 'Causa davanti al giudice di pace', tipo: 'check', val: false, mostra: v => v.modo !== 'ade' && ((v.tipo === 'giud' && !v.g_amm) || v.tipo === 'concil') },
       { id: 't_tipo', l: 'Immobile', tipo: 'select', larga: 1, opz: [['prima', 'Abitazione «prima casa» (non A1, A8, A9)'], ['abit', 'Altra abitazione'], ['altro', 'Altri fabbricati o terreni non agricoli'], ['agricolo', 'Terreno agricolo (acquirente non coltivatore diretto o IAP)'], ['iva', 'Abitazione acquistata da impresa con IVA']], val: 'prima', mostra: v => v.modo !== 'ade' && v.tipo === 'trasf' },
       { id: 't_base', l: 'Base imponibile', tipo: 'seg', opz: [['prezzo', 'Prezzo'], ['pv', 'Valore catastale (prezzo-valore)']], val: 'pv', mostra: v => v.modo !== 'ade' && v.tipo === 'trasf' && (v.t_tipo === 'prima' || v.t_tipo === 'abit') },
       { id: 't_prezzo', l: 'Prezzo dichiarato (€)', tipo: 'euro', val: '180.000,00', mostra: v => v.modo !== 'ade' && v.tipo === 'trasf' && v.t_tipo !== 'iva' },
@@ -854,13 +853,19 @@ const TOOLS = [
       const d = P(v.data) || oggi(), tu = d >= new Date(Date.UTC(2027, 0, 1)), rif = art => tu ? `D.Lgs. 123/2025, all. 1, Tariffa parte I art. ${art}` : `D.P.R. 131/1986, Tariffa parte I art. ${art}`;
       const R = k => { const x = preg(k); if (!isFinite(x)) throw new Error('manca la voce «' + k + '» nella tabella Imposta di registro'); return x; };
       const arr = x => Math.round(x), note = [{ t: tu ? 'Atto dal 1° gennaio 2027: si applica il Testo unico D.Lgs. 1 agosto 2025 n. 123.' : 'Atto fino al 31 dicembre 2026: si applica il D.P.R. 26 aprile 1986 n. 131. Dal 2027 vale il Testo unico D.Lgs. 123/2025, con le stesse aliquote per questi atti.', ok: 1 }];
-      if (v.tipo === 'giud') {
-        const cond = Math.max(0, num(v.g_cond) - num(v.g_iva)), acc = v.g_amm ? 0 : num(v.g_acc), valore = num(v.g_cond) + acc;
-        if (v.g_gdp && !v.g_amm && valore <= R('gdp_esente')) return { k: 'Imposta di registro', v: fmtE(0), sub: 'Esente', kv: [['Valore', fmtE(valore)]], note: note.concat([{ t: `Cause davanti al giudice di pace fino a ${fmtE(R('gdp_esente'))}: si paga solo il contributo unificato (art. 46 L. 374/1991).`, ok: 1 }]) };
-        if (v.g_concil && !v.g_amm && valore <= R('conciliazione_esente')) return { k: 'Imposta di registro', v: fmtE(0), sub: 'Esente', kv: [['Valore', fmtE(valore)]], note: note.concat([{ t: `Verbali di conciliazione fino a ${fmtE(R('conciliazione_esente'))}: esenti dall’imposta di registro.`, ok: 1 }]) };
-        const ac = v.g_amm ? R('giud_amm_condanna') : R('giud_condanna'), ia = cond * ac / 100, ib = acc * R('giud_accertamento') / 100, prop = ia + ib, fissa = R('fissa'), tot = Math.max(arr(prop), fissa);
-        const righe = [['Condanna', fmtE(cond), fmtP(ac), fmtE(ia), rif(v.g_amm ? (tu ? '8 c. 2' : '8 c. 1-bis') : '8 c. 1 lett. b')]];
-        if (!v.g_amm) righe.push(['Accertamento', fmtE(acc), fmtP(R('giud_accertamento')), fmtE(ib), rif('8 c. 1 lett. c')]);
+      // importi: un campo vuoto vale zero; un testo che non è un importo è un errore
+      const imp = (x, nome) => { const t = String(x == null ? '' : x).trim(); if (!t) return 0; const n = num(t); if (!isFinite(n) || n < 0) throw new Error(`Importo non valido in «${nome}»: scrivi solo cifre, per esempio 25.000,00.`); return n; };
+      if (v.tipo === 'giud' || v.tipo === 'concil') {
+        const concil = v.tipo === 'concil', amm = !concil && v.g_amm;
+        const somme = imp(v.g_cond, concil ? 'Somme o valori oggetto della conciliazione' : 'Somme di condanna'), iva = imp(v.g_iva, 'Di cui corrispettivi soggetti a IVA');
+        if (iva > somme) return { errore: 'I corrispettivi soggetti a IVA non possono superare le somme indicate.' };
+        const cond = somme - iva, acc = concil || amm ? 0 : imp(v.g_acc, 'Diritti patrimoniali accertati'), valore = somme + acc;
+        if (v.g_gdp && !amm && valore <= R('gdp_esente')) return { k: 'Imposta di registro', v: fmtE(0), sub: 'Esente', kv: [['Valore', fmtE(valore)]], note: note.concat([{ t: `Cause davanti al giudice di pace fino a ${fmtE(R('gdp_esente'))}: si paga solo il contributo unificato (art. 46 L. 374/1991).`, ok: 1 }]) };
+        if (concil && valore <= R('conciliazione_esente')) return { k: 'Imposta di registro', v: fmtE(0), sub: 'Esente', kv: [['Valore', fmtE(valore)]], note: note.concat([{ t: `Verbali di conciliazione fino a ${fmtE(R('conciliazione_esente'))}: esenti dall’imposta di registro.`, ok: 1 }]) };
+        const ac = amm ? R('giud_amm_condanna') : R('giud_condanna'), ia = cond * ac / 100, ib = acc * R('giud_accertamento') / 100, prop = ia + ib, fissa = R('fissa'), tot = Math.max(arr(prop), fissa);
+        const righe = [[concil ? 'Somme oggetto della conciliazione' : 'Condanna', fmtE(cond), fmtP(ac), fmtE(ia), rif(amm ? (tu ? '8 c. 2' : '8 c. 1-bis') : '8 c. 1 lett. b')]];
+        if (concil) note.push({ t: `Verbale di conciliazione di valore superiore a ${fmtE(R('conciliazione_esente'))}: si applica l’imposta proporzionale sulle somme.` });
+        if (!amm && !concil) righe.push(['Accertamento', fmtE(acc), fmtP(R('giud_accertamento')), fmtE(ib), rif('8 c. 1 lett. c')]);
         if (num(v.g_iva) > 0) righe.push(['Corrispettivi soggetti a IVA', fmtE(num(v.g_iva)), '—', 'esclusi', rif('8 nota II')]);
         if (prop < fissa) note.push({ t: prop > 0 ? `L’imposta proporzionale (${fmtE(prop)}) è inferiore al minimo: si applica la misura fissa di ${fmtE(fissa)}.` : `Senza condanne o accertamenti patrimoniali (es. nullità, risoluzione, omologazione) si applica la misura fissa di ${fmtE(fissa)}.` });
         note.push({ t: 'Per gli atti giudiziari l’imposta è liquidata dall’Agenzia delle Entrate. Le parti sono obbligate in solido.' });
