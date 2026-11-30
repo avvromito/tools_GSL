@@ -104,6 +104,7 @@ Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regol
 | Verifica partita IVA 00484960588 | compaiono i dati dell'impresa (ENI S.p.A.) dalla banca dati LEI **[nuovo: passa dal server]** |
 | Imposta di registro → «Conosco gli estremi»: dai menu ufficio Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile, 2022, numero 5384 | totale liquidato € 462,75 (imposta di registro € 454,00 e notifica € 8,75) **[nuovo]** |
 | Codici → Codice civile, art. 2043 | testo dell'articolo e, con «Versioni precedenti», le versioni storiche **[nuovo: passa dal server]** |
+| Codici → Codice civile, art. 2044, poi clic sull'articolo a destra | gli articoli scorrono e l'art. 2045 passa al centro, con i pulsanti PDF, DOCX, XLSX **[nuovo]** |
 | Codici → Codice civile, casella «Testo»: Disposizioni di attuazione, art. 79 | testo dell'art. 79 disp. att. c.c. **[nuovo]** |
 | Codici → Codice di procedura civile, art. 473, menu dei sottonumeri: bis.12 | si apre l'art. 473-bis.12 **[nuovo]** |
 | Log di Tomcat qualche minuto dopo il primo avvio | `Strumenti forensi: indice dei codici aggiornato (14 testi, …)` e file `codici-indice.json` nella cartella dei dati **[nuovo]** |

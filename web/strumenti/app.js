@@ -1478,61 +1478,174 @@ function diffParole(a, b) {
 function vistaCodice(k, artIn) {
   const c = CODICE(k), st = S.cod && S.cod.k === k ? S.cod : (S.cod = { k, art: null, vers: [], sel: 0, evid: '', stato: '' });
   const a = normArt(artIn || (st.art && st.art.label) || c.es);
-  $('vista').innerHTML = `
+  // la struttura della pagina si costruisce una volta per testo: cambiando articolo restano i riquadri, che scorrono
+  if (!($('palco') && $('palco').dataset.k === k)) {
+    $('vista').innerHTML = `
   <section class="card" id="card-cerca"><div class="card-b cerca-art">
     <div class="f"><label for="cod-k">Codice</label><select id="cod-k">${PRINCIPALI.map(x => `<option value="${x.k}"${x.k === (c.padre || c.k) ? ' selected' : ''}>${esc(x.titolo)}</option>`).join('')}</select></div>
     <div class="f"><label for="cod-t">Testo</label><select id="cod-t"${testiDi(c.padre || c.k).length < 2 ? ' disabled' : ''}>${testiDi(c.padre || c.k).map(x => `<option value="${x.k}"${x.k === k ? ' selected' : ''}>${esc(x.breve)}</option>`).join('')}</select></div>
     <div class="f"><label for="cod-art">Articolo</label><div class="art-nav"><button type="button" class="btn b-light b-sm" data-art-p="-1" aria-label="Articolo precedente">‹</button><input type="text" id="cod-art" inputmode="numeric" value="${esc(a ? String(a.n) : '')}" placeholder="es. ${esc(c.es)}" autocomplete="off"><select id="cod-sub" aria-label="Sottonumero" title="Sottonumero (bis, ter…)"></select><button type="button" class="btn b-light b-sm" data-art-p="1" aria-label="Articolo successivo">›</button><button type="button" class="btn b-doc b-sm" id="cod-vai">Mostra</button></div></div>
     <div class="hint" id="cod-link"></div>
   </div></section>
-  <div class="grid2">
-    <section class="card" id="card-art"><div class="card-h"><h2>${svg('i-doc')}<span id="art-tit">Articolo</span></h2><span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div>
-      <div class="card-b"><div class="art-meta" id="art-meta"></div>
-        <div class="art-evid"><label class="check"><input type="checkbox" id="ev-conf"${st.evid === 'conf' ? ' checked' : ''}> Evidenzia le modifiche rispetto alla versione precedente</label><label class="check"><input type="checkbox" id="ev-mod"${st.evid === 'mod' ? ' checked' : ''}> Evidenzia le parti modificate nel tempo</label></div>
-        <div class="art-testo" id="art-testo"><p class="hint">Caricamento da Normattiva…</p></div><div id="art-agg"></div></div></section>
-    <div class="colonna-dx"><section class="card"><div class="card-h"><h2>${svg('i-log')}Versioni e aggiornamenti <span class="badge bg-i" id="vers-n"></span></h2><span class="r">${chev()}</span></div>
-      <div class="card-b"><ul class="vers" id="vers"></ul><p class="hint" id="vers-stato"></p></div></section></div>
-    <section class="card"><div class="card-h"><h2>${svg('i-doc')}Articoli vicini</h2><span class="r">${chev()}</span></div><div class="card-b" id="vicini"></div></section>
-  </div>`;
-  // sottonumeri (bis, ter, bis.1…) previsti per il numero scritto, presi dall'indice del testo
-  const sottonumeri = () => {
-    const sel = $('cod-sub'), x = normArt($('cod-art').value), L = (S.indiceCod || {})[k] || [];
-    if (!x) { sel.innerHTML = '<option value="">—</option>'; return; }
-    const varianti = L.filter(id => id === String(x.n) || (id.startsWith(String(x.n)) && /^[a-z.]/.test(id.slice(String(x.n).length))));
-    const voci = varianti.length ? varianti : [x.id];
-    const scelto = x.suf || x.sub ? x.id : (sel.dataset.voluto && voci.includes(sel.dataset.voluto) ? sel.dataset.voluto : voci[0]);
-    sel.innerHTML = voci.map(id => { const r = id.slice(String(x.n).length); return `<option value="${esc(id)}"${id === scelto ? ' selected' : ''}>${r ? esc(r.replace(/^([a-z]+)/, '$1').replace('.', '.')) : '—'}</option>`; }).join('');
-    if (x.suf || x.sub) $('cod-art').value = String(x.n);   // il sottonumero passa nel menu accanto
-  };
+  <div class="palco" id="palco" data-k="${esc(k)}" aria-live="polite"></div>
+  <section class="card vers-card" id="card-vers"><div class="card-h"><h2>${svg('i-log')}Versioni e aggiornamenti <span class="badge bg-i" id="vers-n"></span></h2></div>
+    <div class="card-b"><ul class="vers" id="vers"></ul><p class="hint" id="vers-stato"></p></div></section>
+  <p class="hint vic-nota" id="vic-nota" hidden></p>`;
+    st.carte = {}; st.seq = null; st.vicini = null;
+    // sottonumeri (bis, ter, bis.1…) previsti per il numero scritto, presi dall'indice del testo
+    const sottonumeri = () => {
+      const sel = $('cod-sub'), x = normArt($('cod-art').value), L = (S.indiceCod || {})[k] || [];
+      if (!x) { sel.innerHTML = '<option value="">—</option>'; return; }
+      const varianti = L.filter(id => id === String(x.n) || (id.startsWith(String(x.n)) && /^[a-z.]/.test(id.slice(String(x.n).length))));
+      const voci = varianti.length ? varianti : [x.id];
+      const scelto = x.suf || x.sub ? x.id : (sel.dataset.voluto && voci.includes(sel.dataset.voluto) ? sel.dataset.voluto : voci[0]);
+      sel.innerHTML = voci.map(id => { const r = id.slice(String(x.n).length); return `<option value="${esc(id)}"${id === scelto ? ' selected' : ''}>${r ? esc(r) : '—'}</option>`; }).join('');
+      if (x.suf || x.sub) $('cod-art').value = String(x.n);   // il sottonumero passa nel menu accanto
+    };
+    S.aggiornaSottonumeri = sottonumeri;
+    $('cod-art').addEventListener('input', () => { $('cod-sub').dataset.voluto = ''; sottonumeri(); });
+    const vai2 = () => { const x = normArt($('cod-art').value); if (!x) { toast('Numero di articolo non valido (es. 2043)', true); return; } vai('c-' + $('cod-t').value + '-' + ($('cod-sub').value || x.id)); };
+    $('cod-vai').onclick = vai2; $('cod-art').addEventListener('keydown', e => { if (e.key === 'Enter') vai2(); }); $('cod-sub').onchange = vai2;
+    $('cod-k').onchange = () => vai('c-' + $('cod-k').value);
+    $('cod-t').onchange = () => vai('c-' + $('cod-t').value);
+    document.querySelectorAll('[data-art-p]').forEach(b => b.onclick = () => spostaArt(+b.dataset.artP));
+    const palco = $('palco');
+    palco.addEventListener('click', e => {
+      const el = e.target.closest('.art-c'); if (!el || el.classList.contains('centro') || e.target.closest('a')) return;
+      vai('c-' + k + '-' + el.dataset.id);
+    });
+    palco.addEventListener('keydown', e => { const el = e.target.closest('.art-c'); if (el && !el.classList.contains('centro') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); vai('c-' + k + '-' + el.dataset.id); } });
+    // le due evidenziazioni sono alternative: attivarne una spegne l'altra
+    palco.addEventListener('change', e => {
+      const t = e.target; if (t.id !== 'ev-conf' && t.id !== 'ev-mod') return;
+      S.cod.evid = t.checked ? (t.id === 'ev-conf' ? 'conf' : 'mod') : '';
+      const altra = $(t.id === 'ev-conf' ? 'ev-mod' : 'ev-conf'); if (altra) altra.checked = false;
+      mostraVersione();
+    });
+    let x0 = null;   // sul telefono si scorre trascinando col dito
+    palco.addEventListener('touchstart', e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+    palco.addEventListener('touchend', e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) spostaArt(dx < 0 ? 1 : -1); });
+    if (window.ResizeObserver) { S.cod.ro = new ResizeObserver(() => altezzaPalco()); }
+    $('vers').onclick = e => { const b = e.target.closest('[data-vers]'); if (!b) return; S.cod.sel = +b.dataset.vers; mostraVersione(); };
+  } else { $('cod-art').value = a ? String(a.n) : ''; }
   $('cod-sub').dataset.voluto = a ? a.id : '';
-  sottonumeri();
-  $('cod-art').addEventListener('input', () => { $('cod-sub').dataset.voluto = ''; sottonumeri(); });
-  S.aggiornaSottonumeri = sottonumeri;
-  const vai2 = () => { const x = normArt($('cod-art').value); if (!x) { toast('Numero di articolo non valido (es. 2043)', true); return; } vai('c-' + $('cod-t').value + '-' + ($('cod-sub').value || x.id)); };
-  $('cod-vai').onclick = vai2; $('cod-art').addEventListener('keydown', e => { if (e.key === 'Enter') vai2(); }); $('cod-sub').onchange = vai2;
-  $('cod-k').onchange = () => vai('c-' + $('cod-k').value);
-  $('cod-t').onchange = () => vai('c-' + $('cod-t').value);
-  document.querySelectorAll('[data-art-p]').forEach(b => b.onclick = () => {
-    const x = normArt($('cod-sub').value || $('cod-art').value) || a, L = (S.indiceCod || {})[k], pos = L ? L.indexOf(x.id) : -1, d = +b.dataset.artP;
-    if (pos >= 0) { const nuovo = L[Math.min(L.length - 1, Math.max(0, pos + d))]; vai('c-' + k + '-' + nuovo); return; }
-    vai('c-' + k + '-' + Math.max(1, x.n + d));
-  });
+  S.aggiornaSottonumeri();
   indiceCodici();
-  // le due evidenziazioni sono alternative: attivarne una spegne l'altra
-  $('ev-conf').onchange = () => { st.evid = $('ev-conf').checked ? 'conf' : ''; $('ev-mod').checked = false; mostraVersione(); };
-  $('ev-mod').onchange = () => { st.evid = $('ev-mod').checked ? 'mod' : ''; $('ev-conf').checked = false; mostraVersione(); };
-  $('vers').onclick = e => { const b = e.target.closest('[data-vers]'); if (!b) return; st.sel = +b.dataset.vers; mostraVersione(); };
   S.esportaVista = docArticolo;
-  if (!a) { $('art-testo').innerHTML = '<p class="errore">Numero di articolo non valido: scrivi per esempio 2043 o 2645-bis.</p>'; return; }
-  if (!st.art || st.art.id !== a.id || st.k !== k) { st.art = a; st.vers = []; st.sel = 0; st.completo = false; st.token = {}; }
+  if (!a) { st.art = null; st.seq = null; disponi(); $('palco').insertAdjacentHTML('beforeend', '<p class="errore palco-err">Numero di articolo non valido: scrivi per esempio 2043 o 2645-bis.</p>'); return; }
+  const pe = $('palco').querySelector('.palco-err'); if (pe) pe.remove();
+  if (!st.art || st.art.id !== a.id || st.k !== k) { st.art = a; st.vers = []; st.sel = 0; st.completo = false; st.token = {}; disegnaVersioni(); $('vers-stato').textContent = ''; }
+  centra(a.id);
   $('cod-link').innerHTML = `${esc(c.atto)} · <a href="${esc(linkNormattiva(c, a))}" target="_blank" rel="noopener">apri l’articolo su Normattiva</a>`;
   if (st.vers.length) { mostraVersione(); disegnaVersioni(); if (!st.completo) { st.token = {}; cercaVersioni(c, a, st, st.token); } return; }
   const tok = st.token;
   chiamaNormattiva(urnArt(c, a)).then(v => {
-    if (st.token !== tok || S.cod !== st) return;
-    if (!v || /NON ANCORA ESISTENTE/i.test(v.html) && !dataNT(v.dal)) { $('art-testo').innerHTML = `<p class="errore">L’articolo ${esc(a.label)} non è presente nel ${esc(c.titolo.toLowerCase())}.</p>`; $('art-tit').textContent = 'Art. ' + a.label + ' ' + c.sigla; return; }
+    if (st.token !== tok || S.cod !== st || !$('art-testo')) return;
+    if (!v || /NON ANCORA ESISTENTE/i.test(v.html) && !dataNT(v.dal)) { $('art-testo').innerHTML = `<p class="errore">L’articolo ${esc(a.label)} non è presente nel ${esc(c.titolo.toLowerCase())}.</p>`; $('art-tit').textContent = 'Art. ' + a.label + ' ' + c.sigla; articoliVicini(); return; }
     st.vers = [Object.assign(v, analizzaArticolo(v.html))]; st.sel = 0; mostraVersione(); disegnaVersioni(); cercaVersioni(c, a, st, tok);
-  }).catch(err => { if (st.token !== tok || S.cod !== st) return; $('art-testo').innerHTML = `<p class="errore">Normattiva non è raggiungibile (${esc(err.message)}).</p><p><a href="${esc(linkNormattiva(c, a))}" target="_blank" rel="noopener">Apri l’articolo direttamente su Normattiva</a></p>`; });
+  }).catch(err => { if (st.token !== tok || S.cod !== st || !$('art-testo')) return; $('art-testo').innerHTML = `<p class="errore">Normattiva non è raggiungibile (${esc(err.message)}).</p><p><a href="${esc(linkNormattiva(c, a))}" target="_blank" rel="noopener">Apri l’articolo direttamente su Normattiva</a></p>`; articoliVicini(); });
+}
+/* ‹ ›: articolo precedente o successivo nella sequenza del codice */
+function spostaArt(d) {
+  const st = S.cod; if (!st) return;
+  const x = normArt($('cod-sub').value || $('cod-art').value) || st.art; if (!x) return;
+  const L = (S.indiceCod || {})[st.k], pos = L ? L.indexOf(x.id) : -1;
+  if (pos >= 0) { vai('c-' + st.k + '-' + L[Math.min(L.length - 1, Math.max(0, pos + d))]); return; }
+  const vic = st.seq && st.seq.centro === x.id ? (d < 0 ? st.seq.prima[st.seq.prima.length - 1] : st.seq.dopo[0]) : null;
+  vai('c-' + st.k + '-' + (vic || Math.max(1, x.n + d)));
+}
+if (!window.__frecceCodici) {
+  window.__frecceCodici = true;
+  document.addEventListener('keydown', e => {
+    if (!S.vista || S.vista.tipo !== 'codice' || e.altKey || e.ctrlKey || e.metaKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    if (e.key === 'ArrowLeft') spostaArt(-1); else if (e.key === 'ArrowRight') spostaArt(1);
+  });
+  let attesa; window.addEventListener('resize', () => { clearTimeout(attesa); attesa = setTimeout(() => { if (S.vista && S.vista.tipo === 'codice') disponi(); }, 80); });
+}
+/* ===== articoli a scorrimento: al centro l'articolo cercato, ai lati due precedenti e due successivi ===== */
+// larghezza fissa dell'articolo centrale; se lo spazio non basta si toglie prima un articolo per lato, poi l'altro
+function geometria(W) {
+  const g = W < 600 ? 10 : 16, C0 = 640, N = 180, F = 140;
+  let C = C0, near, far, lati;
+  if (W >= C0 + 2 * (N + F) + 4 * g) { const r = (W - C - 4 * g) / 2; near = Math.round(r * .56); far = r - near; lati = 2; }
+  else if (W >= C0 + 2 * N + 2 * g) { near = (W - C - 2 * g) / 2; far = F; lati = 1; }
+  else { const bordo = W < 600 ? 14 : 28; C = Math.min(C0, W - 2 * (bordo + g)); near = N; far = F; lati = 0; }
+  return { W, C, near, far, g, x0: (W - C) / 2, lati };
+}
+function collocazione(G, p) {
+  const P = { 0: [G.x0, G.C] };
+  P[-1] = [G.x0 - G.g - G.near, G.near]; P[1] = [G.x0 + G.C + G.g, G.near];
+  P[-2] = [P[-1][0] - G.g - G.far, G.far]; P[2] = [P[1][0] + G.near + G.g, G.far];
+  P[-3] = [P[-2][0] - G.g - G.far, G.far]; P[3] = [P[2][0] + G.far + G.g, G.far];
+  return P[Math.max(-3, Math.min(3, p))];
+}
+function colloca(el, p, G) {
+  const [x, w] = collocazione(G, p);
+  el.style.left = x + 'px'; el.style.width = w + 'px'; el.dataset.pos = p;
+  const fuori = x + w <= 0 || x >= G.W, bordo = !fuori && (x < 0 || x + w > G.W);
+  el.classList.toggle('nascosto', fuori); el.classList.toggle('bordo', bordo);
+  el.tabIndex = p === 0 || fuori ? -1 : 0;
+}
+function centra(id) {
+  const st = S.cod; if (!$('palco')) return;
+  const L = (S.indiceCod || {})[st.k], pos = L ? L.indexOf(id) : -1;
+  if (pos >= 0) st.seq = { centro: id, prima: L.slice(Math.max(0, pos - 2), pos), dopo: L.slice(pos + 1, pos + 3) };
+  else if (st.seq && st.seq.centro !== id) {   // senza indice: si riusano gli articoli già noti attorno al nuovo centro
+    const v = [...st.seq.prima, st.seq.centro, ...st.seq.dopo], j = v.indexOf(id);
+    st.seq = j >= 0 ? { centro: id, prima: v.slice(Math.max(0, j - 2), j), dopo: v.slice(j + 1, j + 3) } : { centro: id, prima: [], dopo: [] };
+  } else if (!st.seq) st.seq = { centro: id, prima: [], dopo: [] };
+  disponi();
+}
+const cartaCentro = testo => `<div class="a-h"><h2 id="art-tit">Articolo</h2><span class="esporta-ris">${ESP_BTN}</span></div>
+  <div class="a-b"><div class="art-meta" id="art-meta"></div>
+    <div class="art-evid"><label class="check"><input type="checkbox" id="ev-conf"${S.cod.evid === 'conf' ? ' checked' : ''}> Evidenzia le modifiche rispetto alla versione precedente</label><label class="check"><input type="checkbox" id="ev-mod"${S.cod.evid === 'mod' ? ' checked' : ''}> Evidenzia le parti modificate nel tempo</label></div>
+    <div class="art-testo" id="art-testo">${testo || '<p class="hint">Caricamento da Normattiva…</p>'}</div><div id="art-agg"></div></div>`;
+function riempiLato(el, id) {
+  const c = CODICE(S.cod.k);
+  el.innerHTML = `<div class="a-dir"></div><div class="art-testo"><p>Art. ${esc(etichettaId(id))}</p><p class="hint">Caricamento…</p></div>`;
+  el.setAttribute('aria-label', `Art. ${etichettaId(id)} ${c.sigla}: porta al centro`);
+  chiamaNormattiva(urnArt(c, { id })).then(v => {
+    if (!el.isConnected || el.classList.contains('centro')) return;
+    const t = el.querySelector('.art-testo');
+    if (!v || (/NON ANCORA ESISTENTE/i.test(v.html) && !dataNT(v.dal))) { t.innerHTML = `<p>Art. ${esc(etichettaId(id))}</p><p class="hint">Non disponibile.</p>`; return; }
+    t.innerHTML = righePulite(analizzaArticolo(v.html).righe).map(r => `<p>${r}</p>`).join('');
+    t.querySelectorAll('a').forEach(x => x.tabIndex = -1);
+    altezzaPalco();
+  }).catch(() => { if (el.isConnected && !el.classList.contains('centro')) el.querySelector('.art-testo').innerHTML = `<p>Art. ${esc(etichettaId(id))}</p><p class="hint">Normattiva non risponde.</p>`; });
+}
+function disponi() {
+  const st = S.cod, palco = $('palco'); if (!palco || !st) return;
+  const G = geometria(palco.clientWidth), pos = {}, seq = st.seq;
+  if (seq) { pos[seq.centro] = 0; seq.prima.forEach((id, i) => { pos[id] = i - seq.prima.length; }); seq.dopo.forEach((id, i) => { pos[id] = i + 1; }); }
+  const L = (S.indiceCod || {})[st.k], ord = id => L ? L.indexOf(id) : -1;
+  for (const id of Object.keys(st.carte)) if (!(id in pos)) {          // escono dal lato verso cui scorre la sequenza
+    const el = st.carte[id]; delete st.carte[id];
+    const p = seq && ord(id) >= 0 && ord(seq.centro) >= 0 ? (ord(id) < ord(seq.centro) ? -3 : 3) : (+el.dataset.pos < 0 ? -3 : 3);
+    if (el.classList.contains('centro')) { el.classList.remove('centro'); riempiLato(el, id); }
+    colloca(el, p, G); el.classList.add('esce'); if (st.ro) st.ro.unobserve(el); setTimeout(() => el.remove(), 600);
+  }
+  for (const id of Object.keys(pos)) {
+    const p = pos[id]; let el = st.carte[id];
+    if (!el) {                                                          // entra da fuori, dal lato giusto
+      el = st.carte[id] = document.createElement('article'); el.className = 'art-c esce'; el.dataset.id = id;
+      colloca(el, p < 0 ? -3 : p > 0 ? 3 : 0, G); palco.append(el); void el.offsetWidth; el.classList.remove('esce');
+      if (p !== 0) riempiLato(el, id);
+      if (st.ro) st.ro.observe(el);
+    }
+    if (p === 0 && !el.classList.contains('centro')) {
+      const t = el.querySelector('.art-testo'), gia = t && !t.querySelector('.hint') ? t.innerHTML : '';
+      el.classList.add('centro'); el.removeAttribute('aria-label'); el.innerHTML = cartaCentro(gia);
+    } else if (p !== 0 && el.classList.contains('centro')) { el.classList.remove('centro'); riempiLato(el, id); }
+    colloca(el, p, G);
+    const d = el.querySelector('.a-dir'); if (d) d.textContent = p === -1 ? '‹ Precedente' : p === 1 ? 'Successivo ›' : '';
+  }
+  const cv = $('card-vers'); if (cv) { cv.style.width = G.C + 'px'; cv.style.marginLeft = G.x0 + 'px'; }
+  altezzaPalco();
+}
+function altezzaPalco() {
+  const st = S.cod, palco = $('palco'); if (!palco || !st || !st.carte) return;
+  const c = st.seq && st.carte[st.seq.centro], h = Math.max(c ? c.offsetHeight : 0, 280);
+  palco.style.height = (h + 16) + 'px'; palco.style.setProperty('--h', h + 'px');
 }
 async function cercaVersioni(c, a, st, tok) {
   $('vers-stato').textContent = 'Ricerca delle versioni precedenti…';
@@ -1562,7 +1675,8 @@ function righePulite(righe) {
   const out = [];
   righe.map(pulisciArt).filter(Boolean).forEach(r => {
     const prec = out[out.length - 1], testoR = r.replace(/<[^>]+>/g, '');
-    if (prec && !/[.;:!?]$/.test(prec.replace(/<[^>]+>/g, '')) && /^[a-zà-ù(,]/.test(testoR) && out.length > 2) out[out.length - 1] = prec + ' ' + r;
+    if (prec && /^[.;,:]$/.test(testoR)) out[out.length - 1] = prec + r;          // punto rimasto da solo dopo una parte inserita
+    else if (prec && !/[.;:!?]$/.test(prec.replace(/<[^>]+>/g, '')) && /^[a-zà-ù(,]/.test(testoR) && out.length > 2) out[out.length - 1] = prec + ' ' + r;
     else out.push(r);
   });
   return out;
@@ -1609,52 +1723,33 @@ async function provaId(c, id) {
   const v = await chiamaNormattiva(urnArt(c, { id })).catch(() => null);
   return !!(v && !(/NON ANCORA ESISTENTE/i.test(v.html) && !dataNT(v.dal)));
 }
+/* sequenza degli articoli attorno al centro: dall'indice del codice o, se manca, provando i numeri in ordine */
 function articoliVicini() {
-  const st = S.cod; if (!st || !st.art || !$('vicini')) return;
+  const st = S.cod; if (!st || !st.art || !$('palco')) return;
   const c = CODICE(st.k), a = st.art, chiave = st.k + ':' + a.id;
-  if (st.vicini && st.vicini.chiave === chiave) return disegnaVicini();
-  st.vicini = { chiave, prima: null, dopo: null }; st.viciniIncerti = false;
-  disegnaVicini();
+  if (st.vicini && st.vicini.chiave === chiave) return;
+  st.vicini = { chiave }; st.viciniIncerti = false; notaVicini();
   const I = indiceCodici(); if (I === null) return;                      // l'indice si sta caricando: si riparte al termine
+  const fatto = () => S.cod === st && st.vicini && st.vicini.chiave === chiave && st.seq && st.seq.centro === a.id;
   const L = I[st.k], pos = L ? L.indexOf(a.id) : -1;
   if (pos >= 0) {                                                         // sequenza esatta del codice, comprese numerazioni come 473-bis.1
-    const scarica = ids => Promise.all(ids.map(id => chiamaNormattiva(urnArt(c, { id })).then(v => {
-      if (!v) return { id, label: etichettaId(id), stato: 'errore' };
-      const an = analizzaArticolo(v.html);
-      return { id, label: etichettaId(id), stato: 'ok', righe: righePulite(an.righe), anteprima: righePulite(an.testo.map(esc)).slice(1).join(' ').replace(/<[^>]+>/g, '') };
-    }).catch(() => ({ id, label: etichettaId(id), stato: 'errore' }))));
-    const fattoI = () => S.cod === st && st.vicini && st.vicini.chiave === chiave;
-    scarica(L.slice(Math.max(0, pos - 2), pos)).then(l => { if (fattoI()) { st.vicini.prima = l; disegnaVicini(); } });
+    if (st.seq && st.seq.centro === a.id) { st.seq.prima = L.slice(Math.max(0, pos - 2), pos); st.seq.dopo = L.slice(pos + 1, pos + 3); disponi(); }
     // un articolo inserito da una legge recente (es. un nuovo bis) potrebbe non essere ancora nell'indice:
     // si chiede a Normattiva la numerazione che verrebbe subito dopo e, se esiste, la si aggiunge
     const succ = prossimeNumerazioni(a).filter(id => !L.includes(id));
     Promise.all(succ.map(id => provaId(c, id))).then(ok => {
       const nuovi = succ.filter((id, i) => ok[i]);
-      if (nuovi.length && fattoI()) { L.splice(pos + 1, 0, ...nuovi); if (S.aggiornaSottonumeri) S.aggiornaSottonumeri(); }
-      scarica(L.slice(pos + 1, pos + 3)).then(l => { if (fattoI()) { st.vicini.dopo = l; disegnaVicini(); } });
+      if (nuovi.length && fatto()) { L.splice(pos + 1, 0, ...nuovi); if (S.aggiornaSottonumeri) S.aggiornaSottonumeri(); st.seq.dopo = L.slice(pos + 1, pos + 3); disponi(); }
     });
     return;
   }
-  const prepara = l => l.map(({ n, k, r }) => {
-    if (r.stato !== 'ok') return { id: idArt(n, k), label: etArt(n, k), stato: 'errore' };
-    const an = analizzaArticolo(r.v.html);
-    return { id: idArt(n, k), label: etArt(n, k), stato: 'ok', righe: righePulite(an.righe), anteprima: righePulite(an.testo.map(esc)).slice(1).join(' ').replace(/<[^>]+>/g, '') };
-  });
-  const fatto = () => S.cod === st && st.vicini && st.vicini.chiave === chiave;
-  cercaVicini(c, a, -1, 2).then(l => { if (fatto()) { st.vicini.prima = prepara(l).reverse(); disegnaVicini(); } });
-  cercaVicini(c, a, 1, 2).then(l => { if (fatto()) { st.vicini.dopo = prepara(l); disegnaVicini(); } });
+  cercaVicini(c, a, -1, 2).then(l => { if (fatto()) { st.seq.prima = l.map(x => idArt(x.n, x.k)).reverse(); disponi(); notaVicini(); } });
+  cercaVicini(c, a, 1, 2).then(l => { if (fatto()) { st.seq.dopo = l.map(x => idArt(x.n, x.k)); disponi(); notaVicini(); } });
 }
-function disegnaVicini() {
-  const st = S.cod, el = $('vicini'); if (!el || !st.vicini) return;
-  const voce = x => {
-    if (x.stato !== 'ok') return `<div class="vic"><b>Art. ${esc(x.label)}</b><p class="hint">Non disponibile.</p></div>`;
-    const [tit, ...corpo] = x.righe;
-    const ant = x.anteprima.length > 260 ? x.anteprima.slice(0, 260).replace(/\s+\S*$/, '') + '…' : x.anteprima;   // già in forma HTML sicura
-    return `<details class="vic"><summary><b>${tit}</b><span class="vic-ant">${ant}</span><span class="vic-apri">Leggi tutto</span></summary>${corpo.map(r => `<p>${r}</p>`).join('')}<button type="button" class="btn b-light b-sm" data-vic="${esc(x.id)}">Apri l’articolo ${esc(x.label)}</button></details>`;
-  };
-  const gruppo = l => l === null ? '<p class="hint">Ricerca degli articoli…</p>' : l.length ? l.map(voce).join('') : '<p class="hint">Nessuno.</p>';
-  el.innerHTML = `<p class="vic-t">Precedenti</p>${gruppo(st.vicini.prima)}<p class="vic-t">Successivi</p>${gruppo(st.vicini.dopo)}` + (st.viciniIncerti && st.vicini.prima && st.vicini.dopo ? '<p class="hint">Normattiva non ha risposto ad alcune richieste: potrebbe mancare qualche articolo. Riapri l’articolo per riprovare.</p>' : '');
-  el.querySelectorAll('[data-vic]').forEach(b => b.onclick = () => vai('c-' + st.k + '-' + b.dataset.vic));
+function notaVicini() {
+  const n = $('vic-nota'); if (!n) return;
+  n.hidden = !S.cod.viciniIncerti;
+  n.textContent = 'Normattiva non ha risposto ad alcune richieste: potrebbe mancare qualche articolo accanto. Riapri l’articolo per riprovare.';
 }
 function mostraVersione() {
   const st = S.cod, c = CODICE(st.k), v = st.vers[st.sel]; if (!v || !$('art-testo')) return;
