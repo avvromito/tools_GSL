@@ -13,7 +13,7 @@ Quando il gestore modifica una tabella, le pagine degli utenti già aperte si ag
 |---|---|
 | Termini | Termini processuali, giorni tra due date (anche liberi), impugnazioni civili, amministrative e tributarie |
 | Interessi e rivalutazione | Interessi legali (anche con acconti, art. 1194 c.c.), interessi moratori, rivalutazione ISTAT con interessi, devalutazione, aggiornamento ISTAT di canoni e assegni |
-| Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario, imposta di registro (sentenze, compravendite, locazioni) |
+| Compensi e spese | Giudiziale civile, stragiudiziale e penale (minimo, medio o massimo per fase, oppure intermedio a scelta con barra; parti e controparti; regime fiscale e accessori in un pannello separato, ciascuno disattivabile; dati del cliente per preventivo), proforma di fattura, contributo unificato civile, amministrativo e tributario, imposta di registro (sentenze, compravendite, locazioni) e, dentro GSL, importo liquidato dall'Agenzia delle Entrate per un atto giudiziario |
 | Codici | Codice civile, di procedura civile, penale, di procedura penale, dei contratti pubblici, della strada, del consumo: testo vigente di ogni articolo, elenco delle versioni con le date di vigenza, testo di ogni versione precedente, confronto con la versione precedente, note di aggiornamento |
 | Verifiche | Uffici giudiziari competenti per comune (tribunale, giudice di pace, corte d'appello, procure, minorenni, sorveglianza, corte d'assise, UNEP, sezione imprese, TAR, giustizia tributaria, usi civici), CAP per indirizzo, codice fiscale (calcolo e decodifica, anche con omocodia e per i nati all'estero), verifica della partita IVA (controllo formale e archivio europeo VIES; se la partita IVA è corretta e l'impresa è nella banca dati pubblica dei codici LEI di GLEIF, ne mostra anche i dati), verifica dell'IBAN (controllo formale, CIN, ABI e CAB), quote ereditarie (legittima e riserva), usufrutto e nuda proprietà |
 
@@ -90,6 +90,7 @@ L'aggiornamento automatico richiede che il server possa uscire in HTTPS verso:
 - `geocoding.openapi.it` (ricerca del CAP con Openapi, solo se è installato il token)
 
 - `api.normattiva.it` (sezione Codici) e `api.gleif.org` (dati LEI nella verifica della partita IVA)
+- `www1.agenziaentrate.gov.it` (importo liquidato per la registrazione di un atto giudiziario, solo su richiesta)
 
 Dentro GSL tutte le richieste a siti esterni partono dal server: i browser degli utenti devono raggiungere solo GSL. Fuori da GSL (anteprima, GitHub Pages) il browser contatta direttamente Normattiva, GLEIF e OpenStreetMap. L'elenco completo di installazione, parametri, rete e verifiche è in `ISTRUZIONI-TECNICO.md`.
 
@@ -202,6 +203,7 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 | `GET civico?comune=&nome=&via=&civico=&esponente=` | Posizione del numero civico nell'archivio ANNCSU e CAP del tratto di via su OpenStreetMap: `{stato: ok o non_trovato, strada, civico, lat, lon, metodo, vicino, cap, alt, distanza, zona}` (`vicino`: civico usato al posto di quello indicato, se assente; `alt`: altri CAP possibili vicino al cambio di CAP) |
 | `GET normattiva?urn=` | Testo di un articolo da Normattiva, come lo restituisce il servizio open data (risposte in memoria per 6 ore) |
 | `GET gleif?percorso=` | Dati della banca dati LEI (GLEIF) per il percorso indicato (`/lei-records…` o `/entity-legal-forms…`); `{nontrovato: true}` se assenti |
+| `GET tassazione?azione=uffici`, `…azione=estremi&ufficio=`, `…azione=atto&ufficio=&ente=&anno=&natura=&numero=&sub=` | Consultazione del servizio pubblico dell'Agenzia delle Entrate «Calcolo degli importi per la tassazione degli atti giudiziari»: elenco degli uffici, uffici giudiziari, anni e tipi di provvedimento collegati, importi liquidati (`{stato: ok, non_trovato o errore, dati, tributi, totale}`) |
 | `GET osm?q=` | Ricerca di un indirizzo su OpenStreetMap fatta dal server: `{stato, risultati: [{cap, via, civico, zona, comune, prov, indirizzo}]}` |
 | `GET cap?indirizzo=` | CAP di un indirizzo con Openapi Geocoding, entro il limite mensile; risposta `{stato: ok, esaurito, non_configurato, non_trovato, non_autorizzato o errore, cap, via, civico, comune, prov, usate, limite}` |
 

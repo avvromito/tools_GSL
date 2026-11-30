@@ -66,13 +66,14 @@ Senza token la ricerca funziona lo stesso con le altre fonti. Il server conta le
 | `geocoding.openapi.it` **[nuovo]** | ricerca CAP con Openapi | solo se è installato il token |
 | `api.normattiva.it` **[nuovo]** | sezione «Codici»: testo degli articoli e versioni precedenti | quando l'utente apre un articolo |
 | `api.gleif.org` **[nuovo]** | dati dell'impresa nella verifica della partita IVA (banca dati LEI) | quando l'utente verifica una partita IVA |
+| `www1.agenziaentrate.gov.it` **[nuovo]** | importo liquidato per la registrazione di un atto giudiziario (servizio pubblico «Calcolo degli importi per la tassazione degli atti giudiziari», senza credenziali) | quando l'utente lo chiede nello strumento «Imposta di registro» |
 
 Se il server esce tramite proxy: nella JVM di Tomcat `-Dhttps.proxyHost=… -Dhttps.proxyPort=…`.
 Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regola d'uso del servizio) e i risultati restano in memoria: non servono altre impostazioni.
 
 ### I computer degli utenti (browser) devono poter raggiungere:
 
-**Solo GSL.** **[nuovo]** Tutte le richieste verso siti esterni (CAP, Codici, banca dati LEI) partono dal server: i PC degli utenti non devono raggiungere nessun altro indirizzo. I testi degli articoli e i dati LEI restano in memoria sul server per 6 ore, così gli articoli già consultati si aprono subito.
+**Solo GSL.** **[nuovo]** Tutte le richieste verso siti esterni (CAP, Codici, banca dati LEI, importi liquidati dall'Agenzia delle Entrate) partono dal server: i PC degli utenti non devono raggiungere nessun altro indirizzo. I testi degli articoli e i dati LEI restano in memoria sul server per 6 ore, così gli articoli già consultati si aprono subito.
 
 (Solo fuori da GSL, cioè nell'anteprima o su GitHub Pages, il browser contatta direttamente Normattiva, GLEIF e OpenStreetMap.)
 
@@ -95,6 +96,7 @@ Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regol
 | Codice fiscale: Abano Terme, nata il 01/01/1922 | «Alla data di nascita: Abano (PD)» **[nuovo]** |
 | Verifica partita IVA, pulsante VIES | risposta dell'archivio europeo |
 | Verifica partita IVA 00484960588 | compaiono i dati dell'impresa (ENI S.p.A.) dalla banca dati LEI **[nuovo: passa dal server]** |
+| Imposta di registro → «Importo liquidato dall'Agenzia delle Entrate»: ufficio Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile n. 5384/2022 | totale liquidato € 462,75 (imposta di registro € 454,00 e notifica € 8,75) **[nuovo]** |
 | Codici → Codice civile, art. 2043 | testo dell'articolo e, con «Versioni precedenti», le versioni storiche **[nuovo: passa dal server]** |
 
 ## 8. Servizi esposti dalla servlet (`/webapp/strumenti/api/…`, JSON)
@@ -109,6 +111,7 @@ Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regol
 | `GET osm?q=` **[nuovo]** | ricerca indirizzo su OpenStreetMap |
 | `GET normattiva?urn=` **[nuovo]** | testo di un articolo da Normattiva (sezione Codici) |
 | `GET gleif?percorso=` **[nuovo]** | dati della banca dati LEI (verifica partita IVA) |
+| `GET tassazione?azione=uffici` / `azione=estremi&ufficio=` / `azione=atto&ufficio=&ente=&anno=&natura=&numero=` **[nuovo]** | uffici dell'Agenzia, uffici giudiziari collegati e importi liquidati per un atto giudiziario |
 
 Le richieste `POST` devono avere `Content-Type: application/json` e venire dalla stessa origine della pagina.
 

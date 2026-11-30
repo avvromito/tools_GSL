@@ -757,7 +757,7 @@ const TOOLS = [
       if (ok) note.push({ t: 'L’IBAN è formalmente corretto. Il controllo non verifica che il conto esista o a chi sia intestato.', ok: 1 });
       return { k: 'Esito', v: ok ? 'IBAN formalmente corretto' : 'IBAN non valido', sub: s.replace(/(.{4})/g, '$1 ').trim(), kv, note };
     } },
-  { id: 'competenza', cat: 'verifiche', titolo: 'Ufficio giudiziario competente', norma: 'Tab. A R.D. 12/1941 · D.M. 10/11/2014 e succ.', tabelle: ['competenza_integrazioni'],
+  { id: 'competenza', cat: 'verifiche', titolo: 'Uffici giudiziari competenti', norma: 'Tab. A R.D. 12/1941 · D.M. 10/11/2014 e succ.', tabelle: ['competenza_integrazioni'],
     campi: [{ id: 'comune', l: 'Comune', tipo: 'testo', val: 'Lucca (LU)', lista: 'dl-comuni', larga: 1, hint: 'Scrivi il nome e scegli dall’elenco; vale anche per i comuni soppressi o fusi.' }],
     calcola(v) {
       const C = codiciCatastali(), K = competenzaTerritoriale(); if (!C || !K) return { errore: 'Caricamento dei dati di competenza…' };
@@ -784,7 +784,8 @@ const TOOLS = [
       if (rec && rec.m && !(integ && integ.giudice_pace)) for (const [k, t] of Object.entries(rec.m)) note.push({ t: `${U[+k.slice(1)]}: ${t}.`, ok: 1 });
       note.push({ t: `Fonte: tribunali dalla Tabella A del R.D. 12/1941 nel testo vigente su Normattiva al ${fS(P(K.aggiornato))}; giudici di pace dal D.M. 10/11/2014 con i decreti successivi fino al ${fS(P(K.gdp_aggiornato || K.aggiornato))}; codici ISTAT.`, ok: 1 });
       note.push({ t: 'Per i giudici di pace verificare eventuali decreti ministeriali più recenti: le correzioni si inseriscono nella tabella «Competenza territoriale: integrazioni».' });
-      return { k: trib.length > 1 ? 'Tribunali competenti' : 'Tribunale competente', v: trib.length ? trib.map(t => t.replace(/ \(.*$/, '')).join(' · ') : '—', sub: etichettaLuogo(cm), kv, note };
+      kv.shift();   // il comune è già nel titolo
+      return { k: 'Uffici giudiziari competenti per', v: etichettaLuogo(cm), sub: 'Codice catastale ' + cm.codice, kv, note };
     } },
   { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'Openapi · OpenStreetMap', tabelle: [],
     campi: [{ id: 'comune', l: 'Comune', tipo: 'testo', val: 'Casal Velino (SA)', lista: 'dl-comuni', larga: 1 },
@@ -826,8 +827,13 @@ const TOOLS = [
         dett: lista.length > 1 ? { titolo: nel.length ? 'Tratti della via trovati nel comune' : 'Risultati trovati', col: [{ l: 'CAP' }, { l: 'Indirizzo' }], righe: lista.map(r => [r.cap || '—', r.indirizzo]) } : null };
     } },
   { id: 'registro', cat: 'compensi', titolo: 'Imposta di registro', norma: 'D.P.R. 131/1986 · D.Lgs. 123/2025', tabelle: ['imposta_registro', 'tasso_legale'],
-    campi: [{ id: 'tipo', l: 'Atto', tipo: 'select', larga: 1, opz: [['giud', 'Sentenza o altro provvedimento giudiziario civile'], ['trasf', 'Compravendita di immobile'], ['loc', 'Locazione o affitto di immobile']], val: 'giud' },
-      { id: 'data', l: 'Data dell’atto', tipo: 'data', val: () => iso(oggi()) },
+    campi: [{ id: 'tipo', l: 'Atto', tipo: 'select', larga: 1, opz: [['giud', 'Sentenza o altro provvedimento giudiziario civile'], ['trasf', 'Compravendita di immobile'], ['loc', 'Locazione o affitto di immobile'], ['ade', 'Importo liquidato dall’Agenzia delle Entrate (atto giudiziario)']], val: 'giud' },
+      { id: 'data', l: 'Data dell’atto', tipo: 'data', val: () => iso(oggi()), mostra: v => v.tipo !== 'ade' },
+      { id: 'a_uff', l: 'Ufficio dell’Agenzia', tipo: 'testo', val: '', lista: 'dl-uffici-ade', larga: 1, hint: 'Scrivi il nome dell’ufficio (es. Napoli 3) e scegli dall’elenco.', mostra: v => v.tipo === 'ade' },
+      { id: 'a_ente', l: 'Ufficio giudiziario che ha emesso l’atto', tipo: 'select', larga: 1, opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).enti || [['', '— scegli prima l’ufficio dell’Agenzia —']], val: '', mostra: v => v.tipo === 'ade' },
+      { id: 'a_nat', l: 'Tipo di provvedimento', tipo: 'select', opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).nature || [['SC', 'SC - SENTENZA CIVILE']], val: 'SC', mostra: v => v.tipo === 'ade' },
+      { id: 'a_anno', l: 'Anno', tipo: 'select', opz: v => (adeEstremi(adeCodice(v.a_uff)) || {}).anni || [[String(oggi().getUTCFullYear()), String(oggi().getUTCFullYear())]], val: String(new Date().getFullYear() - 1), mostra: v => v.tipo === 'ade' },
+      { id: 'a_num', l: 'Numero del provvedimento', tipo: 'testo', val: '', mostra: v => v.tipo === 'ade' },
       { id: 'g_cond', l: 'Somme di condanna (€)', tipo: 'euro', val: '25.000,00', mostra: v => v.tipo === 'giud' },
       { id: 'g_acc', l: 'Diritti patrimoniali accertati (€)', tipo: 'euro', val: '0,00', mostra: v => v.tipo === 'giud' && !v.g_amm },
       { id: 'g_iva', l: 'Di cui corrispettivi soggetti a IVA (€)', tipo: 'euro', val: '0,00', hint: 'Esclusi dall’imposta proporzionale.', mostra: v => v.tipo === 'giud' },
@@ -843,6 +849,7 @@ const TOOLS = [
       { id: 'l_anni', l: 'Durata in anni', tipo: 'int', val: '4', mostra: v => v.tipo === 'loc' },
       { id: 'l_pag', l: 'Pagamento', tipo: 'seg', opz: [['annuo', 'Anno per anno'], ['intero', 'Per l’intera durata']], val: 'annuo', mostra: v => v.tipo === 'loc' }],
     calcola(v) {
+      if (v.tipo === 'ade') return verificaTassazione(v);
       const d = P(v.data) || oggi(), tu = d >= new Date(Date.UTC(2027, 0, 1)), rif = art => tu ? `D.Lgs. 123/2025, all. 1, Tariffa parte I art. ${art}` : `D.P.R. 131/1986, Tariffa parte I art. ${art}`;
       const R = k => { const x = preg(k); if (!isFinite(x)) throw new Error('manca la voce «' + k + '» nella tabella Imposta di registro'); return x; };
       const arr = x => Math.round(x), note = [{ t: tu ? 'Atto dal 1° gennaio 2027: si applica il Testo unico D.Lgs. 1 agosto 2025 n. 123.' : 'Atto fino al 31 dicembre 2026: si applica il D.P.R. 26 aprile 1986 n. 131. Dal 2027 vale il Testo unico D.Lgs. 123/2025, con le stesse aliquote per questi atti.', ok: 1 }];
@@ -1244,6 +1251,66 @@ async function cercaCap(e) {
   } catch (err) { S.capRis[key] = { stato: 'errore', msg: err.message, avviso }; }
   ricalcolaVista();
 }
+/* ---------- importi liquidati dall'Agenzia delle Entrate per gli atti giudiziari (servizio pubblico, letto dal server) ---------- */
+S.ade = { uffici: null, estremi: {}, ris: {} };
+const adeCodice = t => { const m = String(t || '').match(/·\s*([A-Z0-9]{3})\s*$/) || String(t || '').trim().toUpperCase().match(/^([A-Z0-9]{3})$/); return m ? m[1] : ''; };
+function adeUffici() {
+  if (S.ade.uffici || S.modo !== 'server') return S.ade.uffici;
+  S.ade.uffici = 'carico';
+  api('GET', 'tassazione?azione=uffici').then(o => {
+    if (o.stato !== 'ok') throw new Error(o.messaggio || 'servizio non disponibile');
+    S.ade.uffici = o.uffici;
+    let el = $('dl-uffici-ade'); if (!el) { el = document.createElement('datalist'); el.id = 'dl-uffici-ade'; document.body.append(el); }
+    el.innerHTML = o.uffici.map(([c, n]) => `<option value="${esc(n + ' · ' + c)}"></option>`).join('');
+  }).catch(err => { S.ade.uffici = null; toast('Elenco degli uffici dell’Agenzia non disponibile: ' + err.message, true); });
+  return null;
+}
+function adeEstremi(cod) {
+  if (!cod || S.modo !== 'server') return null;
+  const e = S.ade.estremi[cod]; if (e) return e === 'carico' ? null : e;
+  S.ade.estremi[cod] = 'carico';
+  api('GET', 'tassazione?azione=estremi&ufficio=' + cod).then(o => {
+    if (o.stato !== 'ok') throw new Error(o.messaggio || 'servizio non disponibile');
+    S.ade.estremi[cod] = { enti: o.enti, anni: o.anni, nature: o.nature };
+    if (S.vista && S.vista.tipo === 'tool' && S.vista.id === 'registro') vistaTool(TOOL('registro')); else ricalcolaVista();   // ridisegna gli elenchi
+  }).catch(err => { delete S.ade.estremi[cod]; toast('Dati dell’ufficio non disponibili: ' + err.message, true); });
+  return null;
+}
+function verificaTassazione(v) {
+  const fonte = { t: 'Dati del servizio pubblico dell’Agenzia delle Entrate «Calcolo degli importi per la tassazione degli atti giudiziari». Il pagamento si esegue con modello F24, anche dal sito dell’Agenzia.', ok: 1 };
+  if (S.modo !== 'server') return { k: 'Importo liquidato', v: 'Disponibile in GSL', sub: 'Verifica sull’Agenzia delle Entrate', kv: [], note: [{ t: 'La verifica dell’importo liquidato interroga l’Agenzia delle Entrate tramite il server di GSL: in questa anteprima non è disponibile.' }] };
+  adeUffici();
+  const cod = adeCodice(v.a_uff);
+  if (!cod) return { errore: S.ade.uffici === 'carico' ? 'Caricamento dell’elenco degli uffici dell’Agenzia…' : 'Scegli l’ufficio dell’Agenzia delle Entrate dall’elenco.' };
+  if (!adeEstremi(cod)) return { errore: 'Caricamento degli uffici giudiziari collegati…' };
+  const num = String(v.a_num || '').trim();
+  if (!/^\d{1,9}$/.test(num)) return { errore: 'Inserisci il numero del provvedimento (solo cifre).' };
+  const key = [cod, v.a_ente, v.a_anno, v.a_nat, num].join('|'), R = S.ade.ris[key];
+  const btn = `<div style="margin-top:10px"><button class="btn b-info b-sm" type="button" data-ade="${esc(key)}">${svg('i-sync')}${R && R.stato !== 'carico' ? 'Verifica di nuovo' : 'Verifica sull’Agenzia delle Entrate'}</button></div>`;
+  const E = S.ade.estremi[cod], nome = (L, c) => ((L || []).find(x => x[0] === c) || [c, c])[1];
+  const sub = `${nome(E.nature, v.a_nat).replace(/^[A-Z]{2} - /, '')} n. ${num}/${v.a_anno} · ${nome(E.enti, v.a_ente).replace(/^\d{3} - /, '')}`;
+  if (!R) return { k: 'Importo liquidato', v: '—', sub, kv: [], note: [{ t: 'Premi «Verifica sull’Agenzia delle Entrate»: la ricerca parte solo su richiesta.', ok: 1 }, fonte], extra: btn };
+  if (R.stato === 'carico') return { k: 'Importo liquidato', v: 'Ricerca in corso…', sub, kv: [], note: [fonte] };
+  if (R.stato !== 'ok') return { k: 'Importo liquidato', v: R.stato === 'non_trovato' ? 'Non trovato' : '—', sub, kv: [],
+    note: [{ t: R.stato === 'non_trovato' ? 'Provvedimento non trovato: controlla gli estremi. Può anche darsi che l’atto non sia ancora arrivato all’ufficio o non sia stato ancora tassato.' : 'Verifica non riuscita: ' + (R.messaggio || 'servizio non disponibile') }, fonte], extra: btn };
+  const D = R.dati || {}, kv = Object.entries(D).map(([k, x]) => [k, x]);
+  (R.tributi || []).forEach(t => kv.push([`Tributo ${t.codice}`, `${t.descrizione.toLowerCase().replace(/^./, c => c.toUpperCase())}: € ${t.euro}`]));
+  return { k: 'Totale liquidato', v: R.totale ? '€ ' + R.totale : '—', sub, kv,
+    note: [{ t: `Verificato il ${R.quando}.`, ok: 1 }, fonte], extra: btn,
+    dett: (R.tributi || []).length ? { titolo: 'Dettaglio dei tributi', col: [{ l: 'Codice tributo' }, { l: 'Descrizione' }, { l: 'Euro', n: 1 }], righe: R.tributi.map(t => [t.codice, t.descrizione, t.euro]).concat([['', 'Totale', R.totale]]) } : null };
+}
+async function cercaTassazione(e) {
+  const b = e.target.closest('[data-ade]'); if (!b || (e.type === 'pointerdown' && e.button !== 0)) return;
+  const key = b.dataset.ade; if (S.ade.ris[key] && S.ade.ris[key].stato === 'carico') return;
+  const [uff, ente, anno, nat, num] = key.split('|');
+  S.ade.ris[key] = { stato: 'carico' }; ricalcolaVista();
+  try {
+    const o = await api('GET', `tassazione?azione=atto&ufficio=${uff}&ente=${ente}&anno=${anno}&natura=${nat}&numero=${num}`);
+    S.ade.ris[key] = Object.assign(o, { quando: new Date().toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) });
+  } catch (err) { S.ade.ris[key] = { stato: 'errore', messaggio: err.message }; }
+  ricalcolaVista();
+}
+document.addEventListener('pointerdown', cercaTassazione); document.addEventListener('click', cercaTassazione);
 /* pointerdown: parte prima che l'uscita dal campo ridisegni il risultato e faccia perdere il clic */
 document.addEventListener('pointerdown', cercaCap); document.addEventListener('click', cercaCap);
 function mod97(s) { let r = 0; for (const ch of s) { const v = /\d/.test(ch) ? ch : String(ch.charCodeAt(0) - 55); for (const d of v) r = (r * 10 + +d) % 97; } return r; }

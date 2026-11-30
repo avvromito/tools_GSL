@@ -25,6 +25,7 @@ import javax.servlet.http.HttpSession;
  *   GET  osm?q=                        ricerca di un indirizzo su OpenStreetMap (Nominatim)
  *   GET  normattiva?urn=               testo di un articolo da Normattiva (sezione Codici)
  *   GET  gleif?percorso=               dati della banca dati pubblica dei codici LEI (GLEIF)
+ *   GET  tassazione?azione=uffici|estremi|atto&…   importi liquidati dall'Agenzia delle Entrate per un atto giudiziario
  */
 public class StrumentiServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -96,6 +97,25 @@ public class StrumentiServlet extends HttpServlet {
                 if (per.length() > 400 || !per.matches("/(lei-records|entity-legal-forms)[A-Za-z0-9/_.,:%&=?\\[\\]\\-]*")) { errore(res, 400, "Richiesta non valida"); return; }
                 try { String r = Remoto.gleif(per, Math.min(cfg().timeoutSecondi, 20)); invia(res, 200, r == null ? "{\"nontrovato\":true}" : r); }
                 catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: GLEIF non raggiungibile", e); errore(res, 502, "Banca dati LEI non raggiungibile: " + e.getMessage()); }
+            } else if (p.equals("tassazione")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                String az = String.valueOf(req.getParameter("azione")), uff = String.valueOf(req.getParameter("ufficio")).trim().toUpperCase();
+                int to = Math.min(cfg().timeoutSecondi, 30);
+                try {
+                    Map<String, Object> o = new LinkedHashMap<String, Object>();
+                    if (az.equals("uffici")) { o.put("stato", "ok"); o.put("uffici", Tassazione.uffici(to)); }
+                    else if (az.equals("estremi")) {
+                        if (!uff.matches("[A-Z0-9]{3}")) { errore(res, 400, "Ufficio non valido"); return; }
+                        o.put("stato", "ok"); o.putAll(Tassazione.estremi(uff, to));
+                    } else if (az.equals("atto")) {
+                        String ente = String.valueOf(req.getParameter("ente")).trim(), anno = String.valueOf(req.getParameter("anno")).trim();
+                        String nat = String.valueOf(req.getParameter("natura")).trim().toUpperCase(), num = String.valueOf(req.getParameter("numero")).trim();
+                        String sub = req.getParameter("sub") == null ? "" : req.getParameter("sub").trim();
+                        if (!uff.matches("[A-Z0-9]{3}") || !ente.matches("\\d{3}") || !anno.matches("\\d{4}") || !nat.matches("[A-Z]{2}") || !num.matches("\\d{1,9}") || !sub.matches("[A-Za-z0-9]?")) { errore(res, 400, "Estremi del provvedimento non validi"); return; }
+                        o = Tassazione.atto(uff, ente, anno, nat, num, sub, to);
+                    } else { errore(res, 400, "Azione non valida"); return; }
+                    invia(res, 200, Json.scrivi(o));
+                } catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: servizio AdE tassazione atti giudiziari non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
             } else if (p.equals("osm")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String q = String.valueOf(req.getParameter("q")).replaceAll("[\\p{Cntrl}]", " ").trim();
