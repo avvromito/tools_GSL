@@ -48,7 +48,7 @@ const fQuando = s => { if (!s) return ''; const [d, t] = String(s).split('T'); r
 function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 5000 : 2600); }
 
 /* ======================= stato e dati ======================= */
-const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, lei: {}, capRis: {}, competenza: null, capDati: null, codici: null, cod: null, ultimo: null, vista: null, tabVista: null };
+const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, lei: {}, capRis: {}, competenza: null, capDati: null, codici: null, storici: null, luoghiCF: null, cod: null, ultimo: null, vista: null, tabVista: null };
 const API = (document.body.dataset.api || 'api').replace(/\/$/, '');
 const CHIAVE_DEMO = 'strumenti-forensi-demo-v1';
 /* «utente»: strumenti in sola lettura; «gestione»: solo tabelle di riferimento, modificabili dal gestore */
@@ -679,11 +679,12 @@ const TOOLS = [
       { id: 'sesso', l: 'Sesso', tipo: 'seg', opz: [['M', 'Maschio'], ['F', 'Femmina']], val: 'F', mostra: v => v.modo === 'calcola' },
       { id: 'nascita', l: 'Data di nascita', tipo: 'data', val: '1980-04-15', mostra: v => v.modo === 'calcola' },
       { id: 'dove', l: 'Nato in', tipo: 'seg', opz: [['it', 'Italia'], ['estero', 'Stato estero']], val: 'it', mostra: v => v.modo === 'calcola' },
-      { id: 'comune', l: 'Comune di nascita', tipo: 'testo', val: 'Roma (RM)', lista: 'dl-comuni', hint: 'Scrivi il nome e scegli dall’elenco; vale anche per i comuni soppressi.', mostra: v => v.modo === 'calcola' && v.dove === 'it' },
-      { id: 'stato', l: 'Stato di nascita', tipo: 'testo', val: '', lista: 'dl-esteri', hint: 'Scrivi il nome e scegli dall’elenco.', mostra: v => v.modo === 'calcola' && v.dove === 'estero' },
+      { id: 'comune', l: 'Comune di nascita', tipo: 'testo', val: 'Roma (RM)', lista: 'dl-comuni-cf', hint: 'Scrivi il nome e scegli dall’elenco; vale anche per i comuni soppressi o rinominati.', mostra: v => v.modo === 'calcola' && v.dove === 'it' },
+      { id: 'stato', l: 'Stato di nascita', tipo: 'testo', val: '', lista: 'dl-esteri-cf', hint: 'Scrivi il nome e scegli dall’elenco.', mostra: v => v.modo === 'calcola' && v.dove === 'estero' },
       { id: 'cf', l: 'Codice fiscale da verificare', tipo: 'testo', val: 'RSSMRA80D55H501S', larga: 1, mostra: v => v.modo === 'decodifica' }],
     calcola(v) {
-      const C = codiciCatastali(); if (!C) return { errore: 'Caricamento dell’elenco dei comuni…' };
+      const C0 = codiciCatastali(); if (!C0) return { errore: 'Caricamento dell’elenco dei comuni…' };
+      comuniStorici(); const C = luoghiCF(C0);
       if (v.modo === 'decodifica') return decodificaCF(v.cf, C);
       const cg = lettereCF(v.cognome, false), nm = lettereCF(v.nome, true), d = P(v.nascita);
       if (!cg || !nm) return { errore: 'Inserisci cognome e nome.' };
@@ -693,9 +694,11 @@ const TOOLS = [
       const L = luogo.r, y = d.getUTCFullYear(), gg = d.getUTCDate() + (v.sesso === 'F' ? 40 : 0);
       const base = cg + nm + String(y % 100).padStart(2, '0') + MESI_CF[d.getUTCMonth()] + String(gg).padStart(2, '0') + L.codice, cf = base + carControlloCF(base);
       const note = [{ t: 'Il codice calcolato è quello teorico. Fa fede il codice attribuito dall’Agenzia delle Entrate, che in caso di omocodia sostituisce alcune cifre con lettere.', ok: 1 }];
-      if (L.soppresso) note.push({ t: `${L.nome} è un comune soppresso: per i nati prima della soppressione si usa il suo codice (${L.codice}).` });
-      return { k: 'Codice fiscale', v: cf, sub: `${v.cognome.trim()} ${v.nome.trim()} · nata/o il ${fS(d)} · luogo di nascita: ${L.nome}${L.prov ? ' (' + L.prov + ')' : ''}`,
-        kv: [['Cognome', cg], ['Nome', nm], ['Anno e mese', String(y % 100).padStart(2, '0') + MESI_CF[d.getUTCMonth()] + ` (${MESI_IT[d.getUTCMonth()]} ${y})`], ['Giorno e sesso', String(gg).padStart(2, '0') + (v.sesso === 'F' ? ' (giorno + 40: femmina)' : ' (maschio)')], ['Luogo', `${L.codice} · ${L.nome}${L.prov ? ' (' + L.prov + ')' : ''}${L.estero ? ' · Stato estero' : ''}`], ['Carattere di controllo', cf[15]]], note };
+      if (L.soppresso && !L.storico) note.push({ t: `${L.nome} è un comune soppresso: per i nati prima della soppressione si usa il suo codice (${L.codice}).` });
+      const kv = [['Cognome', cg], ['Nome', nm], ['Anno e mese', String(y % 100).padStart(2, '0') + MESI_CF[d.getUTCMonth()] + ` (${MESI_IT[d.getUTCMonth()]} ${y})`], ['Giorno e sesso', String(gg).padStart(2, '0') + (v.sesso === 'F' ? ' (giorno + 40: femmina)' : ' (maschio)')], ['Luogo', `${L.codice} · ${L.nome}${L.prov ? ' (' + L.prov + ')' : ''}${L.estero ? ' · Stato estero' : ''}`]];
+      storiaLuogo(L, [d], kv, note);
+      kv.push(['Carattere di controllo', cf[15]]);
+      return { k: 'Codice fiscale', v: cf, sub: `${v.cognome.trim()} ${v.nome.trim()} · nata/o il ${fS(d)} · luogo di nascita: ${L.nome}${L.prov ? ' (' + L.prov + ')' : ''}`, kv, note };
     } },
   { id: 'partita_iva', cat: 'verifiche', titolo: 'Verifica partita IVA', norma: 'art. 35 D.P.R. 633/1972 · VIES', tabelle: [],
     campi: [{ id: 'paese', l: 'Paese', tipo: 'select', opz: () => PAESI_IVA, val: 'IT' },
@@ -957,7 +960,7 @@ function codiciCatastali() {
     comuni.sort(cmp); esteri.sort(cmp);
     S.codici = { comuni, esteri, perCodice: new Map(comuni.concat(esteri).map(x => [x.codice, x])), aggiornato: d.aggiornato };
     const dl = (id, L) => { let el = $(id); if (!el) { el = document.createElement('datalist'); el.id = id; document.body.append(el); } el.innerHTML = L.map(x => `<option value="${esc(etichettaLuogo(x))}"></option>`).join(''); };
-    dl('dl-comuni', comuni); dl('dl-esteri', esteri);
+    dl('dl-comuni', comuni); dl('dl-esteri', esteri); dl('dl-comuni-cf', comuni); dl('dl-esteri-cf', esteri);
     if (S.vista && S.vista.tipo === 'tool' && S.vista.id === 'cap') vistaTool(TOOL('cap'));
     else if (S.vista && S.vista.tipo === 'tool' && S.valori[S.vista.id]) calcolaTool(TOOL(S.vista.id), S.valori[S.vista.id]);
   }).catch(err => { caricamentoCodici = null; toast('Elenco dei codici catastali non disponibile: ' + err.message, true); });
@@ -968,6 +971,50 @@ function caricaCodici() {
   const url = document.body.dataset.codiciCatastali || 'codici-catastali.json';
   return fetch(url, { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error('risposta ' + r.status); return r.json(); })
     .catch(() => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'codici-catastali.js'; s.onload = () => window.CODICI_CATASTALI ? ok(window.CODICI_CATASTALI) : ko(new Error('file non valido')); s.onerror = () => ko(new Error('file non trovato')); document.head.append(s); }));
+}
+/* ---------- storico dei comuni (denominazioni e province nel tempo) per il codice fiscale ---------- */
+let caricamentoStorici = null;
+function comuniStorici() {
+  if (S.storici) return S.storici;
+  if (!caricamentoStorici) caricamentoStorici = (window.COMUNI_STORICI ? Promise.resolve(window.COMUNI_STORICI)
+    : fetch(document.body.dataset.comuniStorici || 'comuni-storici.json', { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error('risposta ' + r.status); return r.json(); })
+      .catch(() => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'comuni-storici.js'; s.onload = () => window.COMUNI_STORICI ? ok(window.COMUNI_STORICI) : ko(new Error('file non valido')); s.onerror = () => ko(new Error('file non trovato')); document.head.append(s); })))
+    .then(d => { S.storici = d.comuni; S.luoghiCF = null; if (S.vista && S.vista.tipo === 'tool' && S.vista.id === 'codice_fiscale') ricalcolaVista(); })
+    .catch(err => { caricamentoStorici = null; console.warn('Storico dei comuni non disponibile: ' + err.message); });
+  return null;
+}
+/* elenco dei luoghi per il codice fiscale: quelli attuali più i comuni e gli Stati non più esistenti */
+function luoghiCF(C) {
+  const H = S.storici;
+  if (S.luoghiCF && S.luoghiCF.base === C && S.luoghiCF.conStorico === !!H) return S.luoghiCF;
+  const comuni = C.comuni.slice(), esteri = C.esteri.slice(), perCodice = new Map(C.perCodice);
+  if (H) for (const [codice, vv] of Object.entries(H)) {
+    if (perCodice.has(codice)) continue;
+    const u = vv[vv.length - 1], o = codice[0] === 'Z' ? { codice, nome: u[0], prov: '', estero: true, storico: true } : { codice, nome: u[0], prov: u[1], soppresso: true, storico: true };
+    (o.estero ? esteri : comuni).push(o); perCodice.set(codice, o);
+  }
+  const cmp = (a, b) => a.nome.localeCompare(b.nome, 'it'); comuni.sort(cmp); esteri.sort(cmp);
+  const dl = (id, L) => { let el = $(id); if (!el) { el = document.createElement('datalist'); el.id = id; document.body.append(el); } el.innerHTML = L.map(x => `<option value="${esc(etichettaLuogo(x))}"></option>`).join(''); };
+  dl('dl-comuni-cf', comuni); dl('dl-esteri-cf', esteri);
+  return (S.luoghiCF = { comuni, esteri, perCodice, aggiornato: C.aggiornato, base: C, conStorico: !!H });
+}
+const dataIso = d => d.toISOString().slice(0, 10), dataIt = s => s ? s.split('-').reverse().join('/') : '';
+/* nome e provincia del luogo alle date indicate; avvisa se a quelle date il codice non era in uso */
+function storiaLuogo(L, date, kv, note) {
+  const H = S.storici && S.storici[L.codice]; if (!H) return;
+  const trova = d => H.find(x => (!x[2] || x[2] <= d) && (!x[3] || d <= x[3]));
+  const ris = date.map(d => ({ d, r: trova(dataIso(d)) })), validi = ris.filter(x => x.r);
+  if (validi.length) {
+    const oggi_ = L.nome + (L.prov ? ' (' + L.prov + ')' : ''), nome = r => r[0] + (r[1] ? ' (' + r[1] + ')' : '');
+    const diversi = validi.filter(x => nome(x.r) !== oggi_);
+    if (diversi.length) kv.push(['Alla data di nascita', diversi.map(x => nome(x.r) + (date.length > 1 ? ' se nato/a il ' + fS(x.d) : '')).join(' · ')]);
+    const r = validi[0].r;
+    if (L.storico) note.push({ t: `${r[0]} non esiste più: il codice ${L.codice} era in uso ${r[2] ? 'dal ' + dataIt(r[2]) + ' ' : ''}${r[3] ? 'al ' + dataIt(r[3]) : ''}.`, ok: 1 });
+    return;
+  }
+  const primo = H[0], ult = H[H.length - 1], d0 = dataIso(date[date.length - 1]), d1 = dataIso(date[0]);
+  if (primo[2] && d1 < primo[2]) note.push({ t: `Alla data di nascita il codice ${L.codice} non era ancora in uso (lo è dal ${dataIt(primo[2])}): verifica il comune di nascita di allora.` });
+  else if (ult[3] && d0 > ult[3]) note.push({ t: `${ult[0]} è stato soppresso o ha cambiato codice il ${dataIt(ult[3])}: per chi è nato dopo si usa il codice del comune subentrato.` });
 }
 const etichettaLuogo = x => x.estero ? x.nome : `${x.nome} (${x.prov})${x.soppresso ? ' – soppresso' : ''}`;
 function trovaLuogo(testo, L) {
@@ -994,7 +1041,8 @@ function decodificaCF(input, C) {
   const anni = yy <= annoOra ? [2000 + yy, 1900 + yy] : [1900 + yy];
   const dataOk = gg >= 1 && gg <= 31 && new Date(Date.UTC(anni[0], mese, gg)).getUTCDate() === gg;
   const L = C.perCodice.get(norm.slice(11, 15));
-  const note = [];
+  const note = [], storia = [];
+  if (L && dataOk) storiaLuogo(L, anni.map(a => new Date(Date.UTC(a, mese, gg))), storia, note);
   if (!okCC) note.push({ t: `Il carattere di controllo non corrisponde: è ${cf[15]}, dovrebbe essere ${cc}. Probabile errore di battitura.` });
   if (!dataOk) note.push({ t: 'Il giorno di nascita non è valido.' });
   if (!L) note.push({ t: `Codice di luogo ${norm.slice(11, 15)} non presente nell’elenco. Si può aggiungere nella tabella «Codici catastali: integrazioni».` });
@@ -1003,7 +1051,7 @@ function decodificaCF(input, C) {
   const ok = okCC && dataOk;
   if (ok) note.unshift({ t: 'Codice formalmente corretto. Il controllo non verifica che il codice sia stato davvero attribuito.', ok: 1 });
   return { k: 'Esito', v: ok ? 'Codice formalmente corretto' : 'Codice non valido', sub: cf,
-    kv: [['Sesso', F ? 'Femmina' : 'Maschio'], ['Data di nascita', dataOk ? anni.slice().reverse().map(a => fS(new Date(Date.UTC(a, mese, gg)))).join(' oppure ') : '—'], ['Luogo di nascita', L ? `${etichettaLuogo(L)}${L.estero ? ' · Stato estero' : ''} · ${L.codice}` : norm.slice(11, 15) + ' (non trovato)'], ['Lettere del cognome', cf.slice(0, 3)], ['Lettere del nome', cf.slice(3, 6)], ['Carattere di controllo', cf[15] + (okCC ? ' corretto' : ` errato (atteso ${cc})`)]], note };
+    kv: [['Sesso', F ? 'Femmina' : 'Maschio'], ['Data di nascita', dataOk ? anni.slice().reverse().map(a => fS(new Date(Date.UTC(a, mese, gg)))).join(' oppure ') : '—'], ['Luogo di nascita', L ? `${etichettaLuogo(L)}${L.estero ? ' · Stato estero' : ''} · ${L.codice}` : norm.slice(11, 15) + ' (non trovato)'], ...storia, ['Lettere del cognome', cf.slice(0, 3)], ['Lettere del nome', cf.slice(3, 6)], ['Carattere di controllo', cf[15] + (okCC ? ' corretto' : ` errato (atteso ${cc})`)]], note };
 }
 function controlloPIVA(n) {
   const msg = []; if (!/^\d{11}$/.test(n)) return { ok: false, cc: null, uff: '', msg: ['La partita IVA italiana è formata da 11 cifre.'] };
