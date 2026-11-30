@@ -25,9 +25,9 @@ web/strumenti/            la pagina, da copiare nella radice dell'applicazione (
   dati-iniziali.json      tabelle di partenza, usate al primo avvio
   codici-catastali.json   codici dei comuni (attuali e soppressi) e degli Stati esteri, per il codice fiscale
   competenza-territoriale.json   tribunale, giudice di pace e corte d'appello per ogni comune
-  cap-comuni.json         CAP di ogni comune (Wikidata) e città con CAP per zona
+  cap-comuni.json         CAP di ogni comune e città con CAP per zona
 strumenti-dati/genera_competenza.py   rigenera competenza-territoriale.json dai testi di legge e dai dati ISTAT
-strumenti-dati/genera_cap.py          rigenera cap-comuni.json da Wikidata
+strumenti-dati/genera_cap.py          rigenera cap-comuni.json da un file CSV dei CAP (o da Wikidata)
 strumenti-dati/gdp/                   D.M. 10/11/2014 (allegato 4), D.M. 27/05/2016 (allegato 2) ed elenco dei decreti successivi sui giudici di pace
   lib/                    librerie per l'esportazione e carattere Nunito (nessun servizio esterno)
 java/                     servizi per Tomcat 9 (Java 8 o superiore, javax.servlet, nessuna libreria esterna)
@@ -169,7 +169,7 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 
 ## CAP
 
-`cap-comuni.json` contiene il CAP di ogni comune, ricavato da Wikidata (licenza CC0, liberamente riutilizzabile). Per rigenerarlo: `python3 strumenti-dati/genera_cap.py` (serve query.wikidata.org).
+`cap-comuni.json` contiene il CAP di ogni comune. Per rigenerarlo da un file CSV con le colonne `codice_belfiore` e `cap` (separatore `;`): `python3 strumenti-dati/genera_cap.py --file comuni_cap.csv`. I comuni assenti dal file conservano i dati precedenti. Senza `--file` lo script usa Wikidata (licenza CC0, serve query.wikidata.org).
 
 - Per i comuni con un solo CAP, come Casal Velino, lo strumento «Trova CAP» lo mostra subito, senza chiedere l'indirizzo.
 - Per i comuni con più CAP per le frazioni li mostra tutti.

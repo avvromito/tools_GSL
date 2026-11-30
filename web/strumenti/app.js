@@ -783,14 +783,14 @@ const TOOLS = [
       note.push({ t: 'Per i giudici di pace verificare eventuali decreti ministeriali più recenti: le correzioni si inseriscono nella tabella «Competenza territoriale: integrazioni».' });
       return { k: trib.length > 1 ? 'Tribunali competenti' : 'Tribunale competente', v: trib.length ? trib.map(t => t.replace(/ \(.*$/, '')).join(' · ') : '—', sub: etichettaLuogo(cm), kv, note };
     } },
-  { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'Wikidata · Openapi · OpenStreetMap', tabelle: [],
+  { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'Openapi · OpenStreetMap', tabelle: [],
     campi: [{ id: 'comune', l: 'Comune', tipo: 'testo', val: 'Casal Velino (SA)', lista: 'dl-comuni', larga: 1 },
       { id: 'via', l: 'Via e numero civico', tipo: 'testo', val: '', larga: 1, hint: 'Il comune ha CAP diversi per zona: indica la via e il numero civico.', mostra: v => { const i = capComune(v.comune); return !!i && (i.zona || !i.dati); } }],
     calcola(v) {
       const C = codiciCatastali(), D = capDati(), K = competenzaTerritoriale(); if (!C || !D) return { errore: 'Caricamento dell’elenco dei CAP…' };
       const com = String(v.comune || '').trim(); if (!com) return { errore: 'Inserisci il comune.' };
       const i = capComune(com); if (i && i.errore) return { errore: i.errore };
-      const fW = { t: `CAP dei comuni: Wikidata (licenza CC0), aggiornato al ${fS(P(D.aggiornato))}. Per spedizioni importanti verificare sul sito di Poste Italiane.` };
+      const fW = { t: `CAP dei comuni aggiornati al ${fS(P(D.aggiornato))}. Per spedizioni importanti verificare sul sito di Poste Italiane.` };
       const fO = { t: 'CAP per indirizzo: dati © OpenStreetMap contributors (licenza ODbL), servizio Nominatim.' };
       const kv0 = [['Comune', etichettaLuogo(i.luogo)]];
       if (i.luogo.soppresso && i.oggi) kv0.push(['Oggi nel comune di', etichettaLuogo(i.oggi)]);
