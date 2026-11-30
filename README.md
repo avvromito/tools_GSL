@@ -26,7 +26,9 @@ web/strumenti/            la pagina, da copiare nella radice dell'applicazione (
   codici-catastali.json   codici dei comuni (attuali e soppressi) e degli Stati esteri, per il codice fiscale
   competenza-territoriale.json   tribunale, giudice di pace e corte d'appello per ogni comune
   cap-comuni.json         CAP di ogni comune e città con CAP per zona
+  codici-indice.json      sequenza degli articoli di ciascun codice (per articoli vicini e ‹ ›)
 strumenti-dati/genera_competenza.py   rigenera competenza-territoriale.json dai testi di legge e dai dati ISTAT
+strumenti-dati/genera_indici_codici.py rigenera codici-indice.json da Normattiva
 strumenti-dati/genera_cap.py          rigenera cap-comuni.json da un file CSV dei CAP (o da Wikidata)
 strumenti-dati/gdp/                   D.M. 10/11/2014 (allegato 4), D.M. 27/05/2016 (allegato 2) ed elenco dei decreti successivi sui giudici di pace
   lib/                    librerie per l'esportazione e carattere Nunito (nessun servizio esterno)
@@ -154,7 +156,7 @@ I testi non sono salvati nella pagina: si chiedono al momento al servizio uffici
 
 - **Testo pulito:** l'articolo si apre senza i segni (( )) di Normattiva, senza i numeri delle note di aggiornamento e senza i rimandi alle parti soppresse; le parti inserite nel tempo tornano dentro la frase.
 - **Due evidenziazioni alternative** (attivarne una spegne l'altra): «Evidenzia le modifiche rispetto alla versione precedente» (aggiunte in verde, eliminazioni barrate) ed «Evidenzia le parti modificate nel tempo» (le parti tra (( )) come le segna Normattiva).
-- **Articoli vicini:** i due precedenti e i due successivi, compresi i bis, ter… (Normattiva non fornisce l'indice: la pagina prova i numeri in ordine e scarta quelli inesistenti), con anteprima, lettura completa e apertura.
+- **Articoli vicini e pulsanti ‹ ›:** seguono la sequenza esatta del codice, comprese le numerazioni particolari (bis, ter… fino a viciessemel, e forme come 473-bis.1 o 2409-duodecies.1). L'indice ordinato è in `codici-indice.json`, ricavato dall'elenco degli articoli che Normattiva mostra per ciascun atto (`python3 strumenti-dati/genera_indici_codici.py`, serve www.normattiva.it; esclude decreto di approvazione, disposizioni preliminari e allegati). Va rigenerato quando un codice riceve articoli nuovi; per un articolo non ancora nell'indice la pagina cerca i vicini provando i numeri in ordine.
 - Le esportazioni riportano il testo pulito, o quello con le (( )) se è attiva la seconda evidenziazione.
 - Se Normattiva non risponde, la pagina offre il collegamento all'articolo sul sito di Normattiva. Fa fede il testo pubblicato in Gazzetta Ufficiale.
 

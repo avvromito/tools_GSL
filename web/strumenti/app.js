@@ -48,7 +48,7 @@ const fQuando = s => { if (!s) return ''; const [d, t] = String(s).split('T'); r
 function toast(msg, err) { const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', 'status'); t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), err ? 5000 : 2600); }
 
 /* ======================= stato e dati ======================= */
-const S = { tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, lei: {}, capRis: {}, competenza: null, capDati: null, codici: null, storici: null, luoghiCF: null, cod: null, ultimo: null, vista: null, tabVista: null };
+const S = { indiceCod: null, tab: null, modo: 'demo', utente: '', registro: [], cache: {}, valori: {}, vies: {}, lei: {}, capRis: {}, competenza: null, capDati: null, codici: null, storici: null, luoghiCF: null, cod: null, ultimo: null, vista: null, tabVista: null };
 const API = (document.body.dataset.api || 'api').replace(/\/$/, '');
 const CHIAVE_DEMO = 'strumenti-forensi-demo-v1';
 /* «utente»: strumenti in sola lettura; «gestione»: solo tabelle di riferimento, modificabili dal gestore */
@@ -1353,7 +1353,7 @@ const icoTool = t => `<span class="ico">${svg(t.icona || 'i-calc')}</span>`;
 function aggiornaAvvisi() { const n = Object.keys(S.tab).filter(id => statoTab(id).warn).length; const el = $('cnt-avvisi'); if (el) el.innerHTML = n ? `<span class="badge bg-w">${n}</span>` : ''; }
 function vai(h) {
   if (MODO === 'gestione' && (h.startsWith('t-') || h === 'home')) h = 'riepilogo';
-  const mc = h.match(/^c-([a-z]+)(?:-([0-9a-z]+))?$/);
+  const mc = h.match(/^c-([a-z]+)(?:-([0-9a-z.]+))?$/);
   if (MODO === 'utente' && !(h.startsWith('t-') && TOOL(h.slice(2))) && !(mc && CODICE(mc[1]))) h = 'home';
   if (location.hash.slice(1) !== h) history.replaceState(null, '', '#' + h);
   const pl = $('pills');
@@ -1396,10 +1396,22 @@ const CODICI = [
 const CODICE = k => CODICI.find(c => c.k === k);
 const LATINI = ['bis', 'ter', 'quater', 'quinquies', 'sexies', 'septies', 'octies', 'novies', 'decies', 'undecies', 'duodecies', 'terdecies', 'quaterdecies', 'quinquiesdecies', 'sexiesdecies', 'septiesdecies', 'octiesdecies'];
 function normArt(s) {
-  const m = String(s || '').toLowerCase().replace(/^art(icolo)?\.?\s*/, '').match(/^(\d{1,4})\s*[-\s]?\s*([a-z]*)$/);
-  if (!m || (m[2] && !LATINI.includes(m[2]))) return null;
-  return { id: m[1] + m[2], label: m[1] + (m[2] ? '-' + m[2] : ''), n: +m[1], suf: m[2] };
+  const m = String(s || '').toLowerCase().replace(/^art(icolo)?\.?\s*/, '').match(/^(\d{1,4})\s*[-\s]?\s*([a-z]*)\s*(?:[.\s]\s*(\d{1,3}))?$/);
+  if (!m) return null;
+  return { id: m[1] + m[2] + (m[3] ? '.' + m[3] : ''), label: m[1] + (m[2] ? '-' + m[2] : '') + (m[3] ? '.' + m[3] : ''), n: +m[1], suf: m[2], sub: m[3] ? +m[3] : 0 };
 }
+/* indice ordinato degli articoli di ogni codice (da Normattiva), per i vicini e per «‹ ›» */
+let caricamentoIndice = null;
+function indiceCodici() {
+  if (S.indiceCod) return S.indiceCod;
+  if (!caricamentoIndice) caricamentoIndice = (window.CODICI_INDICE ? Promise.resolve(window.CODICI_INDICE)
+    : fetch(document.body.dataset.codiciIndice || 'codici-indice.json', { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error('risposta ' + r.status); return r.json(); })
+      .catch(() => new Promise((ok, ko) => { const x = document.createElement('script'); x.src = 'codici-indice.js'; x.onload = () => window.CODICI_INDICE ? ok(window.CODICI_INDICE) : ko(new Error('file non valido')); x.onerror = () => ko(new Error('file non trovato')); document.head.append(x); })))
+    .then(d => { S.indiceCod = d.codici; if (S.cod && S.cod.vicini) { S.cod.vicini = null; articoliVicini(); } })
+    .catch(() => { caricamentoIndice = null; S.indiceCod = {}; if (S.cod && S.cod.vicini) { S.cod.vicini = null; articoliVicini(); } });
+  return null;
+}
+const etichettaId = id => { const a = normArt(id); return a ? a.label : id; };
 const urnArt = (c, a, vig) => `urn:nir:stato:${c.urn}~art${a.id}${vig ? '!vig=' + vig : ''}`;
 const linkNormattiva = (c, a, vig) => 'https://www.normattiva.it/uri-res/N2Ls?' + urnArt(c, a, vig);
 const dataNT = s => (!s || s === '0' || s === '99999999' || s.length !== 8) ? null : new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)));
@@ -1468,7 +1480,12 @@ function vistaCodice(k, artIn) {
   const vai2 = () => { const x = normArt($('cod-art').value); if (!x) { toast('Numero di articolo non valido (es. 2043 o 2645-bis)', true); return; } vai('c-' + $('cod-k').value + '-' + x.id); };
   $('cod-vai').onclick = vai2; $('cod-art').addEventListener('keydown', e => { if (e.key === 'Enter') vai2(); });
   $('cod-k').onchange = () => vai('c-' + $('cod-k').value);
-  document.querySelectorAll('[data-art-p]').forEach(b => b.onclick = () => { const x = normArt($('cod-art').value) || a; const n = Math.max(1, x.n + (+b.dataset.artP)); vai('c-' + k + '-' + n); });
+  document.querySelectorAll('[data-art-p]').forEach(b => b.onclick = () => {
+    const x = normArt($('cod-art').value) || a, L = (S.indiceCod || {})[k], pos = L ? L.indexOf(x.id) : -1, d = +b.dataset.artP;
+    if (pos >= 0) { const nuovo = L[Math.min(L.length - 1, Math.max(0, pos + d))]; vai('c-' + k + '-' + nuovo); return; }
+    vai('c-' + k + '-' + Math.max(1, x.n + d));
+  });
+  indiceCodici();
   // le due evidenziazioni sono alternative: attivarne una spegne l'altra
   $('ev-conf').onchange = () => { st.evid = $('ev-conf').checked ? 'conf' : ''; $('ev-mod').checked = false; mostraVersione(); };
   $('ev-mod').onchange = () => { st.evid = $('ev-mod').checked ? 'mod' : ''; $('ev-conf').checked = false; mostraVersione(); };
@@ -1554,6 +1571,19 @@ function articoliVicini() {
   if (st.vicini && st.vicini.chiave === chiave) return disegnaVicini();
   st.vicini = { chiave, prima: null, dopo: null }; st.viciniIncerti = false;
   disegnaVicini();
+  const I = indiceCodici(); if (I === null) return;                      // l'indice si sta caricando: si riparte al termine
+  const L = I[st.k], pos = L ? L.indexOf(a.id) : -1;
+  if (pos >= 0) {                                                         // sequenza esatta del codice, comprese numerazioni come 473-bis.1
+    const scarica = ids => Promise.all(ids.map(id => chiamaNormattiva(urnArt(c, { id })).then(v => {
+      if (!v) return { id, label: etichettaId(id), stato: 'errore' };
+      const an = analizzaArticolo(v.html);
+      return { id, label: etichettaId(id), stato: 'ok', righe: righePulite(an.righe), anteprima: righePulite(an.testo.map(esc)).slice(1).join(' ').replace(/<[^>]+>/g, '') };
+    }).catch(() => ({ id, label: etichettaId(id), stato: 'errore' }))));
+    const fattoI = () => S.cod === st && st.vicini && st.vicini.chiave === chiave;
+    scarica(L.slice(Math.max(0, pos - 2), pos)).then(l => { if (fattoI()) { st.vicini.prima = l; disegnaVicini(); } });
+    scarica(L.slice(pos + 1, pos + 3)).then(l => { if (fattoI()) { st.vicini.dopo = l; disegnaVicini(); } });
+    return;
+  }
   const prepara = l => l.map(({ n, k, r }) => {
     if (r.stato !== 'ok') return { id: idArt(n, k), label: etArt(n, k), stato: 'errore' };
     const an = analizzaArticolo(r.v.html);

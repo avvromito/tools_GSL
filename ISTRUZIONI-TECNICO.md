@@ -22,7 +22,8 @@ I file di dati della cartella `web/strumenti/` (`*.json` e le copie `*.js`) vann
 - `codici-catastali.json`: comuni e Stati per il codice fiscale;
 - `comuni-storici.json` **[nuovo]**: nomi e province dei comuni nel tempo, per il codice fiscale;
 - `competenza-territoriale.json` **[aggiornato]**: tribunali, giudici di pace (ricostruiti dal D.M. 10/11/2014 e dai decreti successivi) e tutti gli altri uffici competenti;
-- `cap-comuni.json` **[aggiornato]**: CAP dei comuni.
+- `cap-comuni.json` **[aggiornato]**: CAP dei comuni;
+- `codici-indice.json` **[nuovo]**: sequenza degli articoli di ciascun codice, per gli articoli vicini e i pulsanti ‹ ›.
 
 ## 2. `WEB-INF/web.xml`
 
@@ -128,5 +129,6 @@ Gli script sono in `strumenti-dati/` (Python 3, nessuna libreria esterna). Dopo 
 | `genera_competenza.py` | `competenza-territoriale.json` | nuova legge sulle circoscrizioni o nuovo decreto sui giudici di pace (da aggiungere prima in `strumenti-dati/gdp/modifiche.json`) |
 | `genera_cap.py --file <csv>` | `cap-comuni.json` | nuovo elenco dei CAP (colonne `codice_belfiore;cap`) |
 | `genera_storico.py --file <csv>` | `comuni-storici.json` | nuovo elenco storico dei comuni |
+| `genera_indici_codici.py` **[nuovo]** | `codici-indice.json` | quando un codice riceve articoli nuovi (serve www.normattiva.it) |
 
 Correzioni puntuali senza rigenerare: tabelle «Competenza territoriale: integrazioni» e «Codici catastali: integrazioni» nella pagina di gestione.
