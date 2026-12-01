@@ -34,6 +34,17 @@
   <param-name>strumenti.oraAggiornamento</param-name>
   <param-value>6</param-value>
 </context-param>
+<context-param>
+  <!-- Giurisprudenza collegata agli articoli dei codici (Rassegna mensile della Cassazione e massime della Corte costituzionale):
+       true per attivarla (predefinito), false per spegnerla -->
+  <param-name>strumenti.giurisprudenza</param-name>
+  <param-value>true</param-value>
+</context-param>
+<context-param>
+  <!-- Quante Rassegne mensili della Cassazione tenere per ciascun settore (civile e penale), dalla più recente -->
+  <param-name>strumenti.giurisprudenza.rassegne</param-name>
+  <param-value>24</param-value>
+</context-param>
 
 <!-- GESTORE: chi può modificare le tabelle di riferimento dalla pagina strumenti/gestione.html.
      Indicare almeno uno dei tre modi; se nessuno è impostato, le tabelle restano in sola lettura per tutti. -->

@@ -10,7 +10,7 @@ CP=$(cd "$D" && ls lib/*.jar | tr '\n' ' ')
 printf "Main-Class: it.gsl.prova.ProvaLocale\nClass-Path: %s\n" "$CP" > build/manifest.txt
 jar cfm "$D/avvio.jar" build/manifest.txt -C build it
 cp -r ../web/strumenti "$D/app/"
-cp ../java/dist/strumenti-forensi-1.0.0.jar "$D/app/WEB-INF/lib/"
+cp ../java/dist/strumenti-forensi-1.0.0.jar ../java/dist/librerie/*.jar "$D/app/WEB-INF/lib/"
 cp web.xml "$D/app/WEB-INF/web.xml"; cp index.html "$D/app/index.html"
 cp avvia-windows.bat avvia-mac.command LEGGIMI-PROVA.txt "$D/"
 rm -rf build

@@ -18,10 +18,24 @@
       <version>4.0.1</version>
       <scope>provided</scope>
     </dependency>
+    <!-- lettura dei PDF della Rassegna mensile del Massimario (giurisprudenza): va copiata in WEB-INF/lib con le sue dipendenze -->
+    <dependency>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+      <version>2.0.32</version>
+    </dependency>
   </dependencies>
   <build>
     <finalName>strumenti-forensi-${project.version}</finalName>
     <plugins>
+      <plugin>
+        <!-- copia in target/lib le librerie da mettere in WEB-INF/lib accanto al jar (PDFBox, FontBox, commons-logging) -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions><execution><id>librerie</id><phase>package</phase><goals><goal>copy-dependencies</goal></goals>
+          <configuration><outputDirectory>${project.build.directory}/lib</outputDirectory><includeScope>runtime</includeScope></configuration></execution></executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>

@@ -1,6 +1,6 @@
 # Strumenti forensi per GSL
 
-Pagina con 21 calcolatori e la consultazione di 12 codici e della Costituzione per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
+Pagina con 21 calcolatori e la consultazione di 12 codici e della Costituzione, con la giurisprudenza collegata agli articoli per lo studio legale. Si integra nel software GSL, che gira su Tomcat 9 sotto `/webapp`.
 
 Ci sono due pagine:
 
@@ -72,7 +72,7 @@ Con GitHub Pages attivo sul repository, l'indirizzo principale apre direttamente
 ## Installazione (per lo sviluppatore)
 
 1. Copiare `web/strumenti/` nella radice dell'applicazione. La pagina sarà su `/webapp/strumenti/`.
-2. Copiare `java/dist/strumenti-forensi-1.0.0.jar` in `WEB-INF/lib/`.
+2. Copiare `java/dist/strumenti-forensi-1.0.0.jar` e le librerie di `java/dist/librerie/` (PDFBox, FontBox, commons-logging: servono a leggere i PDF del Massimario) in `WEB-INF/lib/`.
 3. Aggiungere a `WEB-INF/web.xml` i blocchi di `java/web.xml.esempio`: listener, servlet su `/strumenti/api/*` ed eventuali parametri.
 4. **Utente collegato.** Indicare in `strumenti.attributoUtente` dove il software tiene il nome dell'utente in sessione, per esempio `utente.username`. È il nome che finisce nel registro delle modifiche. Se il software usa l'autenticazione del container basta lasciarlo vuoto.
 5. Riavviare l'applicazione. Nel log di Tomcat deve comparire `Strumenti forensi: archivio in …`.
@@ -101,6 +101,7 @@ L'aggiornamento automatico richiede che il server possa uscire in HTTPS verso:
 
 - `api.normattiva.it` (sezione Codici) e `api.gleif.org` (dati LEI nella verifica della partita IVA)
 - `www1.agenziaentrate.gov.it` (importo liquidato per la registrazione di un atto giudiziario, solo su richiesta)
+- `www.cortedicassazione.it` e `dati.cortecostituzionale.it` (giurisprudenza collegata agli articoli dei codici, ogni settimana)
 
 Dentro GSL tutte le richieste a siti esterni partono dal server: i browser degli utenti devono raggiungere solo GSL. Fuori da GSL (anteprima, GitHub Pages) il browser contatta direttamente Normattiva, GLEIF e OpenStreetMap. L'elenco completo di installazione, parametri, rete e verifiche è in `ISTRUZIONI-TECNICO.md`.
 
@@ -117,6 +118,8 @@ Se serve un proxy, si imposta nella JVM di Tomcat con `-Dhttps.proxyHost=… -Dh
 | `strumenti.oraAggiornamento` | `6` | Ora dell'aggiornamento (fuso Europe/Rome) |
 | `strumenti.istat.flusso` / `.chiave` / `.base` | `169_748_DF_DCSP_FOI1B2025_1` / `M.IT.101.4.00ST` / `2025` | Da cambiare quando l'ISTAT pubblica una nuova base (circa ogni 10 anni). Va aggiunto anche il coefficiente di raccordo nella tabella «Coefficienti di raccordo FOI». |
 | `strumenti.bce.serie` | `D.U2.EUR.4F.KR.MRR_FR.LEV` | Serie BCE del tasso di rifinanziamento principale |
+| `strumenti.giurisprudenza` | `true` | Giurisprudenza collegata agli articoli dei codici (`false` la spegne) |
+| `strumenti.giurisprudenza.rassegne` | `24` | Quante Rassegne mensili della Cassazione tenere per ciascun settore (civile e penale), dalla più recente |
 
 ## Dati e aggiornamenti
 
@@ -164,6 +167,13 @@ I testi non sono salvati nella pagina: si chiedono al momento al servizio uffici
   - in più, quando si apre un articolo, la pagina prova il numero immediatamente successivo non ancora nell'indice (per esempio dopo 2645-bis il 2645-ter, dopo 473-bis.72 il 473-bis.73): un articolo appena inserito da una legge compare subito tra i vicini.
 - Nell'art. 1 dei testi approvati con decreto (disposizioni di coordinamento, regolamento del Codice della strada) la pagina toglie la formula di promulgazione del decreto.
 - Le esportazioni riportano il testo pulito, o quello con le (( )) se è attiva la seconda evidenziazione.
+- **Giurisprudenza:** se ci sono massime sull'articolo al centro, nella sua intestazione compare il tasto «Giurisprudenza» con il loro numero (se non ce ne sono il tasto non c'è). Il tasto apre una finestra con due schede:
+  - **Corte di cassazione:** massime della Rassegna mensile della giurisprudenza civile e penale dell'Ufficio del Massimario, collegate all'articolo tramite i «Riferimenti normativi» di ciascuna massima. Per ogni massima: estremi e Rv., classificazione, testo, esito, voci, riferimenti normativi (l'articolo aperto è evidenziato, gli altri articoli dei codici si aprono con un clic), massime precedenti e rassegna di provenienza. Non si riportano i nomi delle parti e dei difensori. Filtro per settore e sezione.
+  - **Corte costituzionale:** massime dai dati aperti della Corte (dati.cortecostituzionale.it, licenza CC BY-SA 3.0, dal 1956), con le norme impugnate e i parametri come dati strutturati: per ogni massima l'esito, se l'articolo era la norma impugnata o il parametro, e il collegamento alla pronuncia. Filtro per ruolo dell'articolo.
+  - In entrambe: ricerca per parole, massime dalla più recente, 30 alla volta («Mostra altre massime»), esportazione PDF, Word ed Excel delle massime trovate.
+  - **Server:** ogni settimana (e la prima volta mezz'ora dopo l'avvio) scarica le rassegne nuove dal sito della Cassazione (elenco «Rassegna mensile» → scheda → PDF, letto con PDFBox) e gli archivi della Corte costituzionale, poi rifà l'indice «articolo → massime» nella cartella dei dati (`giurisprudenza/`, circa 160 MB). Il gestore vede lo stato nella pagina di gestione, può avviare subito l'aggiornamento e, se il sito della Cassazione non è raggiungibile, caricare a mano il PDF di una rassegna.
+  - Fuori da GSL (anteprima) c'è solo l'esempio dell'art. 91 c.p.c. (`giurisprudenza-esempio.json`).
+  - Le rassegne escono alcuni mesi dopo il mese a cui si riferiscono: le massime più recenti arrivano con quel ritardo.
 - Se Normattiva non risponde, la pagina offre il collegamento all'articolo sul sito di Normattiva. Fa fede il testo pubblicato in Gazzetta Ufficiale.
 
 ## Competenza territoriale
@@ -223,8 +233,14 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 | `GET tassazione?azione=uffici`, `…azione=estremi&ufficio=`, `…azione=atto&ufficio=&ente=&anno=&natura=&numero=&sub=` | Consultazione del servizio pubblico dell'Agenzia delle Entrate «Calcolo degli importi per la tassazione degli atti giudiziari»: elenco degli uffici, uffici giudiziari, anni e tipi di provvedimento collegati, importi liquidati (`{stato: ok, non_trovato o errore, dati, tributi, totale}`) |
 | `GET osm?q=` | Ricerca di un indirizzo su OpenStreetMap fatta dal server: `{stato, risultati: [{cap, via, civico, zona, comune, prov, indirizzo}]}` |
 | `GET cap?indirizzo=` | CAP di un indirizzo con Openapi Geocoding, entro il limite mensile; risposta `{stato: ok, esaurito, non_configurato, non_trovato, non_autorizzato o errore, cap, via, civico, comune, prov, usate, limite}` |
+| `GET indice` / `POST aggiorna-indice` (solo gestore) | Indice degli articoli dei codici salvato dal server / aggiornamento immediato da Normattiva |
+| `GET giurisprudenza?k=&art=` | Numero di massime sull'articolo: `{pronto, tot: {cass, cost}}` |
+| `GET giurisprudenza?k=&art=&fonte=cass\|cost&cerca=&filtro=&da=&n=` | Massime sull'articolo, dalla più recente: `{tot, fonte, trovate, da, voci, filtri: [{v, n}]}` (`n` fino a 2000) |
+| `GET giurisprudenza-stato` | Esito dell'ultimo aggiornamento e rassegne in archivio |
+| `POST aggiorna-giurisprudenza` (solo gestore) | Avvia subito l'aggiornamento della giurisprudenza (in background) |
+| `POST carica-rassegna` (solo gestore, `Content-Type: application/pdf`) | PDF di una Rassegna mensile caricato a mano: `{settore, mese, massime}` |
 
-Le richieste `POST` devono avere `Content-Type: application/json` e provenire dalla stessa origine della pagina.
+Le richieste `POST` devono avere `Content-Type: application/json` (tranne `carica-rassegna`, che riceve il PDF) e provenire dalla stessa origine della pagina.
 
 ## Licenze delle librerie incluse
 
@@ -232,6 +248,8 @@ Le richieste `POST` devono avere `Content-Type: application/json` e provenire da
 - docx 8.5.0: MIT
 - SheetJS (xlsx) 0.18.5: Apache 2.0
 - Carattere Nunito: SIL Open Font License 1.1 (`lib/font/OFL.txt`)
+- Apache PDFBox e FontBox 2.0.32, Apache Commons Logging 1.2 (servizio Java): Apache 2.0
+- Massime della Corte costituzionale: dati.cortecostituzionale.it, CC BY-SA 3.0
 
 ## Avvertenza
 

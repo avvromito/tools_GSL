@@ -1,7 +1,7 @@
 # Strumenti forensi – istruzioni per il tecnico
 
 Promemoria di tutto ciò che va installato, configurato e verificato in GSL (Tomcat 9, Java 8 o superiore).
-Aggiornato al 30/11/2026. Ogni nuova versione del pacchetto aggiorna questo file: le voci nuove sono segnate con **[nuovo]**.
+Aggiornato al 01/12/2026. Ogni nuova versione del pacchetto aggiorna questo file: le voci nuove sono segnate con **[nuovo]**.
 
 ---
 
@@ -15,6 +15,7 @@ Il pacchetto `strumenti-forensi-prova` (cartella `prova-locale/` del repository,
 |---|---|
 | Cartella `web/strumenti/` (tutto il contenuto, compresa `lib/`) | radice dell'applicazione, così la pagina risponde su `/webapp/strumenti/` |
 | `java/dist/strumenti-forensi-1.0.0.jar` | `WEB-INF/lib/` (sostituire la versione precedente) |
+| `java/dist/librerie/*.jar` (`pdfbox-2.0.32.jar`, `fontbox-2.0.32.jar`, `commons-logging-1.2.jar`) **[nuovo]** | `WEB-INF/lib/`, accanto al jar. Servono a leggere i PDF del Massimario. Se `WEB-INF/lib` contiene già un `commons-logging` di versione 1.1 o successiva, quello va bene e non si copia il secondo |
 
 I file di dati della cartella `web/strumenti/` (`*.json` e le copie `*.js`) vanno copiati tutti a ogni aggiornamento:
 
@@ -23,6 +24,7 @@ I file di dati della cartella `web/strumenti/` (`*.json` e le copie `*.js`) vann
 - `comuni-storici.json` **[nuovo]**: nomi e province dei comuni nel tempo, per il codice fiscale;
 - `competenza-territoriale.json` **[aggiornato]**: tribunali, giudici di pace (ricostruiti dal D.M. 10/11/2014 e dai decreti successivi) e tutti gli altri uffici competenti;
 - `cap-comuni.json` **[aggiornato]**: CAP dei comuni;
+- `giurisprudenza-esempio.json` **[nuovo]**: esempio usato solo fuori da GSL (anteprima);
 - `codici-indice.json` **[aggiornato]**: sequenza degli articoli di ciascun codice (ora 22 testi, con i nuovi codici delle assicurazioni, del processo amministrativo, della navigazione, della crisi d'impresa e della privacy), per gli articoli vicini e i pulsanti ‹ ›.
 
 ## 2. `WEB-INF/web.xml`
@@ -45,6 +47,8 @@ La pagina e i servizi `/strumenti/api/*` devono essere protetti dallo stesso con
 | `strumenti.richiediUtente` | no | Predefinito `true` |
 | `strumenti.aggiornamentoAutomatico`, `strumenti.oraAggiornamento` | no | Aggiornamento giornaliero di tassi BCE e indice FOI (predefinito alle 6) e settimanale dell'indice dei codici **[nuovo]** |
 | `strumenti.openapi.fileToken` **[nuovo]** | no | File con il token Openapi. Predefinito: `openapi-token.txt` nella cartella dei dati |
+| `strumenti.giurisprudenza` **[nuovo]** | no | `true` (predefinito): giurisprudenza collegata ai codici; `false` la spegne |
+| `strumenti.giurisprudenza.rassegne` **[nuovo]** | no | Rassegne mensili della Cassazione da tenere per settore (predefinito 24, circa due anni) |
 | `strumenti.openapi.limiteMensile` **[nuovo]** | no | Ricerche CAP con Openapi al mese (predefinito 1000, la quota gratuita). Abbassarlo se lo stesso account Openapi è usato anche da altri programmi |
 
 ## 4. Token Openapi (ricerca CAP) **[nuovo]**
@@ -70,6 +74,8 @@ Senza token la ricerca funziona lo stesso con le altre fonti. Il server conta le
 | `nominatim.openstreetmap.org` **[nuovo]** | tratti di strada e indirizzi (OpenStreetMap) | ricerca CAP |
 | `geocoding.openapi.it` **[nuovo]** | ricerca CAP con Openapi | solo se è installato il token |
 | `api.normattiva.it` **[nuovo]** | sezione «Codici»: testo degli articoli e versioni precedenti | quando l'utente apre un articolo |
+| `www.cortedicassazione.it` **[nuovo]** | giurisprudenza: elenco e PDF della Rassegna mensile del Massimario (civile e penale) | ogni settimana, automatico (circa 50 PDF da 2 MB la prima volta, poi uno o due al mese) |
+| `dati.cortecostituzionale.it` **[nuovo]** | giurisprudenza: massime della Corte costituzionale (dati aperti, licenza CC BY-SA 3.0) | ogni settimana, automatico (circa 12 MB; gli archivi storici, circa 12 MB, solo la prima volta) |
 | `www.normattiva.it` **[nuovo]** | sezione «Codici»: elenco aggiornato degli articoli di ogni codice (per i nuovi «bis», «ter»…) | ogni settimana, automatico, e quando il gestore preme «Aggiorna l'indice dei codici» |
 | `api.gleif.org` **[nuovo]** | dati dell'impresa nella verifica della partita IVA (banca dati LEI) | quando l'utente verifica una partita IVA |
 | `www1.agenziaentrate.gov.it` **[nuovo]** | importo liquidato per la registrazione di un atto giudiziario (servizio pubblico «Calcolo degli importi per la tassazione degli atti giudiziari», senza credenziali) | quando l'utente lo chiede nello strumento «Imposta di registro» |
@@ -109,6 +115,10 @@ Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regol
 | Codici → Codice civile, casella «Testo»: Disposizioni di attuazione, art. 79 | testo dell'art. 79 disp. att. c.c. **[nuovo]** |
 | Codici → Codice di procedura civile, art. 473, menu dei sottonumeri: bis.12 | si apre l'art. 473-bis.12 **[nuovo]** |
 | Log di Tomcat qualche minuto dopo il primo avvio | `Strumenti forensi: indice dei codici aggiornato (22 testi, …)` e file `codici-indice.json` nella cartella dei dati **[nuovo]** |
+| Log di Tomcat circa mezz'ora dopo il primo avvio | `Strumenti forensi: giurisprudenza aggiornata {rassegne=…, massimeCassazione=…, massimeCorteCostituzionale=…, articoli=…, errori=[]}` (la prima volta circa 3 minuti) **[nuovo]** |
+| Codici → Codice di procedura civile, art. 91 | nell'intestazione dell'articolo il tasto «Giurisprudenza» con il numero di massime; si apre la finestra con Cassazione e Corte costituzionale **[nuovo]** |
+| Codici → Codice di procedura civile, art. 90 (abrogato) | il tasto «Giurisprudenza» non c'è **[nuovo]** |
+| Pagina di gestione, riquadro «Giurisprudenza collegata ai codici» | data dell'ultimo aggiornamento, numero di massime e rassegne; «Aggiorna ora» lo riavvia **[nuovo]** |
 | Pagina di gestione → «Aggiorna l'indice dei codici» | messaggio «Indice dei codici aggiornato: 22 testi, n articoli nuovi» **[nuovo]** |
 
 ## 8. Servizi esposti dalla servlet (`/webapp/strumenti/api/…`, JSON)
@@ -123,11 +133,15 @@ Le ricerche su OpenStreetMap partono dal server al massimo una al secondo (regol
 | `GET osm?q=` **[nuovo]** | ricerca indirizzo su OpenStreetMap |
 | `GET normattiva?urn=` **[nuovo]** | testo di un articolo da Normattiva (sezione Codici) |
 | `GET gleif?percorso=` **[nuovo]** | dati della banca dati LEI (verifica partita IVA) |
+| `GET giurisprudenza?k=&art=[&fonte=&cerca=&filtro=&da=&n=]` **[nuovo]** | massime collegate a un articolo |
+| `GET giurisprudenza-stato` **[nuovo]** | stato dell'ultimo aggiornamento della giurisprudenza |
+| `POST aggiorna-giurisprudenza` **[nuovo]** | avvia subito l'aggiornamento della giurisprudenza (solo gestore) |
+| `POST carica-rassegna` **[nuovo]** | PDF di una rassegna caricato dal gestore (`Content-Type: application/pdf`, fino a 80 MB) |
 | `GET indice` **[nuovo]** | indice degli articoli dei codici salvato dal server (`{}` se non c'è ancora) |
 | `POST aggiorna-indice` **[nuovo]** | rifà subito l'indice dei codici da Normattiva (solo gestore) |
 | `GET tassazione?azione=uffici` / `azione=estremi&ufficio=` / `azione=atto&ufficio=&ente=&anno=&natura=&numero=` **[nuovo]** | uffici dell'Agenzia, uffici giudiziari collegati e importi liquidati per un atto giudiziario |
 
-Le richieste `POST` devono avere `Content-Type: application/json` e venire dalla stessa origine della pagina.
+Le richieste `POST` devono avere `Content-Type: application/json` (tranne `carica-rassegna`, che riceve il PDF) e venire dalla stessa origine della pagina.
 
 ## 9. Aggiornamento dei dati (quando serve)
 
@@ -141,3 +155,9 @@ Gli script sono in `strumenti-dati/` (Python 3, nessuna libreria esterna). Dopo 
 | `genera_indici_codici.py` **[nuovo]** | `codici-indice.json` | facoltativo: il server rifà da solo l'indice ogni settimana (nella cartella dei dati); lo script aggiorna la copia di partenza della pagina (serve www.normattiva.it) |
 
 Correzioni puntuali senza rigenerare: tabelle «Competenza territoriale: integrazioni» e «Codici catastali: integrazioni» nella pagina di gestione.
+
+## 10. Spazio su disco e memoria **[nuovo]**
+
+La giurisprudenza occupa circa 160 MB nella cartella dei dati (`giurisprudenza/`): archivi della Corte costituzionale, rassegne della Cassazione già divise in massime e indice. Durante l'aggiornamento settimanale il nuovo indice si costruisce accanto a quello in uso (per qualche minuto servono altri 100 MB circa), poi il vecchio si cancella. In memoria il server tiene solo l'elenco delle posizioni delle massime per articolo (qualche decina di MB); le massime si leggono dal disco a ogni richiesta.
+
+Se il sito della Cassazione non è raggiungibile dal server, il gestore può scaricare il PDF della Rassegna mensile da un altro computer e caricarlo dalla pagina di gestione («Carica il PDF di una rassegna»).

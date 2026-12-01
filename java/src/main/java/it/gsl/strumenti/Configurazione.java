@@ -10,7 +10,8 @@ final class Configurazione {
     final String datiIniziali, attributoUtente, serieBce, flussoIstat, chiaveIstat, baseIstat, ruoloGestore, attributoGestore;
     final java.util.Set<String> valoriGestore, utentiGestori;
     final boolean richiediUtente, aggiornamentoAutomatico;
-    final int oraAggiornamento, timeoutSecondi, openapiLimite;
+    final int oraAggiornamento, timeoutSecondi, openapiLimite, giurisprudenzaRassegne;
+    final boolean giurisprudenza;
     final Path openapiFileToken;
 
     Configurazione(ServletContext ctx) {
@@ -32,6 +33,8 @@ final class Configurazione {
         utentiGestori = elenco(p(ctx, "strumenti.gestore.utenti", ""));
         openapiFileToken = Paths.get(p(ctx, "strumenti.openapi.fileToken", cartellaDati.resolve("openapi-token.txt").toString()));
         openapiLimite = Integer.parseInt(p(ctx, "strumenti.openapi.limiteMensile", "1000"));
+        giurisprudenza = Boolean.parseBoolean(p(ctx, "strumenti.giurisprudenza", "true"));
+        giurisprudenzaRassegne = Integer.parseInt(p(ctx, "strumenti.giurisprudenza.rassegne", "24"));
     }
 
     boolean gestoreConfigurato() { return !ruoloGestore.isEmpty() || !attributoGestore.isEmpty() || !utentiGestori.isEmpty(); }

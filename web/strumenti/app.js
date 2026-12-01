@@ -1488,6 +1488,146 @@ function diffParole(a, b) {
   while (i < n) out += `<del>${esc(A[i++])}</del>`; while (j < m) out += `<ins>${esc(B[j++])}</ins>`;
   return out.replace(/<\/del>(\s*)<del>/g, '$1').replace(/<\/ins>(\s*)<ins>/g, '$1');
 }
+/* ===== Giurisprudenza sull'articolo al centro: tasto (solo se ci sono massime) e finestra con le due schede =====
+   Dentro GSL le massime vengono dal server (GET api/giurisprudenza), che le scarica dalla Rassegna mensile della
+   Cassazione e dai dati aperti della Corte costituzionale. Fuori da GSL (anteprima) c'è solo l'esempio dell'art. 91 c.p.c. */
+let giurEsempio = null;
+function giurEsempioCarica() {
+  if (!giurEsempio) giurEsempio = fetch(document.body.dataset.giurEsempio || 'giurisprudenza-esempio.json', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  return giurEsempio;
+}
+/** Stessa risposta del server: totali e, con «fonte», una pagina di massime filtrate. */
+async function giurApi(k, id, fonte, cerca, filtro, da, n) {
+  if (S.modo === 'server') {
+    const q = new URLSearchParams({ k, art: id }); if (fonte) { q.set('fonte', fonte); q.set('da', da || 0); q.set('n', n || 30); if (cerca) q.set('cerca', cerca); if (filtro) q.set('filtro', filtro); }
+    return api('GET', 'giurisprudenza?' + q);
+  }
+  const E = (await giurEsempioCarica())[k + ':' + id] || { cass: [], cost: [] }, tot = { cass: E.cass.length, cost: E.cost.length };
+  if (!fonte) return { pronto: true, tot, esempio: true };
+  const L = E[fonte] || [], chiave = x => fonte === 'cass' ? x.settore + '|' + x.sez : x.ruolo;
+  const conta = {}; L.forEach(x => { conta[chiave(x)] = (conta[chiave(x)] || 0) + 1; });
+  const parole = giurNorm(cerca || '').split(/\s+/).filter(Boolean);
+  const scelte = L.filter(x => (!filtro || chiave(x) === filtro) && parole.every(p => giurNorm(JSON.stringify(x)).includes(p)));
+  return { pronto: true, tot, esempio: true, fonte, trovate: scelte.length, da: da || 0, voci: scelte.slice(da || 0, (da || 0) + (n || 30)), filtri: Object.keys(conta).sort().map(v => ({ v, n: conta[v] })) };
+}
+const giurNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'");
+const SEZ_NOMI = { U: 'sezioni unite', L: 'sezione lavoro', T: 'sezione tributaria', F: 'sezione feriale' };
+const sezNome = s => { const x = String(s).replace(/^Sez\.\s*/, ''); return SEZ_NOMI[x] || 'sezione ' + x; };
+const filtroCass = v => { const [set, sez] = v.split('|'); return (set === 'penale' ? 'Penale' : 'Civile') + ', ' + sezNome(sez); };
+const esitoCost = t => { const m = String(t).replace(/\s*\(Classif\.[^)]*\)\.?\s*$/, '').match(/(Manifesta inammissibilità|Inammissibilità|Manifesta infondatezza|Non fondatezza|Illegittimità costituzionale(?: parziale| consequenziale)?|Restituzione degli atti|Estinzione del processo|Cessazione della materia del contendere)[^-]*\.?\s*$/i); return m ? m[1] : ''; };
+const coloreEsito = e => /^Illegittimità/i.test(e) ? 'bg-d' : /infondatezza|Non fondatezza/i.test(e) ? 'bg-s' : 'bg-g';
+const estremiCass = x => `Cass. ${x.settore === 'penale' ? 'pen.' : 'civ.'}, ${x.sez === 'Sez. U' ? 'Sez. Un.' : x.sez}, ${String(x.tipo).toLowerCase()} n. ${x.num} del ${x.data}${x.dep ? ` (dep. ${x.dep})` : ''}`;
+const estremiCost = x => `Corte cost., ${x.tipo === 'S' ? 'sent.' : 'ord.'} n. ${x.num}/${x.anno}`;
+const anteprima = t => t.length > 230 ? t.slice(0, 230).replace(/\s+\S*$/, '') + '…' : t;
+// riferimento collegato all'articolo: evidenziato se è l'articolo aperto, altrimenti cliccabile
+function chipRif(r, k, id) {
+  const qui = r.k === k && r.id === id;
+  const tx = esc(r.t) + (r.cc ? ' <abbr title="Norma oggetto anche di pronunce della Corte costituzionale">C. cost.</abbr>' : '') + (r.pend ? ' <abbr title="Questione pendente davanti alla Corte costituzionale">pend.</abbr>' : '');
+  return `<span class="g-rif${qui ? ' qui' : ''}">${r.k && CODICE(r.k) && !qui ? `<a href="#c-${r.k}-${esc(r.id)}">${tx}</a>` : tx}</span>`;
+}
+function massimaCass(x, k, id) {
+  const v = x.voci || [];
+  return `<li><details class="g-m"><summary>
+    <span class="g-estremi"><b>${esc(estremiCass(x))}</b><span class="g-rv">Rv. ${esc(x.rv)}</span></span>
+    ${v[0] ? `<span class="g-classe">${esc(v[0].classe)}</span>` : ''}
+    <span class="g-ant">${esc(anteprima(x.testo))}</span><span class="g-apri">Leggi la massima</span></summary>
+    <div class="g-dett"><p class="g-testo">${esc(x.testo)}</p>
+    <dl>${x.esito ? `<dt>Esito</dt><dd>${esc(x.esito)}</dd>` : ''}
+    ${v.length ? `<dt>Voci</dt><dd>${v.map(y => `<span class="g-voce"><b>${esc(y.classe)}</b>${/^in genere\.?$/i.test(y.sommario) ? '' : ' ' + esc(y.sommario)}</span>`).join('')}</dd>` : ''}
+    ${(x.rif || []).length ? `<dt>Riferimenti normativi</dt><dd class="g-rifs">${x.rif.map(r => chipRif(r, k, id)).join('')}</dd>` : ''}
+    ${(x.prec || []).length ? `<dt>Massime precedenti</dt><dd>${x.prec.map(p => `<span class="g-prec"><i>${esc(p[0])}:</i> ${esc(p[1])}</span>`).join('')}</dd>` : ''}
+    <dt>Fonte</dt><dd>${esc(x.fonte || 'Rassegna mensile del Massimario')}</dd></dl></div></details></li>`;
+}
+function massimaCost(x, k, id) {
+  const e = esitoCost(x.titolo), tit = String(x.titolo).replace(/\s*\(Classif\.[^)]*\)\.?\s*$/, '');
+  return `<li><details class="g-m"><summary>
+    <span class="g-estremi"><b>${esc(estremiCost(x))}</b><span class="g-rv">dep. ${esc(x.dep)} · mass. ${esc(x.mass)}</span>
+    ${e ? `<span class="badge ${coloreEsito(e)}">${esc(e)}</span>` : ''}<span class="badge g-ruolo">${x.ruolo === 'norma' ? 'Norma impugnata' : 'Parametro'}</span></span>
+    <span class="g-ant">${esc(anteprima(x.testo))}</span><span class="g-apri">Leggi la massima</span></summary>
+    <div class="g-dett"><p class="g-classe2">${esc(tit)}</p><p class="g-testo">${esc(x.testo)}</p>
+    <dl><dt>Giudizio</dt><dd>${esc(String(x.giudizio || '').toLowerCase().replace(/^./, s => s.toUpperCase()))}${x.dec ? `, deciso il ${esc(x.dec)}` : ''}</dd>
+    ${(x.norme || []).length ? `<dt>Norme impugnate</dt><dd class="g-rifs">${x.norme.map(r => chipRif(r, k, id)).join('')}</dd>` : ''}
+    ${(x.parametri || []).length ? `<dt>Parametri</dt><dd class="g-rifs">${x.parametri.map(r => chipRif(r, k, id)).join('')}</dd>` : ''}</dl>
+    <a class="g-link" href="https://www.cortecostituzionale.it/scheda-pronuncia/${encodeURIComponent(x.anno)}/${encodeURIComponent(x.num)}" target="_blank" rel="noopener">Apri la pronuncia sul sito della Corte</a></div></details></li>`;
+}
+const FONTE_GIUR = { cass: 'Fonte: Corte di cassazione, Ufficio del Massimario e del Ruolo, Rassegna mensile della giurisprudenza civile e penale.', cost: 'Fonte: Corte costituzionale, dati.cortecostituzionale.it, licenza CC BY-SA 3.0.' };
+
+/** Tasto «Giurisprudenza n» nell'intestazione dell'articolo al centro: compare solo se ci sono massime. */
+function tastoGiur() {
+  const st = S.cod, b = $('apri-giur'); if (!b || !st || !st.art) return;
+  b.hidden = true;
+  const k = st.k, id = st.art.id;
+  giurApi(k, id).then(r => {
+    if (!$('apri-giur') || S.cod !== st || !st.art || st.art.id !== id || st.k !== k) return;
+    const n = r.tot.cass + r.tot.cost;
+    st.giurTot = r.tot;
+    if (n) { $('giur-n').textContent = fmtI(n); $('apri-giur').hidden = false; $('apri-giur').onclick = apriGiur; }
+  }).catch(() => { /* senza giurisprudenza il tasto resta nascosto */ });
+}
+let espPrimaGiur = null;
+function apriGiur() {
+  const st = S.cod; if (!st || !st.art) return;
+  const t = st.giurTot || { cass: 0, cost: 0 };
+  st.giur = { chiave: st.k + ':' + st.art.id, scheda: t.cass ? 'cass' : 'cost', cerca: '', filtro: '', voci: [], trovate: 0, filtri: [], tok: 0 };
+  espPrimaGiur = S.esportaVista; S.esportaVista = docGiur;
+  $('giur-tit').textContent = `Giurisprudenza sull’art. ${st.art.label} ${CODICE(st.k).sigla}`;
+  $('ov-giur').hidden = false; document.body.classList.add('ov-aperta');
+  caricaGiur(false); $('giur-chiudi').focus();
+}
+function chiudiGiur() {
+  if (!$('ov-giur') || $('ov-giur').hidden) return;
+  $('ov-giur').hidden = true; document.body.classList.remove('ov-aperta'); S.esportaVista = espPrimaGiur || docArticolo;
+  const b = $('apri-giur'); if (b && !b.hidden) b.focus();
+}
+/** Carica la prima pagina (o la successiva, con «altre») della scheda aperta. */
+async function caricaGiur(altre) {
+  const st = S.cod, g = st && st.giur; if (!g) return;
+  const tok = ++g.tok;
+  if (!altre) { g.voci = []; disegnaGiur(true); }
+  try {
+    const r = await giurApi(st.k, st.art.id, g.scheda, g.cerca, g.filtro, altre ? g.voci.length : 0, 30);
+    if (tok !== g.tok || S.cod !== st || st.giur !== g) return;
+    g.voci = altre ? g.voci.concat(r.voci) : r.voci; g.trovate = r.trovate; g.filtri = r.filtri || []; g.tot = r.tot; g.esempio = r.esempio; g.errore = '';
+  } catch (err) { if (tok === g.tok) g.errore = err.message; }
+  if (tok === g.tok) disegnaGiur(false);
+}
+function disegnaGiur(caricando) {
+  const st = S.cod, g = st && st.giur, el = $('giur-corpo'); if (!g || !el) return;
+  const t = g.tot || st.giurTot || { cass: 0, cost: 0 }, k = st.k, id = st.art.id, cass = g.scheda === 'cass';
+  const focus = document.activeElement && document.activeElement.id === 'g-cerca' ? $('g-cerca').selectionStart : null;
+  el.innerHTML = `<div class="g-tabs" role="tablist">
+      <button type="button" role="tab" data-g-scheda="cass" aria-selected="${cass}"${t.cass ? '' : ' disabled'}>Corte di cassazione <span class="badge ${t.cass ? 'bg-i' : 'bg-g'}">${fmtI(t.cass)}</span></button>
+      <button type="button" role="tab" data-g-scheda="cost" aria-selected="${!cass}"${t.cost ? '' : ' disabled'}>Corte costituzionale <span class="badge ${t.cost ? 'bg-i' : 'bg-g'}">${fmtI(t.cost)}</span></button></div>
+    <div class="g-filtri"><input type="search" id="g-cerca" placeholder="Cerca nelle massime (una o più parole)" value="${esc(g.cerca)}" autocomplete="off" aria-label="Cerca nelle massime">
+      <select id="g-filtro" aria-label="${cass ? 'Sezione' : 'Ruolo dell’articolo'}"><option value="">${cass ? 'Tutte le sezioni' : 'Norma impugnata o parametro'}</option>${(g.filtri || []).map(f => `<option value="${esc(f.v)}"${f.v === g.filtro ? ' selected' : ''}>${esc(cass ? filtroCass(f.v) : f.v === 'norma' ? 'Norma impugnata' : 'Parametro')} (${fmtI(f.n)})</option>`).join('')}</select></div>
+    ${g.esempio ? '<p class="hint">Anteprima: qui ci sono le massime del solo art. 91 c.p.c. Dentro GSL il server collega le massime a tutti gli articoli.</p>' : ''}
+    ${g.errore ? `<p class="errore">Giurisprudenza non disponibile: ${esc(g.errore)}</p>` : caricando ? '<p class="hint">Caricamento delle massime…</p>'
+      : `<p class="g-conto">${g.trovate === (cass ? t.cass : t.cost) ? `${fmtI(g.trovate)} massime` : `${fmtI(g.trovate)} massime trovate su ${fmtI(cass ? t.cass : t.cost)}`}, dalla più recente</p>
+      <ul class="g-lista">${g.voci.map(x => cass ? massimaCass(x, k, id) : massimaCost(x, k, id)).join('')}</ul>
+      ${g.voci.length < g.trovate ? `<button type="button" class="btn b-light b-sm g-altre" id="g-altre">Mostra altre massime (${fmtI(Math.min(30, g.trovate - g.voci.length))} di ${fmtI(g.trovate - g.voci.length)})</button>` : ''}
+      <p class="g-fonte">${FONTE_GIUR[g.scheda]}</p>`}`;
+  const ce = $('g-cerca'); let attesa;
+  ce.oninput = () => { clearTimeout(attesa); attesa = setTimeout(() => { g.cerca = ce.value.trim(); caricaGiur(false); }, 350); };
+  if (focus !== null) { ce.focus(); ce.setSelectionRange(focus, focus); }
+  $('g-filtro').onchange = e => { g.filtro = e.target.value; caricaGiur(false); };
+  el.querySelectorAll('[data-g-scheda]').forEach(b => b.onclick = () => { if (b.dataset.gScheda === g.scheda) return; g.scheda = b.dataset.gScheda; g.filtro = ''; g.filtri = []; caricaGiur(false); });
+  if ($('g-altre')) $('g-altre').onclick = () => { $('g-altre').disabled = true; caricaGiur(true); };
+}
+/** Esportazione: tutte le massime della scheda aperta, con ricerca e filtro. */
+async function docGiur() {
+  const st = S.cod, g = st && st.giur; if (!g) return null;
+  const r = await giurApi(st.k, st.art.id, g.scheda, g.cerca, g.filtro, 0, 2000), cass = g.scheda === 'cass', c = CODICE(st.k);
+  const righe = r.voci.map(x => cass ? [estremiCass(x), x.rv, x.testo, (x.rif || []).map(y => y.t).join('; ')] : [estremiCost(x), x.dep, x.testo, x.ruolo === 'norma' ? 'Norma impugnata' : 'Parametro']);
+  const info = []; if (g.cerca) info.push(['Ricerca', g.cerca]); if (g.filtro) info.push([cass ? 'Sezione' : 'Ruolo dell’articolo', cass ? filtroCass(g.filtro) : g.filtro === 'norma' ? 'Norma impugnata' : 'Parametro']);
+  return { titolo: `Giurisprudenza sull’art. ${st.art.label} ${c.sigla}`, sottotitolo: cass ? 'Massime della Corte di cassazione' : 'Massime della Corte costituzionale', info,
+    sezioni: [{ titolo: `Massime (${righe.length})`, col: cass ? [{ l: 'Provvedimento' }, { l: 'Rv.' }, { l: 'Massima' }, { l: 'Riferimenti normativi' }] : [{ l: 'Pronuncia' }, { l: 'Deposito' }, { l: 'Massima' }, { l: 'Ruolo dell’articolo' }], righe }],
+    note: [FONTE_GIUR[g.scheda]] };
+}
+if ($('ov-giur')) {
+  $('giur-chiudi').onclick = chiudiGiur; $('giur-fine').onclick = chiudiGiur;
+  $('ov-giur').addEventListener('click', e => { if (e.target === $('ov-giur') || e.target.closest('a[href^="#c-"]')) chiudiGiur(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiGiur(); });
+}
 function vistaCodice(k, artIn) {
   const c = CODICE(k), st = S.cod && S.cod.k === k ? S.cod : (S.cod = { k, art: null, vers: [], sel: 0, evid: '', stato: '' });
   const a = normArt(artIn || (st.art && st.art.label) || c.es);
@@ -1607,9 +1747,9 @@ function centra(id) {
     const v = [...st.seq.prima, st.seq.centro, ...st.seq.dopo], j = v.indexOf(id);
     st.seq = j >= 0 ? { centro: id, prima: v.slice(Math.max(0, j - 2), j), dopo: v.slice(j + 1, j + 3) } : { centro: id, prima: [], dopo: [] };
   } else if (!st.seq) st.seq = { centro: id, prima: [], dopo: [] };
-  disponi();
+  disponi(); tastoGiur();
 }
-const cartaCentro = testo => `<div class="a-h"><h2 id="art-tit">Articolo</h2><span class="esporta-ris">${ESP_BTN}</span></div>
+const cartaCentro = testo => `<div class="a-h"><h2 id="art-tit">Articolo</h2><button type="button" class="btn b-light b-sm btn-giur" id="apri-giur" hidden title="Massime della Corte di cassazione e della Corte costituzionale su questo articolo">Giurisprudenza <span class="badge bg-i" id="giur-n"></span></button><span class="esporta-ris">${ESP_BTN}</span></div>
   <div class="a-b"><div class="art-meta" id="art-meta"></div>
     <div class="art-evid"><label class="check"><input type="checkbox" id="ev-conf"${S.cod.evid === 'conf' ? ' checked' : ''}> Evidenzia le modifiche rispetto alla versione precedente</label><label class="check"><input type="checkbox" id="ev-mod"${S.cod.evid === 'mod' ? ' checked' : ''}> Evidenzia le parti modificate nel tempo</label></div>
     <div class="art-testo" id="art-testo">${testo || '<p class="hint">Caricamento da Normattiva…</p>'}</div><div id="art-agg"></div></div>`;
@@ -2101,8 +2241,37 @@ function vistaPannelli() {
       b.disabled = false; b.lastChild.textContent = 'Aggiorna l’indice dei codici';
     };
     bar.append(b);
+    const cg = document.createElement('section'); cg.className = 'card giur-gest'; cg.id = 'giur-gest'; $('vista').append(cg); statoGiur();
   }
   S.esportaVista = docRiepilogo;
+}
+
+/* gestione: stato della giurisprudenza collegata ai codici, aggiornamento immediato e caricamento di un PDF */
+async function statoGiur() {
+  const el = $('giur-gest'); if (!el) return;
+  let s; try { s = await api('GET', 'giurisprudenza-stato'); } catch (err) { el.innerHTML = `<div class="card-b"><p class="errore">Stato della giurisprudenza non disponibile: ${esc(err.message)}</p></div>`; return; }
+  if (!$('giur-gest')) return;
+  if (s.disattivata) { el.innerHTML = `<div class="card-h"><h2>${svg('ic-codice')}Giurisprudenza collegata ai codici</h2></div><div class="card-b"><p class="hint">Disattivata nella configurazione del server (parametro strumenti.giurisprudenza).</p></div>`; return; }
+  const u = s.ultimo, R = s.rassegne || [];
+  el.innerHTML = `<div class="card-h"><h2>${svg('ic-codice')}Giurisprudenza collegata ai codici</h2>${s.inCorso ? `<span class="badge bg-w">Aggiornamento in corso${s.fase ? ': ' + esc(s.fase) : ''}</span>` : ''}</div>
+    <div class="card-b"><p>Il server scarica ogni settimana la Rassegna mensile della Corte di cassazione (civile e penale) e le massime della Corte costituzionale, e le collega agli articoli dei codici.</p>
+    ${u ? `<p><b>Ultimo aggiornamento:</b> ${esc(fIso(String(u.data).slice(0, 10)))} ${esc(String(u.data).slice(11, 16))} · ${fmtI(u.massimeCassazione || 0)} massime della Cassazione (${fmtI(u.rassegne || 0)} rassegne) · ${fmtI(u.massimeCorteCostituzionale || 0)} massime della Corte costituzionale · ${fmtI(u.articoli || 0)} articoli collegati</p>
+      ${(u.errori || []).map(e => `<p class="errore">${esc(e)}</p>`).join('')}` : '<p class="hint">Non è ancora stato fatto nessun aggiornamento: il primo parte da solo mezz’ora dopo l’avvio del server.</p>'}
+    <div class="g-gest-az"><button type="button" class="btn b-doc b-sm" id="giur-agg"${s.inCorso ? ' disabled' : ''}>Aggiorna ora</button>
+      <label class="btn b-light b-sm" title="Se il sito della Cassazione non è raggiungibile: PDF della Rassegna mensile scaricato a mano">Carica il PDF di una rassegna<input type="file" accept="application/pdf,.pdf" id="giur-pdf" hidden></label></div>
+    ${R.length ? `<details><summary>Rassegne della Cassazione in archivio (${R.length})</summary><ul>${R.map(r => `<li>${esc(r.titolo)} · ${fmtI(r.massime)} massime${r.caricata ? ' · caricata a mano' : ''}</li>`).join('')}</ul></details>` : ''}</div>`;
+  $('giur-agg').onclick = async () => { $('giur-agg').disabled = true; try { await api('POST', 'aggiorna-giurisprudenza', {}); toast('Aggiornamento della giurisprudenza avviato'); } catch (err) { toast('Aggiornamento non avviato: ' + err.message, true); } statoGiur(); };
+  $('giur-pdf').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const r = await fetch(API + '/carica-rassegna', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/pdf', 'Accept': 'application/json' }, body: f });
+      let j = null; try { j = await r.json(); } catch (x) { /* risposta non JSON */ }
+      if (!r.ok || !j) throw new Error((j && j.errore) || 'errore del server (' + r.status + ')');
+      toast(`Rassegna ${j.settore} di ${j.mese}: ${j.massime} massime. L’indice si aggiorna in qualche minuto.`);
+    } catch (err) { toast('PDF non caricato: ' + err.message, true); }
+    statoGiur();
+  };
+  if (s.inCorso) setTimeout(() => { if ($('giur-gest')) statoGiur(); }, 5000);
 }
 function vistaRiepilogo() {
   const ids = Object.keys(S.tab);
@@ -2262,7 +2431,7 @@ document.addEventListener('click', async e => {
   let d = null;
   if (b.closest('#ov')) d = $('m-corpo')._esporta && $('m-corpo')._esporta();
   else if (S.vista && S.vista.tipo === 'tool') d = docTool();
-  else if (S.esportaVista) d = S.esportaVista();
+  else if (S.esportaVista) { try { d = await S.esportaVista(); } catch (err) { toast('Esportazione non riuscita: ' + err.message, true); return; } }
   if (!d) { toast('Niente da esportare: completa prima il calcolo', true); return; }
   const f = b.dataset.esporta; b.disabled = true;
   try { if (f === 'pdf') await esportaPDF(d); else if (f === 'docx') await esportaDOCX(d); else await esportaXLSX(d); toast('File ' + f.toUpperCase() + ' creato'); }

@@ -28,6 +28,10 @@ import javax.servlet.http.HttpSession;
  *   GET  tassazione?azione=uffici|estremi|atto&…   importi liquidati dall'Agenzia delle Entrate per un atto giudiziario
  *   GET  indice                         indice degli articoli dei codici aggiornato dal server ({} se non c'è ancora)
  *   POST aggiorna-indice               rifà subito l'indice dei codici da Normattiva (solo gestore)
+ *   GET  giurisprudenza?k=&art=[&fonte=cass|cost&cerca=&filtro=&da=&n=]   massime sull'articolo (senza fonte: solo i totali)
+ *   GET  giurisprudenza-stato          stato dell'ultimo aggiornamento della giurisprudenza
+ *   POST aggiorna-giurisprudenza       scarica le rassegne e le massime nuove e rifà l'indice (solo gestore, in background)
+ *   POST carica-rassegna               PDF di una Rassegna mensile (Content-Type application/pdf), se il sito non è raggiungibile (solo gestore)
  */
 public class StrumentiServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
@@ -41,6 +45,7 @@ public class StrumentiServlet extends HttpServlet {
         if (geocoding == null) { Configurazione c = cfg(); geocoding = new Geocoding(c.openapiFileToken, c.cartellaDati.resolve("openapi-conteggio.json"), c.openapiLimite, Math.min(c.timeoutSecondi, 20)); }
         return geocoding;
     }
+    private Giurisprudenza giur() { return (Giurisprudenza) getServletContext().getAttribute(Avvio.GIURISPRUDENZA); }
     private Configurazione cfg() { return (Configurazione) getServletContext().getAttribute(Avvio.CONFIG); }
 
     @Override
@@ -103,6 +108,19 @@ public class StrumentiServlet extends HttpServlet {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String j = IndiceCodici.leggi(cfg().cartellaDati.resolve("codici-indice.json"));
                 invia(res, 200, j == null ? "{}" : j);
+            } else if (p.equals("giurisprudenza")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                Giurisprudenza g = giur();
+                if (g == null) { invia(res, 200, "{\"pronto\":false,\"tot\":{\"cass\":0,\"cost\":0}}"); return; }
+                String k = String.valueOf(req.getParameter("k")), art = String.valueOf(req.getParameter("art"));
+                if (!k.matches("[a-z]{1,12}") || !art.matches("[0-9a-z.]{1,24}")) { errore(res, 400, "Richiesta non valida"); return; }
+                String fonte = req.getParameter("fonte"), cerca = req.getParameter("cerca"), filtro = req.getParameter("filtro");
+                if (cerca != null && cerca.length() > 200) cerca = cerca.substring(0, 200);
+                int da = intero(req.getParameter("da"), 0, 0, 100000), n = intero(req.getParameter("n"), 30, 1, 2000);
+                invia(res, 200, Json.scrivi(g.cerca(k, art, fonte, cerca, filtro, da, n)));
+            } else if (p.equals("giurisprudenza-stato")) {
+                Giurisprudenza g = giur();
+                invia(res, 200, g == null ? "{\"disattivata\":true}" : Json.scrivi(g.stato()));
             } else if (p.equals("tassazione")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String az = String.valueOf(req.getParameter("azione")), uff = String.valueOf(req.getParameter("ufficio")).trim().toUpperCase();
@@ -152,7 +170,8 @@ public class StrumentiServlet extends HttpServlet {
             Archivio a = pronto();
             if (!stessaOrigine(req)) { errore(res, 403, "Richiesta da un'origine non ammessa"); return; }
             String ct = req.getContentType();
-            if (ct == null || !ct.toLowerCase().startsWith("application/json")) { errore(res, 415, "Formato della richiesta non valido"); return; }
+            boolean pdf = percorso(req).equals("carica-rassegna") && ct != null && ct.toLowerCase().startsWith("application/pdf");
+            if (!pdf && (ct == null || !ct.toLowerCase().startsWith("application/json"))) { errore(res, 415, "Formato della richiesta non valido"); return; }
             String utente = utente(req);
             if (utente == null) {
                 if (cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto: le modifiche richiedono l'accesso al software"); return; }
@@ -164,6 +183,18 @@ public class StrumentiServlet extends HttpServlet {
                 Map<String, Object> corpo = Json.oggetto(leggiCorpo(req));
                 Map<String, Object> voce = a.modifica(p[1], corpo, utente);
                 invia(res, 200, "{\"tabella\":" + a.tabellaJson(p[1]) + ",\"voce\":" + Json.scrivi(voce) + "}");
+            } else if (p.length == 1 && p[0].equals("aggiorna-giurisprudenza")) {
+                Giurisprudenza g = giur();
+                if (g == null) { errore(res, 400, "La giurisprudenza è disattivata (strumenti.giurisprudenza)"); return; }
+                g.avvia(true);
+                invia(res, 200, Json.scrivi(g.stato()));
+            } else if (p.length == 1 && p[0].equals("carica-rassegna")) {
+                Giurisprudenza g = giur();
+                if (g == null) { errore(res, 400, "La giurisprudenza è disattivata (strumenti.giurisprudenza)"); return; }
+                if (!pdf) { errore(res, 415, "Serve un file PDF"); return; }
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                try (java.io.InputStream in = req.getInputStream()) { byte[] buf = new byte[65536]; int n; while ((n = in.read(buf)) > 0) { b.write(buf, 0, n); if (b.size() > (80 << 20)) { errore(res, 413, "PDF troppo grande"); return; } } }
+                invia(res, 200, Json.scrivi(g.carica(b.toByteArray())));
             } else if (p.length == 1 && p[0].equals("aggiorna-indice")) {
                 invia(res, 200, Json.scrivi(IndiceCodici.aggiorna(a.cartella().resolve("codici-indice.json"), cfg().timeoutSecondi)));
             } else if (p.length == 2 && p[0].equals("aggiorna")) {
@@ -185,6 +216,10 @@ public class StrumentiServlet extends HttpServlet {
             LOG.log(Level.WARNING, "Strumenti forensi: errore", e);
             errore(res, 500, "Errore interno: " + e.getMessage());
         }
+    }
+
+    private static int intero(String v, int predefinito, int min, int max) {
+        try { return Math.max(min, Math.min(max, Integer.parseInt(v.trim()))); } catch (Exception e) { return predefinito; }
     }
 
     private Archivio pronto() {
