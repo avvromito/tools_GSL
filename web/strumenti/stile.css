@@ -473,3 +473,4 @@ mark.g-ev{background:#ffe58a;color:inherit;padding:0 1px;border-radius:2px}
 .ps-t{color:var(--strong)}
 .ps-az{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:760px){.pf-tab table,.pf-tab tbody,.pf-tab tr,.pf-tab td{display:block;width:100%}.pf-tab thead{display:none}.pf-tab tr{border-bottom:1px solid var(--line);padding:8px 0}.pf-tab td{border:0;padding:2px 0}.pf-tab td.n{text-align:left;padding-top:6px}}
+.pf-seg>li.ps-prog{border-color:#b9c7f0;background:#eef2fd}

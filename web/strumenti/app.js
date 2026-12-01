@@ -219,6 +219,11 @@ function termine(start, n, unit, verso, fer, sab) {
 }
 const termRows = g => righe('termini_legge').filter(r => r.v.gruppo === g).map(r => r.v);
 const par = (g, k) => memo('par', () => { const m = {}; righe('parametri').forEach(r => m[r.v.gruppo + '|' + r.v.voce_id] = Number(r.v.valore)); return m; })[g + '|' + k];
+/* valore della tabella «Parametri vari», o quello di legge se la riga manca */
+const parV = (g, k, rif) => { const x = par(g, k); return isFinite(x) ? x : rif; };
+const maggMor = pre13 => parV('moratori', pre13 ? 'magg_pre2013' : 'magg', pre13 ? 7 : 8);
+const riduzGP = () => { const x = parV('gp', 'riduzione', 100 / 3); return Math.abs(x - 33.33) < 0.01 ? 1 / 3 : x / 100; };
+const etichettaGP = () => { const r = riduzGP(); return Math.abs(r - 1 / 3) < 1e-9 ? '1/3' : nf(r * 100, 2).replace(/,00$/, '') + '%'; };
 
 /* interessi semplici per periodi: tipo «legale», «moratorio» (BCE + maggiorazione) o «fisso» */
 function periodiInteresse(C, a, b, tipo, fisso, magg) {
@@ -229,7 +234,7 @@ function periodiInteresse(C, a, b, tipo, fisso, magg) {
   for (let i = 0; i < pts.length - 1; i++) {
     const s = pts[i], e = pts[i + 1], g = giorni(s, e), ref = tipo === 'fisso' ? null : rateAt(sr, s);
     if (tipo !== 'fisso' && !ref) throw new Error('La tabella dei tassi non copre il ' + fS(s));
-    const r = tipo === 'fisso' ? fisso : tipo === 'moratorio' ? ref.r + (magg == null ? 8 : magg) : ref.r;
+    const r = tipo === 'fisso' ? fisso : tipo === 'moratorio' ? ref.r + (magg == null ? maggMor(false) : magg) : ref.r;
     out.push({ s, e, g, r, o: tipo === 'fisso' ? 'Tasso fisso' : etichettaOrigine(ref.riga), it: C * r * g / 36500 });
   }
   return out;
@@ -351,11 +356,12 @@ function conPreventivo(R, v) {
 }
 const LIV = { min: 'minimo', med: 'medio', max: 'massimo', int: 'intermedio' };
 /* valori intermedi: solo euro interi e percentuali intere */
-const limitiInt = med => [Math.ceil(med * .5), Math.floor(med * 1.5)];
+const fattMin = () => 1 - parV('compensi', 'riduzione_max', 50) / 100, fattMax = () => 1 + parV('compensi', 'aumento_max', 50) / 100;
+const limitiInt = med => [Math.ceil(med * fattMin()), Math.floor(med * fattMax())];
 const fmtE0 = v => '€ ' + nf(Math.round(v), 0);
 const pctFase = (med, val) => { const p = Math.round((val / med - 1) * 100); return p === 0 ? '±0%' : (p > 0 ? '+' : '−') + Math.abs(p) + '%'; };
 const etichettaFase = (med, x) => x.mode === 'int' ? `intermedio, ${pctFase(med, valoreFase(med, x))} sul medio` : (LIV[x.mode] || 'medio');
-function valoreFase(med, x) { if (!x) return med; if (x.mode === 'min') return med * .5; if (x.mode === 'max') return med * 1.5; if (x.mode === 'int') { const [lo, hi] = limitiInt(med), y = Math.round(num(x.val)); return isFinite(y) ? Math.min(hi, Math.max(lo, y)) : Math.round(med); } return med; }
+function valoreFase(med, x) { if (!x) return med; if (x.mode === 'min') return med * fattMin(); if (x.mode === 'max') return med * fattMax(); if (x.mode === 'int') { const [lo, hi] = limitiInt(med), y = Math.round(num(x.val)); return isFinite(y) ? Math.min(hi, Math.max(lo, y)) : Math.round(med); } return med; }
 const clampP = x => Math.max(-50, Math.min(50, isFinite(num(x)) ? num(x) : 0));
 
 const CU_C1 = new Set(['cognizione', 'monitorio', 'opp_di', 'sfratto', 'finita', 'speciali', 'lavoro', 'previdenza', 'volontaria', 'fam_contenz', 'fam_congiunta', 'ind_gdp']);
@@ -432,15 +438,15 @@ const TOOLS = [
     } },
   { id: 'moratori', cat: 'interessi', titolo: 'Interessi moratori', norma: 'D.Lgs. 231/2002', tabelle: ['bce'],
     campi: [{ id: 'cap', l: 'Capitale (€)', tipo: 'euro', val: '18.300,00', larga: 1 }, { id: 'a', l: 'Dalla scadenza del', tipo: 'data', val: '2024-03-31' }, { id: 'b', l: 'Al', tipo: 'data', val: () => iso(oggi()) },
-      { id: 'pre13', l: 'Contratto concluso prima del 1° gennaio 2013 (maggiorazione di 7 punti)', tipo: 'check', val: false },
-      { id: 'f40', l: 'Aggiungi € 40 di risarcimento forfettario (art. 6)', tipo: 'check', val: true }],
+      { id: 'pre13', l: () => `Contratto concluso prima del 1° gennaio 2013 (maggiorazione di ${nf(maggMor(true), 2).replace(/,00$/, '')} punti)`, tipo: 'check', val: false },
+      { id: 'f40', l: () => `Aggiungi ${fmtE(parV('moratori', 'forfait', 40)).replace(/,00$/, '')} di risarcimento forfettario (art. 6)`, tipo: 'check', val: true }],
     calcola(v) {
-      const C = num(v.cap), a = P(v.a), b = P(v.b), sr = serie('bce', 'dal', 'tasso'), mg = v.pre13 ? 7 : 8;
+      const C = num(v.cap), a = P(v.a), b = P(v.b), sr = serie('bce', 'dal', 'tasso'), mg = maggMor(!!v.pre13);
       if (!(C > 0) || !a || !b || b <= a) return { errore: 'Inserisci un capitale positivo e una data finale successiva alla scadenza.' };
       if (!sr.length || a < sr[0].s) return { errore: 'Il D.Lgs. 231/2002 si applica ai ritardi dall’8 agosto 2002.' };
       const seg = periodiInteresse(C, a, b, 'moratorio', 0, mg); let tot = 0;
       const rows = seg.map(z => { tot += z.it; return [`${fS(z.s)} – ${fS(add(z.e, -1))}`, fmtI(z.g), fmtP(z.r - mg), fmtP(z.r), z.o, fmtE(z.it)]; });
-      const f40 = v.f40 ? 40 : 0, gg = giorni(a, b), ult = sr[sr.length - 1];
+      const f40 = v.f40 ? parV('moratori', 'forfait', 40) : 0, gg = giorni(a, b), ult = sr[sr.length - 1];
       rows.push(['Totale', fmtI(gg), '', '', '', fmtE(tot)]);
       const note = [{ t: `Tasso BCE del semestre più ${mg} punti; giorni su base 365.`, ok: 1 }];
       const semB = new Date(Date.UTC(b.getUTCFullYear(), b.getUTCMonth() < 6 ? 0 : 6, 1)); if (ult.s < semB) note.push({ t: `Manca il tasso BCE del semestre che inizia il ${fS(semB)}: per quel periodo è usato l’ultimo disponibile (${fmtP(ult.r)}).` });
@@ -477,16 +483,16 @@ const TOOLS = [
       { id: 'val', l: 'Valore della causa (€)', tipo: 'euro', val: '30.000,00', disab: v => !!v.ind },
       { id: 'ind', l: 'Oppure', tipo: 'select', opz: [['', 'Valore determinato'], ['901', 'Indeterminabile, bassa complessità'], ['902', 'Indeterminabile, media complessità'], ['903', 'Indeterminabile, alta complessità'], ['910', 'Non determinabile']], val: '' },
       { id: 'fasi', l: 'Fasi svolte', tipo: 'fasiLiv', opz: v => { const sc = scagCiv(v); return ((civMap()[v.comp + '|' + sc] || []).map(x => [String(x[0]), colOpz('parametri_civili', 'fase')[x[0]] || ('Fase ' + x[0]), x[1]])); } },
-      { id: 'parti', l: 'Parti assistite', tipo: 'int', val: '1', hint: '+30% per soggetto oltre il primo fino a 10, poi +10% fino a 20 (art. 4 c. 2)' },
+      { id: 'parti', l: 'Parti assistite', tipo: 'int', val: '1', hint: () => `+${nf(parV('compensi', 'civ_parti', 30), 0)}% per soggetto oltre il primo fino a 10, poi +${nf(parV('compensi', 'civ_parti_oltre', 10), 0)}% fino a 20 (art. 4 c. 2)` },
       { id: 'contro', l: 'Controparti', tipo: 'int', val: '1', hint: 'Stessa maggiorazione quando si assiste una parte contro più soggetti' },
-      { id: 'conc', l: 'Conciliazione: +25% sulla fase decisionale (art. 4 c. 6)', tipo: 'check', val: false }].concat(campiPreventivo, campiFisco),
+      { id: 'conc', l: () => `Conciliazione: +${nf(parV('compensi', 'conciliazione', 25), 0)}% sulla fase decisionale (art. 4 c. 6)`, tipo: 'check', val: false }].concat(campiPreventivo, campiFisco),
     filtroRif: v => ({ parametri_civili: v.comp }),
     calcola(v) {
       const sc = scagCiv(v); if (!sc) return { errore: 'Inserisci il valore della causa o scegli un valore indeterminabile.' };
       const ph = civMap()[v.comp + '|' + sc] || [], FA = colOpz('parametri_civili', 'fase'), lines = []; let base = 0;
-      ph.forEach(([c, med]) => { const x = (v.fasi || {})[String(c)]; if (!x || !x.on) return; let y = valoreFase(med, x); const dec = c === 40 || c === 80; if (v.conc && dec) y *= 1.25; lines.push([`${FA[c] || 'Fase ' + c} (${etichettaFase(med, x)}${v.conc && dec ? ', +25% conciliazione' : ''})`, y]); base += y; });
+      ph.forEach(([c, med]) => { const x = (v.fasi || {})[String(c)]; if (!x || !x.on) return; let y = valoreFase(med, x); const dec = c === 40 || c === 80; if (v.conc && dec) y *= 1 + parV('compensi', 'conciliazione', 25) / 100; lines.push([`${FA[c] || 'Fase ' + c} (${etichettaFase(med, x)}${v.conc && dec ? ', +25% conciliazione' : ''})`, y]); base += y; });
       if (!lines.length) return { errore: 'Seleziona almeno una fase.' };
-      const pa = partiAum(num(v.parti), .30, .10), pc = partiAum(num(v.contro), .30, .10), b0 = base;
+      const pp1 = parV('compensi', 'civ_parti', 30) / 100, pp2 = parV('compensi', 'civ_parti_oltre', 10) / 100, pa = partiAum(num(v.parti), pp1, pp2), pc = partiAum(num(v.contro), pp1, pp2), b0 = base;
       if (pa > 0) lines.push([`Aumento per più parti assistite (+${Math.round(pa * 100)}%)`, b0 * pa]);
       if (pc > 0) lines.push([`Aumento per più controparti (+${Math.round(pc * 100)}%)`, b0 * pc]);
       base = b0 * (1 + pa + pc);
@@ -507,15 +513,15 @@ const TOOLS = [
     campi: [
       { id: 'proc', l: 'Procedimento', tipo: 'select', larga: 1, opz: () => [...penMap().keys()].map(k => [k, k]), val: 'Tribunale monocratico' },
       { id: 'fasi', l: 'Fasi svolte', tipo: 'fasiLiv', opz: v => { const m = penMap().get(v.proc) || {}, F = colOpz('parametri_penali', 'fase'); return Object.keys(F).filter(k => m[k]).map(k => [k, F[k], m[k][0]]); } },
-      { id: 'parti', l: 'Assistiti', tipo: 'int', val: '1', hint: '+20% per assistito oltre il primo fino a 10, poi +5% (art. 12 c. 2)' },
-      { id: 'gp', l: 'Gratuito patrocinio: riduzione di 1/3 (art. 106-bis D.P.R. 115/2002)', tipo: 'check', val: false }].concat(campiPreventivo, campiFisco),
+      { id: 'parti', l: 'Assistiti', tipo: 'int', val: '1', hint: () => `+${nf(parV('compensi', 'pen_parti', 20), 0)}% per assistito oltre il primo fino a 10, poi +${nf(parV('compensi', 'pen_parti_oltre', 5), 0)}% (art. 12 c. 2)` },
+      { id: 'gp', l: () => `Gratuito patrocinio: riduzione di ${etichettaGP()} (art. 106-bis D.P.R. 115/2002)`, tipo: 'check', val: false }].concat(campiPreventivo, campiFisco),
     filtroRif: v => ({ parametri_penali: v.proc }),
     calcola(v) {
       const m = penMap().get(v.proc) || {}, F = colOpz('parametri_penali', 'fase'), lines = []; let base = 0;
       Object.keys(F).forEach(f => { const x = (v.fasi || {})[f]; if (!m[f] || !x || !x.on) return; const y = valoreFase(m[f][0], x); lines.push([`${F[f]} (${etichettaFase(m[f][0], x)})`, y]); base += y; });
       if (!lines.length) return { errore: 'Seleziona almeno una fase.' };
-      const pa = partiAum(num(v.parti), .20, .05); if (pa > 0) { lines.push([`Aumento per più assistiti (+${Math.round(pa * 100)}%)`, base * pa]); base *= 1 + pa; }
-      if (v.gp) { lines.push(['Riduzione gratuito patrocinio (−1/3)', -base / 3]); base -= base / 3; }
+      const pa = partiAum(num(v.parti), parV('compensi', 'pen_parti', 20) / 100, parV('compensi', 'pen_parti_oltre', 5) / 100); if (pa > 0) { lines.push([`Aumento per più assistiti (+${Math.round(pa * 100)}%)`, base * pa]); base *= 1 + pa; }
+      if (v.gp) { const rg = riduzGP(); lines.push([`Riduzione gratuito patrocinio (−${etichettaGP()})`, -base * rg]); base -= base * rg; }
       const acc = accessori(base, v, lines);
       return conPreventivo({ k: 'Totale', v: fmtE(acc.tot), sub: v.proc, kv: [['Compenso', fmtE(base)], ['Netto da incassare', fmtE(acc.netto)]], note: [], dett: acc.dett }, v);
     } },
@@ -2001,7 +2007,7 @@ function lab(c, v) { return typeof c.l === 'function' ? c.l(v) : c.l; }
 function opzioni(c, v) { return typeof c.opz === 'function' ? c.opz(v) : c.opz; }
 function campoHTML(c, v) {
   if (c.mostra && !c.mostra(v)) return '';
-  const id = 'c-' + c.id, dis = c.disab && c.disab(v) ? ' disabled' : '', L = esc(lab(c, v)), hint = c.hint ? `<span class="hint">${esc(c.hint)}</span>` : '';
+  const id = 'c-' + c.id, dis = c.disab && c.disab(v) ? ' disabled' : '', L = esc(lab(c, v)), hint = c.hint ? `<span class="hint">${esc(typeof c.hint === 'function' ? c.hint(v) : c.hint)}</span>` : '';
   if (c.tipo === 'check') return `<label class="check"${dis ? ' style="opacity:.55"' : ''}><input type="checkbox" id="${id}"${v[c.id] ? ' checked' : ''}${dis}> ${L}</label>`;
   if (c.tipo === 'checks') { const o = opzioni(c, v); return `<div class="f larga" data-campo="${c.id}"><span class="lbl">${L}</span><div class="checks">${o.map(([k, l]) => `<label class="check"><input type="checkbox" data-fase="${esc(k)}"${!v[c.id] || v[c.id].has(k) ? ' checked' : ''}> ${esc(l)}</label>`).join('') || '<span class="hint">Nessuna fase prevista per questa scelta.</span>'}</div></div>`; }
   const wrap = x => `<div class="f${c.larga ? ' larga' : ''}">${c.tipo === 'seg' ? `<span class="lbl" id="${id}-l">${L}</span>` : `<label for="${id}">${L}</label>`}${x}${hint}</div>`;
@@ -2034,7 +2040,7 @@ function campoHTML(c, v) {
   }
   if (c.tipo === 'onval') {
     const on = !!v[c.id + '_on'], spenta = !on || !!dis;
-    return `<div class="voce-fisc${spenta ? ' off' : ''}"><label class="check"><input type="checkbox" id="${id}_on"${on ? ' checked' : ''}${dis}> ${L}</label><span class="vf-val"><input type="text" class="cell-in n" id="${id}" inputmode="decimal" value="${esc(v[c.id])}" aria-label="${L} (${esc(c.unita)})"${spenta ? ' disabled' : ''}><span class="vf-u">${esc(c.unita)}</span></span>${c.hint ? `<span class="hint">${esc(c.hint)}</span>` : ''}</div>`;
+    return `<div class="voce-fisc${spenta ? ' off' : ''}"><label class="check"><input type="checkbox" id="${id}_on"${on ? ' checked' : ''}${dis}> ${L}</label><span class="vf-val"><input type="text" class="cell-in n" id="${id}" inputmode="decimal" value="${esc(v[c.id])}" aria-label="${L} (${esc(c.unita)})"${spenta ? ' disabled' : ''}><span class="vf-u">${esc(c.unita)}</span></span>${c.hint ? `<span class="hint">${esc(typeof c.hint === 'function' ? c.hint(v) : c.hint)}</span>` : ''}</div>`;
   }
   if (c.tipo === 'testo') return wrap(`<input type="text" id="${id}" value="${esc(v[c.id])}"${c.lista ? ` list="${c.lista}" autocomplete="off"` : ''}${dis}>`);
   if (c.tipo === 'data') return wrap(campoData(`id="${id}"`, v[c.id], dis));
@@ -2327,7 +2333,7 @@ async function statoFonti() {
   el.classList.toggle('con-errori', nErr > 0);
   el.innerHTML = `<div class="card-h"><h2>${svg('i-sync')}Scaricamenti e aggiornamenti</h2>${nErr ? `<span class="badge bg-d">${nErr} ${nErr === 1 ? 'errore' : 'errori'}</span>` : ''}${S2.length ? `<span class="badge bg-w">${S2.length} da verificare</span>` : ''}${!nErr && !S2.length ? '<span class="badge bg-s">Tutto in ordine</span>' : ''}</div>
     <div class="card-b">
-    ${S2.length ? `<h3 class="pf-h">Tabelle da verificare</h3><ul class="pf-seg">${S2.map(x => `<li><div class="ps-t"><b>${esc(x.tabella)}</b> · ${esc(x.titolo)}</div><ul>${x.dettagli.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+    ${S2.length ? `<h3 class="pf-h">Tabelle da verificare</h3><ul class="pf-seg">${S2.map(x => `<li class="${x.programma ? 'ps-prog' : ''}"><div class="ps-t"><b>${esc(x.tabella)}</b> · ${esc(x.titolo)}</div><ul>${x.dettagli.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
         ${gest ? `<div class="ps-az"><button type="button" class="btn b-ok b-sm" data-conferma="${esc(x.chiave)}">${esc(x.conferma)}</button>${x.altra ? `<button type="button" class="btn b-light b-sm" data-conferma="${esc(x.chiave)}" data-esito="nuovo">${esc(x.altra)}</button>` : ''}</div>` : ''}</li>`).join('')}</ul>` : ''}
     ${tab('Aggiornamenti automatici del server', F.filter(f => FONTI_AUTO.includes(f.chiave)), true)}
     ${tab('Servizi interrogati quando si usano gli strumenti', F.filter(f => !FONTI_AUTO.includes(f.chiave)), false)}

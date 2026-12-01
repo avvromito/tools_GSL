@@ -159,11 +159,21 @@ Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio
 In cima alla pagina di gestione un unico riquadro, «Scaricamenti e aggiornamenti», raccoglie tutto ciò che il software scarica o controlla. Per ogni banca dati: frequenza, ultimo tentativo, esito e un tasto per farlo subito.
 - **Tabelle da verificare** (in alto): norme modificate dopo l'ultima verifica di una tabella e promemoria; si chiudono con il tasto di conferma («Tabella verificata», «Aggiornata per il …», «Nessun nuovo decreto» o «Nuovo decreto inserito»).
   - *Sorveglianza delle norme:* ogni settimana il server chiede a Normattiva la data di vigenza dell'ultima versione (anche futura) degli articoli su cui si basano contributo unificato, imposta di registro, sospensione feriale, festività, termini di legge, aliquote della fattura, usufrutto e parametri forensi; se è successiva all'ultima verifica della tabella, la segnala con l'estratto («ARTICOLO ABROGATO DAL …»).
+  - *Regole scritte nel programma:* quote ereditarie (artt. 536-583 c.c.) e scadenza nel sabato o nel giorno festivo (art. 155 c.p.c.) non stanno in tabella; le loro norme sono sorvegliate allo stesso modo e, se cambiano, compare un avviso distinto («la regola è scritta nel programma, avvisare lo sviluppatore»), che si chiude con «Sviluppatore avvisato».
   - *Promemoria:* ogni anno, dal 1° gennaio, per usufrutto e «Parametri vari»; per i parametri forensi, il decreto del Ministro della giustizia previsto ogni due anni dall'art. 11, comma 5, del D.Lgs. 216/2026 (fino ad allora restano in vigore i parametri del D.M. 55/2014 aggiornati dal D.M. 147/2022, art. 93): promemoria ogni tre mesi finché non esce il nuovo decreto, poi due anni dopo.
 - **Aggiornamenti automatici del server** («Scarica ora»): tassi BCE, indice FOI, comuni ISTAT, indice degli articoli dei codici, norme delle tabelle manuali («Verifica ora»), Rassegna mensile della Cassazione e massime della Corte costituzionale (con l'archivio della giurisprudenza, l'elenco delle rassegne e «Carica il PDF di una rassegna»).
   - *Comuni ISTAT:* ogni settimana il server confronta l'elenco dei comuni dell'ISTAT e le variazioni amministrative (SITUAS) con i file della pagina. Comuni nuovi, rinominati o soppressi si aggiungono da soli a codice fiscale e ricerche per comune; un comune nuovo prende gli uffici giudiziari del comune d'origine; i comuni nuovi senza CAP sono elencati, perché il CAP va aggiunto con la nuova edizione dell'elenco CAP.
 - **Servizi interrogati quando si usano gli strumenti** («Verifica ora», con una richiesta di prova): Normattiva, VIES, banca dati LEI, ANNCSU, OpenStreetMap, Openapi (solo se c'è il token; la prova usa una ricerca della quota gratuita), Agenzia delle Entrate.
 - Un errore resta segnalato (riga in rosso, con messaggio e data del primo errore) finché un tentativo successivo non riesce. Il riquadro si rinfresca da solo ogni minuto, ogni 5 secondi mentre si scarica la giurisprudenza.
+
+## Valori di legge nella tabella «Parametri vari»
+
+I numeri di legge usati dai calcoli stanno in tabella, così il gestore li corregge senza modificare il programma (se una riga manca, vale il valore di legge attuale):
+- interessi moratori: maggiorazione sul tasso BCE (8 punti; 7 per i contratti anteriori al 2013) e risarcimento forfettario di € 40 (artt. 5 e 6 D.Lgs. 231/2002);
+- compensi (D.M. 55/2014): aumento e riduzione massimi sul valore medio (50%), aumenti per più parti nel civile (30% e 10%) e nel penale (20% e 5%), aumento per la conciliazione (25%);
+- gratuito patrocinio: riduzione di un terzo (art. 106-bis D.P.R. 115/2002).
+
+Le norme di questi valori sono tra quelle sorvegliate su Normattiva (il D.M. 55/2014 non è su Normattiva: per i compensi vale il promemoria biennale).
 
 ## Codici
 

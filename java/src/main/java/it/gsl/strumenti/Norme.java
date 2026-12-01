@@ -52,9 +52,26 @@ final class Norme {
             { "art. 11 L. 576/1980 (contributo integrativo)", "legge:1980-09-20;576~art11" } } },
         { "usufrutto_eta", "Usufrutto vitalizio per età", "20261128", new String[][] {
             { "art. 46 D.P.R. 131/1986", "decreto.del.presidente.della.repubblica:1986-04-26;131~art46" } } },
+        { "parametri", "Parametri vari (interessi moratori, gratuito patrocinio)", "20261201", new String[][] {
+            { "art. 5 D.Lgs. 231/2002 (maggiorazione)", "decreto.legislativo:2002-10-09;231~art5" },
+            { "art. 6 D.Lgs. 231/2002 (risarcimento forfettario)", "decreto.legislativo:2002-10-09;231~art6" },
+            { "art. 106-bis D.P.R. 115/2002", "decreto.del.presidente.della.repubblica:2002-05-30;115~art106bis" } } },
         { "parametri_forensi", "Parametri forensi (civili, stragiudiziali, penali)", "20261128", new String[][] {
             { "art. 11 D.Lgs. 216/2026", "decreto.legislativo:2026-11-25;216~art11" },
             { "art. 93 D.Lgs. 216/2026", "decreto.legislativo:2026-11-25;216~art93" } } },
+    };
+    /** Regole scritte nel programma (non in tabella): se la norma cambia serve lo sviluppatore. */
+    static final Object[][] REGOLE = {
+        { "quote_ereditarie", "Quote ereditarie (strumento «Quote di eredità»)", "20261201", new String[][] {
+            { "art. 536 c.c.", "regio.decreto:1942-03-16;262:2~art536" }, { "art. 537 c.c.", "regio.decreto:1942-03-16;262:2~art537" },
+            { "art. 538 c.c.", "regio.decreto:1942-03-16;262:2~art538" }, { "art. 540 c.c.", "regio.decreto:1942-03-16;262:2~art540" },
+            { "art. 542 c.c.", "regio.decreto:1942-03-16;262:2~art542" }, { "art. 544 c.c.", "regio.decreto:1942-03-16;262:2~art544" },
+            { "art. 565 c.c.", "regio.decreto:1942-03-16;262:2~art565" }, { "art. 566 c.c.", "regio.decreto:1942-03-16;262:2~art566" },
+            { "art. 569 c.c.", "regio.decreto:1942-03-16;262:2~art569" }, { "art. 570 c.c.", "regio.decreto:1942-03-16;262:2~art570" },
+            { "art. 571 c.c.", "regio.decreto:1942-03-16;262:2~art571" }, { "art. 581 c.c.", "regio.decreto:1942-03-16;262:2~art581" },
+            { "art. 582 c.c.", "regio.decreto:1942-03-16;262:2~art582" }, { "art. 583 c.c.", "regio.decreto:1942-03-16;262:2~art583" } } },
+        { "scadenze", "Scadenza nel sabato o nel giorno festivo (strumenti dei termini)", "20261201", new String[][] {
+            { "art. 155 c.p.c.", "regio.decreto:1940-10-28;1443:1~art155" } } },
     };
     private static Path file;
     private static Map<String, Object> stato = new LinkedHashMap<String, Object>();
@@ -76,7 +93,8 @@ final class Norme {
     static Map<String, Object> verifica(int timeout) {
         List<String> errori = new ArrayList<String>();
         Map<String, Object> nuovi = new LinkedHashMap<String, Object>();
-        for (Object[] t : TABELLE) for (String[] a : (String[][]) t[3]) {
+        List<Object[]> tutte = new ArrayList<Object[]>(java.util.Arrays.asList(TABELLE)); tutte.addAll(java.util.Arrays.asList(REGOLE));
+        for (Object[] t : tutte) for (String[] a : (String[][]) t[3]) {
             try {
                 String r = Remoto.normattiva("urn:nir:stato:" + a[1], timeout);
                 Map<String, Object> d = Json.oggetto(r), dd = d.get("data") instanceof Map ? (Map<String, Object>) d.get("data") : null;
@@ -115,12 +133,23 @@ final class Norme {
             }
             if (!cambi.isEmpty()) l.add(voce("norma:" + t[0], (String) t[1], "Norma modificata dopo l'ultima verifica della tabella", cambi, "Tabella verificata"));
         }
+        for (Object[] t : REGOLE) {
+            String verificata = ver.containsKey("regola:" + t[0]) ? String.valueOf(ver.get("regola:" + t[0])) : (String) t[2];
+            List<String> cambi = new ArrayList<String>();
+            for (String[] a : (String[][]) t[3]) {
+                Map<String, Object> x = (Map<String, Object>) art.get(a[1]);
+                if (x == null) continue;
+                String dal = String.valueOf(x.get("dal"));
+                if (dal.matches("\\d{8}") && dal.compareTo(verificata) > 0) cambi.add(a[0] + ": nuova versione in vigore dal " + gg(dal) + (String.valueOf(x.get("estratto")).isEmpty() ? "" : " («" + x.get("estratto") + "»)"));
+            }
+            if (!cambi.isEmpty()) { Map<String, Object> v = voce("regola:" + t[0], (String) t[1], "Norma modificata: la regola è scritta nel programma, avvisare lo sviluppatore", cambi, "Sviluppatore avvisato"); v.put("programma", true); l.add(v); }
+        }
         // promemoria annuali: dal 1° gennaio, finché la tabella non è confermata per l'anno in corso
         Map<String, Object> pm = (Map<String, Object>) stato.get("promemoria");
         String anno = new SimpleDateFormat("yyyy").format(new Date());
         for (String[] p : new String[][] {
                 { "usufrutto_eta", "Usufrutto vitalizio per età", "Coefficienti dell'anno: si aggiornano con il decreto annuale sul tasso di interesse legale" },
-                { "parametri", "Parametri vari", "Valori annuali: si aggiornano con il decreto annuale sul tasso di interesse legale" } }) {
+                { "parametri", "Parametri vari", "Saggio dell'usufrutto: si aggiorna con il decreto annuale sul tasso di interesse legale" } }) {
             String fatto = pm.containsKey(p[0]) ? String.valueOf(pm.get(p[0])) : "2026";
             if (fatto.compareTo(anno) < 0) l.add(voce("anno:" + p[0], p[1], "Promemoria annuale (" + anno + ")", java.util.Collections.singletonList(p[2]), "Aggiornata per il " + anno));
         }
@@ -148,6 +177,13 @@ final class Norme {
                 if (x != null && String.valueOf(x.get("dal")).compareTo(max) > 0) max = String.valueOf(x.get("dal"));   // anche le versioni future già considerate
             }
             ver.put(k[1], max);
+        } else if (k[0].equals("regola")) {
+            String max = oggi();
+            for (Object[] t : REGOLE) if (t[0].equals(k[1])) for (String[] a : (String[][]) t[3]) {
+                Map<String, Object> x = (Map<String, Object>) art.get(a[1]);
+                if (x != null && String.valueOf(x.get("dal")).compareTo(max) > 0) max = String.valueOf(x.get("dal"));
+            }
+            ver.put("regola:" + k[1], max);
         } else if (k[0].equals("anno")) pm.put(k[1], new SimpleDateFormat("yyyy").format(new Date()));
         else if (k[0].equals("biennio")) {
             Calendar c = Calendar.getInstance(TimeZone.getTimeZone("Europe/Rome"));
