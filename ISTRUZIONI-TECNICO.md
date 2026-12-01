@@ -1,92 +1,60 @@
 # Strumenti forensi – istruzioni per il tecnico
 
-GSL su Tomcat 9, Java 8 o superiore. Aggiornato al 01/12/2026.
+GSL su Tomcat 9, Java 8 o superiore.
 
-## 1. File
+## 1. Installazione
 
-| File | Destinazione |
-|---|---|
-| `web/strumenti/` (tutto, compresi `lib/` e i file `.json`/`.js`) | radice dell'applicazione → `/webapp/strumenti/` |
-| `java/dist/strumenti-forensi-1.0.0.jar` | `WEB-INF/lib/` |
-| `java/dist/librerie/` (`pdfbox-2.0.32`, `fontbox-2.0.32`, `commons-logging-1.2`) | `WEB-INF/lib/` (se c'è già un `commons-logging` ≥ 1.1, non copiarlo) |
+1. Copiare:
+   - `web/strumenti/` (tutto) nella radice dell'applicazione → `/webapp/strumenti/`;
+   - `java/dist/strumenti-forensi-1.0.0.jar` e `java/dist/librerie/*.jar` in `WEB-INF/lib/` (se c'è già un `commons-logging` ≥ 1.1, non copiare il secondo).
+2. In `WEB-INF/web.xml` aggiungere i blocchi di `java/web.xml.esempio`: listener `it.gsl.strumenti.Avvio`, servlet `it.gsl.strumenti.StrumentiServlet` su `/strumenti/api/*`, parametri (punto 2).
+3. Proteggere `/strumenti/` e `/strumenti/api/*` con il controllo di accesso di GSL.
+4. Menù: `/webapp/strumenti/` per tutti; `/webapp/strumenti/gestione.html` solo per l'amministrazione. In un `<iframe sandbox>` servono `allow-scripts allow-same-origin allow-downloads`.
+5. Riavviare.
 
-A ogni aggiornamento si ricopiano tutti i file.
+Agli aggiornamenti successivi si ripetono i punti 1 e 5.
+Per provare tutto prima, senza toccare GSL: pacchetto `strumenti-forensi-prova` (`LEGGIMI-PROVA.txt`; il suo `web.xml` non va usato in GSL).
 
-## 2. `WEB-INF/web.xml`
-
-Da `java/web.xml.esempio`: listener `it.gsl.strumenti.Avvio`, servlet `it.gsl.strumenti.StrumentiServlet` su `/strumenti/api/*`, i `context-param` necessari.
-Pagine e `/strumenti/api/*` vanno protette dal controllo di accesso di GSL.
-
-## 3. Parametri
+## 2. Parametri (`context-param`)
 
 | Parametro | Predefinito | Note |
 |---|---|---|
-| `strumenti.cartellaDati` | `${catalina.base}/dati/strumenti-forensi` | fuori dall'applicazione |
+| `strumenti.gestore.ruolo` / `.attributo` + `.valore` / `.utenti` | — | **almeno uno obbligatorio**: chi modifica le tabelle |
 | `strumenti.attributoUtente` | vuoto | attributo di sessione con il nome utente (es. `utente.username`); vuoto = utente del container |
-| `strumenti.gestore.ruolo` / `.attributo` + `.valore` / `.utenti` | — | **obbligatorio almeno uno**: chi modifica le tabelle |
+| `strumenti.cartellaDati` | `${catalina.base}/dati/strumenti-forensi` | fuori dall'applicazione; circa 300 MB liberi |
 | `strumenti.richiediUtente` | `true` | |
-| `strumenti.aggiornamentoAutomatico` | `true` | BCE e FOI ogni giorno; indice dei codici e giurisprudenza ogni settimana |
-| `strumenti.oraAggiornamento` | `6` | |
-| `strumenti.giurisprudenza` | `true` | `false` la disattiva |
-| `strumenti.giurisprudenza.rassegne` | `24` | rassegne della Cassazione per settore |
-| `strumenti.openapi.fileToken` | `openapi-token.txt` nella cartella dati | |
-| `strumenti.openapi.limiteMensile` | `1000` | ricerche CAP gratuite al mese |
+| `strumenti.aggiornamentoAutomatico`, `strumenti.oraAggiornamento` | `true`, `6` | aggiornamenti automatici dei dati |
+| `strumenti.giurisprudenza`, `strumenti.giurisprudenza.rassegne` | `true`, `24` | giurisprudenza sì/no; rassegne della Cassazione per settore |
+| `strumenti.openapi.fileToken`, `strumenti.openapi.limiteMensile` | `openapi-token.txt` nella cartella dati, `1000` | ricerca CAP con Openapi (facoltativa) |
 
-Token Openapi (facoltativo, ricerca CAP): autorizzazione `POST:geocoding.openapi.it/geocode`, nella variabile d'ambiente `STRUMENTI_OPENAPI_TOKEN` oppure nel file `openapi-token.txt` della cartella dati. Mai nel `web.xml` o in un repository.
+Token Openapi: autorizzazione `POST:geocoding.openapi.it/geocode`, nella variabile d'ambiente `STRUMENTI_OPENAPI_TOKEN` o nel file indicato sopra. Mai nel `web.xml` o in un repository.
 
-## 4. Rete in uscita dal server (HTTPS 443)
+## 3. Rete
 
-| Host | Uso |
-|---|---|
-| `data-api.ecb.europa.eu`, `esploradati.istat.it` | tassi BCE, indice FOI |
-| `ec.europa.eu`, `api.gleif.org` | verifica partita IVA |
-| `anncsu.open.agenziaentrate.gov.it`, `nominatim.openstreetmap.org`, `geocoding.openapi.it` | ricerca CAP |
-| `api.normattiva.it`, `www.normattiva.it` | codici: testi e indice degli articoli |
-| `www.cortedicassazione.it`, `dati.cortecostituzionale.it` | giurisprudenza |
-| `www1.agenziaentrate.gov.it` | imposta di registro: importi liquidati |
+Il server deve uscire in HTTPS (443) verso:
 
-Proxy: `-Dhttps.proxyHost=… -Dhttps.proxyPort=…` nella JVM.
-I PC degli utenti devono raggiungere **solo GSL**.
+`data-api.ecb.europa.eu`, `esploradati.istat.it`, `ec.europa.eu`, `api.gleif.org`, `anncsu.open.agenziaentrate.gov.it`, `nominatim.openstreetmap.org`, `geocoding.openapi.it`, `api.normattiva.it`, `www.normattiva.it`, `www.cortedicassazione.it`, `dati.cortecostituzionale.it`, `www1.agenziaentrate.gov.it`.
 
-## 5. Menù di GSL
+Proxy: `-Dhttps.proxyHost=… -Dhttps.proxyPort=…` nella JVM. I PC degli utenti devono raggiungere solo GSL.
 
-- Per tutti: `/webapp/strumenti/`
-- Solo amministrazione: `/webapp/strumenti/gestione.html`
-- In un `<iframe sandbox>` servono `allow-scripts allow-same-origin allow-downloads`.
-
-## 6. Spazio
-
-Circa 160 MB nella cartella dati per la giurisprudenza, più 100 MB temporanei durante l'aggiornamento settimanale.
-
-## 7. Verifiche
+## 4. Verifiche
 
 | Prova | Atteso |
 |---|---|
-| Log all'avvio | `Strumenti forensi: archivio in …` |
-| Log dopo circa 30 minuti | `indice dei codici aggiornato (22 testi, …)` e `giurisprudenza aggiornata {…, errori=[]}` |
-| `/webapp/strumenti/api/tabelle` | JSON che inizia con `{"utente":"<nome>"` |
-| Pagina, in alto a destra | «Dati del server» |
-| CAP: Napoli, Via Domenico Fontana 22 | 80128 |
-| Partita IVA 00484960588 | dati di ENI S.p.A. (banca dati LEI) |
+| Log di Tomcat | all'avvio `archivio in …`; entro 30 minuti `indice dei codici aggiornato (22 testi, …)` e `giurisprudenza aggiornata {…, errori=[]}` |
+| `/webapp/strumenti/api/tabelle` e pagina | JSON che inizia con `{"utente":"<nome>"`; in alto a destra «Dati del server» |
+| CAP: Napoli, Via Domenico Fontana 22 · Partita IVA 00484960588 | 80128 · ENI S.p.A. |
 | Imposta di registro, «Conosco gli estremi»: Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile 5384/2022 | € 462,75 |
-| Codici → c.c. art. 2043 | testo e versioni precedenti |
-| Codici → c.p.c. art. 91 | tasto «Giurisprudenza» con il numero di massime |
-| Gestione → riquadro «Giurisprudenza collegata ai codici» | data e numeri dell'ultimo aggiornamento |
+| Codici → c.p.c. art. 91 | testo, versioni, tasto «Giurisprudenza» con il numero di massime |
+| Gestione → «Giurisprudenza collegata ai codici» | data e numeri dell'ultimo aggiornamento |
 
-## 8. Servizi `/webapp/strumenti/api/…`
+## 5. Servizi `/webapp/strumenti/api/…`
 
-| Servizio | Uso |
+| Area | Servizi |
 |---|---|
-| `GET tabelle`, `versione`, `registro` | tabelle e registro |
-| `POST tabelle/{id}/righe`, `aggiorna/{id}` | modifiche (gestore) |
-| `GET vies`, `gleif` | partita IVA |
-| `GET civico`, `cap`, `osm` | CAP |
-| `GET normattiva`, `indice`; `POST aggiorna-indice` (gestore) | codici |
-| `GET giurisprudenza`, `giurisprudenza-stato`; `POST aggiorna-giurisprudenza`, `carica-rassegna` (gestore, PDF) | giurisprudenza |
-| `GET tassazione` | imposta di registro |
+| Tabelle | `GET tabelle`, `versione`, `registro`; `POST tabelle/{id}/righe`, `aggiorna/{id}` |
+| Partita IVA, CAP | `GET vies`, `gleif`, `civico`, `cap`, `osm` |
+| Codici | `GET normattiva`, `indice`, `giurisprudenza`, `giurisprudenza-stato`; `POST aggiorna-indice`, `aggiorna-giurisprudenza`, `carica-rassegna` |
+| Imposta di registro | `GET tassazione` |
 
-I `POST` richiedono la stessa origine e `Content-Type: application/json`; fa eccezione `carica-rassegna`, che vuole `application/pdf`.
-
-## 9. Prova senza GSL
-
-Il pacchetto `strumenti-forensi-prova` avvia tutto su un Tomcat locale (vedi `LEGGIMI-PROVA.txt`). Il suo `web.xml` non va copiato in GSL.
+I `POST` sono riservati al gestore, dalla stessa origine, con `Content-Type: application/json` (`carica-rassegna`: `application/pdf`).
