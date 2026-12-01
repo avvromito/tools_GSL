@@ -73,6 +73,7 @@ final class Norme {
         { "scadenze", "Scadenza nel sabato o nel giorno festivo (strumenti dei termini)", "20261201", new String[][] {
             { "art. 155 c.p.c.", "regio.decreto:1940-10-28;1443:1~art155" } } },
     };
+    private static final String NORMATTIVA = "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:";
     private static Path file;
     private static Map<String, Object> stato = new LinkedHashMap<String, Object>();
 
@@ -121,28 +122,29 @@ final class Norme {
         Map<String, Object> ver = (Map<String, Object>) stato.get("verificate"), art = (Map<String, Object>) stato.get("articoli");
         for (Object[] t : TABELLE) {
             String verificata = ver.containsKey(t[0]) ? String.valueOf(ver.get(t[0])) : (String) t[2];
-            List<String> cambi = new ArrayList<String>(); String piuRecente = "";
+            List<String> cambi = new ArrayList<String>(), link = new ArrayList<String>(); String piuRecente = "";
             for (String[] a : (String[][]) t[3]) {
                 Map<String, Object> x = (Map<String, Object>) art.get(a[1]);
                 if (x == null) continue;
                 String dal = String.valueOf(x.get("dal"));
                 if (dal.matches("\\d{8}") && dal.compareTo(verificata) > 0) {
                     cambi.add(a[0] + ": nuova versione in vigore dal " + gg(dal) + (String.valueOf(x.get("estratto")).isEmpty() ? "" : " («" + x.get("estratto") + "»)"));
+                    link.add(NORMATTIVA + a[1]);
                     if (dal.compareTo(piuRecente) > 0) piuRecente = dal;
                 }
             }
-            if (!cambi.isEmpty()) l.add(voce("norma:" + t[0], (String) t[1], "Norma modificata dopo l'ultima verifica della tabella", cambi, "Tabella verificata"));
+            if (!cambi.isEmpty()) { Map<String, Object> v = voce("norma:" + t[0], (String) t[1], "Norma modificata dopo l'ultima verifica della tabella", cambi, "Tabella verificata"); v.put("link", link); l.add(v); }
         }
         for (Object[] t : REGOLE) {
             String verificata = ver.containsKey("regola:" + t[0]) ? String.valueOf(ver.get("regola:" + t[0])) : (String) t[2];
-            List<String> cambi = new ArrayList<String>();
+            List<String> cambi = new ArrayList<String>(), link = new ArrayList<String>();
             for (String[] a : (String[][]) t[3]) {
                 Map<String, Object> x = (Map<String, Object>) art.get(a[1]);
                 if (x == null) continue;
                 String dal = String.valueOf(x.get("dal"));
-                if (dal.matches("\\d{8}") && dal.compareTo(verificata) > 0) cambi.add(a[0] + ": nuova versione in vigore dal " + gg(dal) + (String.valueOf(x.get("estratto")).isEmpty() ? "" : " («" + x.get("estratto") + "»)"));
+                if (dal.matches("\\d{8}") && dal.compareTo(verificata) > 0) { cambi.add(a[0] + ": nuova versione in vigore dal " + gg(dal) + (String.valueOf(x.get("estratto")).isEmpty() ? "" : " («" + x.get("estratto") + "»)")); link.add(NORMATTIVA + a[1]); }
             }
-            if (!cambi.isEmpty()) { Map<String, Object> v = voce("regola:" + t[0], (String) t[1], "Norma modificata: la regola è scritta nel programma, avvisare lo sviluppatore", cambi, "Sviluppatore avvisato"); v.put("programma", true); l.add(v); }
+            if (!cambi.isEmpty()) { Map<String, Object> v = voce("regola:" + t[0], (String) t[1], "Norma modificata: la regola è scritta nel programma, avvisare lo sviluppatore", cambi, "Sviluppatore avvisato"); v.put("programma", true); v.put("link", link); l.add(v); }
         }
         // promemoria annuali: dal 1° gennaio, finché la tabella non è confermata per l'anno in corso
         Map<String, Object> pm = (Map<String, Object>) stato.get("promemoria");
@@ -151,7 +153,7 @@ final class Norme {
                 { "usufrutto_eta", "Usufrutto vitalizio per età", "Coefficienti dell'anno: si aggiornano con il decreto annuale sul tasso di interesse legale" },
                 { "parametri", "Parametri vari", "Saggio dell'usufrutto: si aggiorna con il decreto annuale sul tasso di interesse legale" } }) {
             String fatto = pm.containsKey(p[0]) ? String.valueOf(pm.get(p[0])) : "2026";
-            if (fatto.compareTo(anno) < 0) l.add(voce("anno:" + p[0], p[1], "Promemoria annuale (" + anno + ")", java.util.Collections.singletonList(p[2]), "Aggiornata per il " + anno));
+            if (fatto.compareTo(anno) < 0) { Map<String, Object> v = voce("anno:" + p[0], p[1], "Promemoria annuale (" + anno + ")", java.util.Collections.singletonList(p[2]), "Aggiornata per il " + anno); v.put("link", java.util.Collections.singletonList(NORMATTIVA + "regio.decreto:1942-03-16;262:2~art1284")); l.add(v); }
         }
         // parametri forensi: nuovo decreto ogni due anni (art. 11, comma 5, D.Lgs. 216/2026)
         String prossimo = pm.containsKey("parametri_forensi") ? String.valueOf(pm.get("parametri_forensi")) : "20261201";
@@ -159,6 +161,7 @@ final class Norme {
             Map<String, Object> v = voce("biennio:parametri_forensi", "Parametri forensi (civili, stragiudiziali, penali)", "Verificare se è stato adottato il nuovo decreto sui parametri",
                 java.util.Collections.singletonList("L'art. 11, comma 5, del D.Lgs. 216/2026 prevede un decreto del Ministro della giustizia ogni due anni; fino ad allora restano in vigore i parametri del D.M. 55/2014 aggiornati dal D.M. 147/2022 (art. 93)."), "Nessun nuovo decreto");
             v.put("altra", "Nuovo decreto inserito");
+            v.put("link", java.util.Collections.singletonList(NORMATTIVA + "decreto.legislativo:2026-11-25;216~art11"));
             l.add(v);
         }
         return l;

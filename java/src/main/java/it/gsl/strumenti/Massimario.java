@@ -69,10 +69,12 @@ final class Massimario {
         return r;
     }
 
+    /** «Rassegna mensile … – Luglio/Agosto 2026 del 26/10/26» -> «Luglio/Agosto 2026». */
     private static String meseLeggibile(String t) {
-        Matcher m = Pattern.compile("–\\s*(.+?)\\s+(?:del \\d{2}/\\d{2}/\\d{2,4})?\\s*$").matcher(t);
-        return m.find() ? m.group(1).trim() : t;
+        Matcher m = Pattern.compile("(?i)([a-zà-ù]+(?:\\s*/\\s*[a-zà-ù]+)?\\s+\\d{4})(?:\\s+del\\s+\\d{2}/\\d{2}/\\d{2,4})?\\s*$").matcher(t.trim());
+        return m.find() ? m.group(1).replaceAll("\\s*/\\s*", "/") : t;
     }
+
 
     /** Indirizzo del PDF indicato nella scheda della rassegna. */
     static String pdfDellaScheda(String scheda, int timeout) throws IOException {
@@ -99,10 +101,15 @@ final class Massimario {
             if (sc != null) for (String c : sc) { String p = c.split(";", 2)[0]; int i = p.indexOf('='); if (i > 0) cookie.put(p.substring(0, i).trim(), p.substring(i + 1).trim()); }
             if (st >= 300 && st < 400 && h.getHeaderField("Location") != null) { url = new URL(new URL(url), h.getHeaderField("Location")).toString(); h.disconnect(); continue; }
             if (st != 200) { h.disconnect(); throw new IOException(new URL(url).getHost() + " ha risposto " + st); }
+            long limite = System.currentTimeMillis() + Math.max(timeout, 60) * 5000L;      // al massimo 5 volte il timeout (5 minuti con 60 s)
             try (InputStream in = h.getInputStream()) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
                 byte[] buf = new byte[65536]; int n;
-                while ((n = in.read(buf)) > 0) { o.write(buf, 0, n); if (o.size() > massimo) throw new IOException("file troppo grande"); }
+                while ((n = in.read(buf)) > 0) {
+                    o.write(buf, 0, n);
+                    if (o.size() > massimo) throw new IOException("file troppo grande");
+                    if (System.currentTimeMillis() > limite) throw new IOException("scaricamento troppo lento da " + new URL(url).getHost());
+                }
                 return o.toByteArray();
             } finally { h.disconnect(); }
         }

@@ -45,6 +45,10 @@ final class Giurisprudenza {
     private final int timeout, rassegne;
     private final AtomicBoolean inCorso = new AtomicBoolean();
     private volatile String fase = "";
+    /** Inizio dell'aggiornamento, ultimo passo avanti e numero dell'aggiornamento (per riavviarne uno fermo). */
+    private volatile long inizio, ultimoPasso;
+    private volatile int generazione;
+    private static final long FERMO = 10L * 60 * 1000;
     private volatile Indice indice;
 
     Giurisprudenza(Path cartellaDati, int timeout, int rassegne) { this.dir = cartellaDati.resolve("giurisprudenza"); this.timeout = timeout; this.rassegne = rassegne; }
@@ -62,75 +66,99 @@ final class Giurisprudenza {
     }
 
     /** Avvia l'aggiornamento in un thread a parte (se non è già in corso). */
-    boolean avvia(final boolean scaricare) {
-        if (inCorso.get()) return false;
+    /** true se l'aggiornamento in corso non fa passi avanti da più di 10 minuti. */
+    boolean fermo() { return inCorso.get() && System.currentTimeMillis() - ultimoPasso > FERMO; }
+
+    private void passo(String f) { fase = f; ultimoPasso = System.currentTimeMillis(); }
+
+    /** Avvia l'aggiornamento in un thread a parte (se non è già in corso; se è fermo da più di 10 minuti lo riavvia). */
+    synchronized boolean avvia(final boolean scaricare) {
+        if (inCorso.get()) {
+            if (!fermo()) return false;
+            LOG.warning("Strumenti forensi: aggiornamento della giurisprudenza fermo da più di 10 minuti (" + fase + "): si riavvia");
+            generazione++; inCorso.set(false);
+        }
         Thread t = new Thread(() -> aggiorna(scaricare), "strumenti-giurisprudenza");
         t.setDaemon(true); t.start();
         return true;
     }
 
-    /** Scarica le fonti nuove (se richiesto) e rifà l'indice. */
+    /** Scarica le fonti nuove (se richiesto) e rifà l'indice: prima la Corte costituzionale (rapida), poi le rassegne della Cassazione. */
     Map<String, Object> aggiorna(boolean scaricare) {
         if (!inCorso.compareAndSet(false, true)) return stato();
-        long t0 = System.currentTimeMillis();
+        final int mia = ++generazione;
+        long t0 = System.currentTimeMillis(); inizio = t0; ultimoPasso = t0;
         List<String> errori = new ArrayList<String>();
         Map<String, Object> esito = new LinkedHashMap<String, Object>();
         try {
             int nuove = 0;
             if (scaricare) {
-                fase = "rassegne della Corte di cassazione";
-                nuove = scaricaRassegne(errori);
-                fase = "massime della Corte costituzionale";
-                CorteCostituzionale.scarica(costituzionale(), timeout, errori);
-            }
-            if (scaricare) {
-                List<String> ec = new ArrayList<String>(), ek = new ArrayList<String>();
-                for (String e : errori) (e.startsWith("Corte costituzionale") ? ek : ec).add(e);
-                if (ec.isEmpty()) StatoFonti.ok("cassazione"); else StatoFonti.errore("cassazione", String.join("; ", ec));
+                passo("massime della Corte costituzionale");
+                List<String> ek = new ArrayList<String>();
+                CorteCostituzionale.scarica(costituzionale(), timeout, ek);
                 if (ek.isEmpty()) StatoFonti.ok("costituzionale"); else StatoFonti.errore("costituzionale", String.join("; ", ek));
+                errori.addAll(ek);
+                if (mia != generazione) return esito;
+                passo("indice delle massime della Corte costituzionale");
+                costruisci(new ArrayList<String>());                       // le massime della Corte sono subito consultabili
+                if (mia != generazione) return esito;
+                passo("elenco delle rassegne della Corte di cassazione");
+                List<String> ec = new ArrayList<String>();
+                nuove = scaricaRassegne(ec, mia);
+                if (ec.isEmpty()) StatoFonti.ok("cassazione"); else StatoFonti.errore("cassazione", String.join("; ", ec));
+                errori.addAll(ec);
+                if (mia != generazione) return esito;
             }
-            fase = "indice degli articoli";
+            passo("indice degli articoli");
             esito.putAll(costruisci(errori));
             esito.put("rassegneNuove", nuove);
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Strumenti forensi: aggiornamento della giurisprudenza non riuscito", e);
             errori.add(e.getMessage() == null ? e.toString() : e.getMessage());
         } finally {
-            esito.put("data", adesso()); esito.put("secondi", (System.currentTimeMillis() - t0) / 1000); esito.put("errori", errori);
-            try { Files.createDirectories(dir); Files.write(dir.resolve("stato.json"), Json.scrivi(esito).getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { LOG.log(Level.WARNING, "Strumenti forensi: stato della giurisprudenza non salvato", e); }
-            LOG.info("Strumenti forensi: giurisprudenza aggiornata " + esito);
-            fase = ""; inCorso.set(false);
+            if (mia == generazione) {
+                esito.put("data", adesso()); esito.put("secondi", (System.currentTimeMillis() - t0) / 1000); esito.put("errori", errori);
+                try { Files.createDirectories(dir); Files.write(dir.resolve("stato.json"), Json.scrivi(esito).getBytes(StandardCharsets.UTF_8)); } catch (IOException e) { LOG.log(Level.WARNING, "Strumenti forensi: stato della giurisprudenza non salvato", e); }
+                LOG.info("Strumenti forensi: giurisprudenza aggiornata " + esito);
+                fase = ""; inCorso.set(false);
+            }
         }
         return esito;
     }
 
     /** Le ultime «rassegne» Rassegne mensili di ciascun settore (civile e penale) non ancora scaricate. */
-    private int scaricaRassegne(List<String> errori) throws IOException {
+    private int scaricaRassegne(List<String> errori, int mia) throws IOException {
         Files.createDirectories(cassazione());
-        int nuove = 0;
+        // prima l'elenco (poche pagine), poi lo scaricamento delle sole rassegne mancanti, con l'avanzamento
+        List<Massimario.Voce> mancanti = new ArrayList<Massimario.Voce>();
         for (String settore : new String[] { "civile", "penale" }) {
             int viste = 0;
             for (int pagina = 1; pagina <= 30 && viste < rassegne; pagina++) {
+                passo("elenco delle rassegne " + (settore.equals("civile") ? "civili" : "penali") + ", pagina " + pagina);
                 List<Massimario.Voce> l;
                 try { l = Massimario.elenco(settore, pagina, timeout); } catch (IOException e) { errori.add("Cassazione, elenco delle rassegne (" + settore + "): " + e.getMessage()); break; }
                 if (l.isEmpty()) break;
                 for (Massimario.Voce v : l) {
                     if (viste++ >= rassegne) break;
-                    Path f = cassazione().resolve(v.id + ".json");
-                    if (Files.isRegularFile(f)) continue;
-                    try {
-                        fase = "rassegna " + settore + " " + v.mese;
-                        String pdf = Massimario.pdfDellaScheda(v.scheda, timeout);
-                        Map<String, Object> r = Massimario.leggi(Massimario.testo(Massimario.scarica(pdf, timeout, 80 << 20)), settore);
-                        String mese = String.valueOf(r.get("mese")).isEmpty() ? v.mese : (String) r.get("mese");
-                        r.put("id", v.id); r.put("titolo", titolo(settore, mese)); r.put("url", pdf); r.put("aaaamm", v.aaaamm);
-                        scriviSicuro(f, Json.scrivi(r));
-                        nuove++;
-                        Thread.sleep(1500);                                      // una richiesta alla volta, senza fretta
-                    } catch (InterruptedException e) { Thread.currentThread().interrupt(); return nuove; }
-                    catch (Exception e) { errori.add("Cassazione, rassegna " + settore + " " + v.mese + ": " + e.getMessage()); }
+                    if (!Files.isRegularFile(cassazione().resolve(v.id + ".json"))) mancanti.add(v);
                 }
             }
+        }
+        int nuove = 0, i = 0;
+        for (Massimario.Voce v : mancanti) {
+            if (mia != generazione) return nuove;
+            i++;
+            try {
+                passo("rassegna " + v.settore + " " + v.mese.toLowerCase(Locale.ITALIAN) + " (" + i + " di " + mancanti.size() + ")");
+                String pdf = Massimario.pdfDellaScheda(v.scheda, timeout);
+                Map<String, Object> r = Massimario.leggi(Massimario.testo(Massimario.scarica(pdf, timeout, 80 << 20)), v.settore);
+                String mese = String.valueOf(r.get("mese")).isEmpty() ? v.mese : (String) r.get("mese");
+                r.put("id", v.id); r.put("titolo", titolo(v.settore, mese)); r.put("url", pdf); r.put("aaaamm", v.aaaamm);
+                scriviSicuro(cassazione().resolve(v.id + ".json"), Json.scrivi(r));
+                nuove++;
+                Thread.sleep(1500);                                      // una richiesta alla volta, senza fretta
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); return nuove; }
+            catch (Exception e) { errori.add("Cassazione, rassegna " + v.settore + " " + v.mese + ": " + e.getMessage()); }
         }
         return nuove;
     }
@@ -334,6 +362,7 @@ final class Giurisprudenza {
     Map<String, Object> stato() {
         Map<String, Object> o = new LinkedHashMap<String, Object>();
         o.put("inCorso", inCorso.get()); o.put("fase", fase);
+        if (inCorso.get()) { o.put("minuti", (System.currentTimeMillis() - inizio) / 60000); o.put("fermo", fermo()); }
         try {
             Path s = dir.resolve("stato.json");
             if (Files.isRegularFile(s)) o.put("ultimo", Json.oggetto(new String(Files.readAllBytes(s), StandardCharsets.UTF_8)));

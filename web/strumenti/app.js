@@ -2309,13 +2309,13 @@ async function statoFonti() {
   } catch (err) { el.innerHTML = `<div class="card-b"><p class="errore">Stato delle banche dati non disponibile: ${esc(err.message)}</p></div>`; return; }
   if (!$('fonti-gest')) return;
   const S2 = seg.segnalazioni || [], F = r.fonti, nErr = F.filter(f => f.stato === 'errore').length, gest = !!S.gestore;
-  const inCorso = giur && giur.inCorso;
+  const inCorso = giur && giur.inCorso, fermo = inCorso && giur.fermo;
   const esito = f => f.stato === 'errore' ? '<span class="badge bg-d">Errore</span>' : f.stato === 'ok' ? '<span class="badge bg-s">Riuscito</span>' : '<span class="badge bg-g">Non ancora</span>';
-  const tasto = (f, auto) => gest ? `<button type="button" class="btn b-light b-sm" data-fonte="${esc(f.chiave)}"${inCorso && (f.chiave === 'cassazione' || f.chiave === 'costituzionale') ? ' disabled' : ''}>${auto && f.chiave !== 'norme' ? 'Scarica ora' : 'Verifica ora'}</button>` : '';
+  const tasto = (f, auto) => gest ? `<button type="button" class="btn b-light b-sm" data-fonte="${esc(f.chiave)}"${inCorso && !fermo && (f.chiave === 'cassazione' || f.chiave === 'costituzionale') ? ' disabled title="Scaricamento della giurisprudenza in corso"' : ''}>${fermo && (f.chiave === 'cassazione' || f.chiave === 'costituzionale') ? 'Riavvia' : auto && f.chiave !== 'norme' ? 'Scarica ora' : 'Verifica ora'}</button>` : '';
   const dettagli = f => {
     if (f.chiave === 'cassazione' && giur && !giur.disattivata) {
       const u = giur.ultimo, R = giur.rassegne || [];
-      return `<div class="pf-det">${inCorso ? `<b>Scaricamento in corso${giur.fase ? ': ' + esc(giur.fase) : ''}…</b> ` : ''}${u ? `Archivio: ${fmtI(u.massimeCassazione || 0)} massime della Cassazione da ${fmtI(u.rassegne || 0)} rassegne, ${fmtI(u.massimeCorteCostituzionale || 0)} della Corte costituzionale, ${fmtI(u.articoli || 0)} articoli collegati.` : 'Nessuna massima ancora scaricata.'}
+      return `<div class="pf-det">${inCorso ? `<b>${fermo ? 'Scaricamento fermo da più di 10 minuti' : 'Scaricamento in corso'}${giur.minuti ? ` da ${fmtI(giur.minuti)} ${giur.minuti === 1 ? 'minuto' : 'minuti'}` : ''}${giur.fase ? ': ' + esc(giur.fase) : ''}${fermo ? '. Premi «Riavvia».' : '…'}</b><br>` : ''}${u ? `Archivio: ${fmtI(u.massimeCassazione || 0)} massime della Cassazione da ${fmtI(u.rassegne || 0)} rassegne, ${fmtI(u.massimeCorteCostituzionale || 0)} della Corte costituzionale, ${fmtI(u.articoli || 0)} articoli collegati.` : inCorso ? 'Prima arrivano le massime della Corte costituzionale (qualche minuto), poi le rassegne della Cassazione, una alla volta.' : 'Nessuna massima ancora scaricata: premi «Scarica ora».'}
         ${gest ? `<label class="btn b-link b-sm" title="Se il sito della Cassazione non è raggiungibile: PDF della Rassegna mensile scaricato a mano">Carica il PDF di una rassegna<input type="file" accept="application/pdf,.pdf" id="giur-pdf" hidden></label>` : ''}
         ${R.length ? `<details><summary>Rassegne in archivio (${R.length})</summary><ul>${R.map(x => `<li>${esc(x.titolo)} · ${fmtI(x.massime)} massime${x.caricata ? ' · caricata a mano' : ''}</li>`).join('')}</ul></details>` : ''}</div>`;
     }
@@ -2333,7 +2333,7 @@ async function statoFonti() {
   el.classList.toggle('con-errori', nErr > 0);
   el.innerHTML = `<div class="card-h"><h2>${svg('i-sync')}Scaricamenti e aggiornamenti</h2>${nErr ? `<span class="badge bg-d">${nErr} ${nErr === 1 ? 'errore' : 'errori'}</span>` : ''}${S2.length ? `<span class="badge bg-w">${S2.length} da verificare</span>` : ''}${!nErr && !S2.length ? '<span class="badge bg-s">Tutto in ordine</span>' : ''}</div>
     <div class="card-b">
-    ${S2.length ? `<h3 class="pf-h">Tabelle da verificare</h3><ul class="pf-seg">${S2.map(x => `<li class="${x.programma ? 'ps-prog' : ''}"><div class="ps-t"><b>${esc(x.tabella)}</b> · ${esc(x.titolo)}</div><ul>${x.dettagli.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+    ${S2.length ? `<h3 class="pf-h">Tabelle da verificare</h3><ul class="pf-seg">${S2.map(x => `<li class="${x.programma ? 'ps-prog' : ''}"><div class="ps-t"><b>${esc(x.tabella)}</b> · ${esc(x.titolo)}</div><ul>${x.dettagli.map((d, i) => `<li>${esc(d)}${x.link && x.link[i] ? ` <a href="${esc(x.link[i])}" target="_blank" rel="noopener">apri su Normattiva</a>` : ''}</li>`).join('')}</ul>
         ${gest ? `<div class="ps-az"><button type="button" class="btn b-ok b-sm" data-conferma="${esc(x.chiave)}">${esc(x.conferma)}</button>${x.altra ? `<button type="button" class="btn b-light b-sm" data-conferma="${esc(x.chiave)}" data-esito="nuovo">${esc(x.altra)}</button>` : ''}</div>` : ''}</li>`).join('')}</ul>` : ''}
     ${tab('Aggiornamenti automatici del server', F.filter(f => FONTI_AUTO.includes(f.chiave)), true)}
     ${tab('Servizi interrogati quando si usano gli strumenti', F.filter(f => !FONTI_AUTO.includes(f.chiave)), false)}
