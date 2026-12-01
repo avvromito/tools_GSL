@@ -30,6 +30,7 @@ import javax.servlet.http.HttpSession;
  *   POST aggiorna-indice               rifà subito l'indice dei codici da Normattiva (solo gestore)
  *   GET  giurisprudenza?k=&art=[&fonte=cass|cost&cerca=&filtro=&da=&n=]   massime sull'articolo (senza fonte: solo i totali)
  *   GET  giurisprudenza-stato          stato dell'ultimo aggiornamento della giurisprudenza
+ *   GET  stato-fonti                   esito dell'ultimo tentativo per ogni banca dati esterna (errori ancora aperti)
  *   POST aggiorna-giurisprudenza       scarica le rassegne e le massime nuove e rifà l'indice (solo gestore, in background)
  *   POST carica-rassegna               PDF di una Rassegna mensile (Content-Type application/pdf), se il sito non è raggiungibile (solo gestore)
  */
@@ -73,7 +74,9 @@ public class StrumentiServlet extends HttpServlet {
                 String paese = String.valueOf(req.getParameter("paese")).trim().toUpperCase();
                 String numero = String.valueOf(req.getParameter("numero")).trim().toUpperCase().replaceAll("[\\s.\\-]", "");
                 if (!paese.matches("[A-Z]{2}") || !numero.matches("[A-Z0-9+*]{2,14}")) { errore(res, 400, "Paese o numero non validi"); return; }
-                invia(res, 200, Json.scrivi(Vies.verifica(paese, numero, cfg().timeoutSecondi)));
+                Map<String, Object> vr = Vies.verifica(paese, numero, cfg().timeoutSecondi);
+                if (vr.get("errore") != null) StatoFonti.errore("vies", String.valueOf(vr.get("errore"))); else StatoFonti.ok("vies");
+                invia(res, 200, Json.scrivi(vr));
             } else if (p.equals("civico")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String com = String.valueOf(req.getParameter("comune")).trim().toUpperCase(), via = String.valueOf(req.getParameter("via")).trim();
@@ -83,27 +86,29 @@ public class StrumentiServlet extends HttpServlet {
                 try {
                     int to = Math.min(cfg().timeoutSecondi, 20);
                     Map<String, Object> o = Anncsu.cerca(com, via, civ, esp, to);
+                    StatoFonti.ok("anncsu");
                     if ("ok".equals(o.get("stato")) && o.get("lat") instanceof Double && nome.length() > 1 && nome.length() < 100) {
                         try {
                             Map<String, Object> c = Osm.capDaPosizione(String.valueOf(o.get("strada")), nome, (Double) o.get("lat"), (Double) o.get("lon"), to);
                             if (c != null) o.putAll(c);
-                        } catch (IOException e) { o.put("osm", "OpenStreetMap non raggiungibile: " + e.getMessage()); }
+                            StatoFonti.ok("osm");
+                        } catch (IOException e) { StatoFonti.errore("osm", e.getMessage()); o.put("osm", "OpenStreetMap non raggiungibile: " + e.getMessage()); }
                     }
                     invia(res, 200, Json.scrivi(o));
                 }
-                catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: ANNCSU non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
+                catch (IOException e) { StatoFonti.errore("anncsu", e.getMessage()); LOG.log(Level.INFO, "Strumenti forensi: ANNCSU non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
             } else if (p.equals("normattiva")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String urn = String.valueOf(req.getParameter("urn")).trim();
                 if (urn.length() > 300 || !urn.matches("urn:nir:[A-Za-z0-9.:;~!=@_\\-]+")) { errore(res, 400, "Riferimento non valido"); return; }
-                try { invia(res, 200, Remoto.normattiva(urn, Math.min(cfg().timeoutSecondi, 30))); }
-                catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: Normattiva non raggiungibile", e); errore(res, 502, "Normattiva non raggiungibile: " + e.getMessage()); }
+                try { String r = Remoto.normattiva(urn, Math.min(cfg().timeoutSecondi, 30)); StatoFonti.ok("normattiva"); invia(res, 200, r); }
+                catch (IOException e) { StatoFonti.errore("normattiva", e.getMessage()); LOG.log(Level.INFO, "Strumenti forensi: Normattiva non raggiungibile", e); errore(res, 502, "Normattiva non raggiungibile: " + e.getMessage()); }
             } else if (p.equals("gleif")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String per = String.valueOf(req.getParameter("percorso")).trim();
                 if (per.length() > 400 || !per.matches("/(lei-records|entity-legal-forms)[A-Za-z0-9/_.,:%&=?\\[\\]\\-]*")) { errore(res, 400, "Richiesta non valida"); return; }
-                try { String r = Remoto.gleif(per, Math.min(cfg().timeoutSecondi, 20)); invia(res, 200, r == null ? "{\"nontrovato\":true}" : r); }
-                catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: GLEIF non raggiungibile", e); errore(res, 502, "Banca dati LEI non raggiungibile: " + e.getMessage()); }
+                try { String r = Remoto.gleif(per, Math.min(cfg().timeoutSecondi, 20)); StatoFonti.ok("gleif"); invia(res, 200, r == null ? "{\"nontrovato\":true}" : r); }
+                catch (IOException e) { StatoFonti.errore("gleif", e.getMessage()); LOG.log(Level.INFO, "Strumenti forensi: GLEIF non raggiungibile", e); errore(res, 502, "Banca dati LEI non raggiungibile: " + e.getMessage()); }
             } else if (p.equals("indice")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String j = IndiceCodici.leggi(cfg().cartellaDati.resolve("codici-indice.json"));
@@ -118,6 +123,9 @@ public class StrumentiServlet extends HttpServlet {
                 if (cerca != null && cerca.length() > 200) cerca = cerca.substring(0, 200);
                 int da = intero(req.getParameter("da"), 0, 0, 100000), n = intero(req.getParameter("n"), 30, 1, 2000);
                 invia(res, 200, Json.scrivi(g.cerca(k, art, fonte, cerca, filtro, da, n)));
+            } else if (p.equals("stato-fonti")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                invia(res, 200, Json.scrivi(StatoFonti.elenco()));
             } else if (p.equals("giurisprudenza-stato")) {
                 Giurisprudenza g = giur();
                 invia(res, 200, g == null ? "{\"disattivata\":true}" : Json.scrivi(g.stato()));
@@ -138,24 +146,32 @@ public class StrumentiServlet extends HttpServlet {
                         if (!uff.matches("[A-Z0-9]{3}") || !ente.matches("\\d{3}") || !anno.matches("\\d{4}") || !nat.matches("[A-Z]{2}") || !num.matches("\\d{1,9}") || !sub.matches("[A-Za-z0-9]?")) { errore(res, 400, "Estremi del provvedimento non validi"); return; }
                         o = Tassazione.atto(uff, ente, anno, nat, num, sub, to);
                     } else { errore(res, 400, "Azione non valida"); return; }
+                    if ("errore".equals(o.get("stato"))) StatoFonti.errore("ade", String.valueOf(o.get("messaggio"))); else StatoFonti.ok("ade");
                     invia(res, 200, Json.scrivi(o));
-                } catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: servizio AdE tassazione atti giudiziari non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
+                } catch (IOException e) { StatoFonti.errore("ade", e.getMessage()); LOG.log(Level.INFO, "Strumenti forensi: servizio AdE tassazione atti giudiziari non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
             } else if (p.equals("osm")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String q = String.valueOf(req.getParameter("q")).replaceAll("[\\p{Cntrl}]", " ").trim();
                 if (q.length() < 3 || q.length() > 300) { errore(res, 400, "Indirizzo non valido"); return; }
-                try { Map<String, Object> o = new LinkedHashMap<String, Object>(); o.put("stato", "ok"); o.put("risultati", Osm.indirizzi(q, Math.min(cfg().timeoutSecondi, 20))); invia(res, 200, Json.scrivi(o)); }
-                catch (IOException e) { invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
+                try { Map<String, Object> o = new LinkedHashMap<String, Object>(); o.put("stato", "ok"); o.put("risultati", Osm.indirizzi(q, Math.min(cfg().timeoutSecondi, 20))); StatoFonti.ok("osm"); invia(res, 200, Json.scrivi(o)); }
+                catch (IOException e) { StatoFonti.errore("osm", e.getMessage()); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
             } else if (p.equals("cap")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 String ind = String.valueOf(req.getParameter("indirizzo")).replaceAll("[\\p{Cntrl}]", " ").trim();
                 if (ind.length() < 3 || ind.length() > 300) { errore(res, 400, "Indirizzo non valido"); return; }
-                try { invia(res, 200, Json.scrivi(geocoding().cerca(ind))); }
-                catch (IOException e) { LOG.log(Level.INFO, "Strumenti forensi: Openapi Geocoding non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
+                try {
+                    Map<String, Object> o = geocoding().cerca(ind);
+                    Object st = o.get("stato");
+                    if ("ok".equals(st) || "non_trovato".equals(st)) StatoFonti.ok("openapi");
+                    else if ("errore".equals(st) || "non_autorizzato".equals(st)) StatoFonti.errore("openapi", "non_autorizzato".equals(st) ? "token non autorizzato" : String.valueOf(o.get("messaggio")));
+                    invia(res, 200, Json.scrivi(o));
+                }
+                catch (IOException e) { StatoFonti.errore("openapi", e.getMessage()); LOG.log(Level.INFO, "Strumenti forensi: Openapi Geocoding non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
             } else errore(res, 404, "Servizio inesistente");
         } catch (IllegalStateException e) {
             errore(res, 503, e.getMessage());
         } catch (IOException e) {
+            StatoFonti.errore("vies", e.getMessage());
             LOG.log(Level.INFO, "Strumenti forensi: VIES non raggiungibile", e);
             errore(res, 502, "Archivio VIES non raggiungibile: " + e.getMessage());
         } catch (Exception e) {

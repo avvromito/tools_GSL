@@ -25,6 +25,7 @@ public class Avvio implements ServletContextListener {
     public void contextInitialized(ServletContextEvent ev) {
         ServletContext ctx = ev.getServletContext();
         Configurazione cfg = new Configurazione(ctx);
+        StatoFonti.inizia(cfg.cartellaDati);
         try (InputStream iniziali = ctx.getResourceAsStream(cfg.datiIniziali)) {
             Archivio archivio = new Archivio(cfg.cartellaDati, iniziali);
             FontiUfficiali fonti = new FontiUfficiali(cfg.serieBce, cfg.flussoIstat, cfg.chiaveIstat, cfg.baseIstat, cfg.timeoutSecondi);

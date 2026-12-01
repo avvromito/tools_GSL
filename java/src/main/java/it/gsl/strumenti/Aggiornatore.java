@@ -21,8 +21,10 @@ public class Aggiornatore {
     public boolean automatica(String tabId) { return "bce".equals(tabId) || "foi".equals(tabId); }
 
     public Archivio.Esito aggiorna(String tabId) throws IOException {
-        if ("bce".equals(tabId)) return aggiornaBce();
-        if ("foi".equals(tabId)) return aggiornaFoi();
+        if ("bce".equals(tabId) || "foi".equals(tabId)) {
+            try { Archivio.Esito e = "bce".equals(tabId) ? aggiornaBce() : aggiornaFoi(); StatoFonti.ok(tabId); return e; }
+            catch (IOException | RuntimeException e) { StatoFonti.errore(tabId, e.getMessage()); throw e; }
+        }
         throw new IllegalArgumentException("La tabella «" + tabId + "» si aggiorna solo a mano");
     }
 

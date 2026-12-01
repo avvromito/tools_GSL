@@ -46,13 +46,14 @@ Proxy: `-Dhttps.proxyHost=… -Dhttps.proxyPort=…` nella JVM. I PC degli utent
 | CAP: Napoli, Via Domenico Fontana 22 · Partita IVA 00484960588 | 80128 · ENI S.p.A. |
 | Imposta di registro, «Conosco gli estremi»: Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile 5384/2022 | € 462,75 |
 | Codici → c.p.c. art. 91 | testo, versioni, tasto «Giurisprudenza» con il numero di massime |
+| Gestione → «Scaricamenti e aggiornamenti delle banche dati» | «Nessun errore»; altrimenti la banca dati in errore, con messaggio e data (sparisce al primo tentativo riuscito) |
 | Gestione → «Giurisprudenza collegata ai codici» | data e numeri dell'ultimo aggiornamento |
 
 ## 5. Servizi `/webapp/strumenti/api/…`
 
 | Area | Servizi |
 |---|---|
-| Tabelle | `GET tabelle`, `versione`, `registro`; `POST tabelle/{id}/righe`, `aggiorna/{id}` |
+| Tabelle | `GET tabelle`, `versione`, `registro`, `stato-fonti`; `POST tabelle/{id}/righe`, `aggiorna/{id}` |
 | Partita IVA, CAP | `GET vies`, `gleif`, `civico`, `cap`, `osm` |
 | Codici | `GET normattiva`, `indice`, `giurisprudenza`, `giurisprudenza-stato`; `POST aggiorna-indice`, `aggiorna-giurisprudenza`, `carica-rassegna` |
 | Imposta di registro | `GET tassazione` |

@@ -104,6 +104,7 @@ final class IndiceCodici {
             } catch (IOException e) { errori.add("salvataggio: " + e.getMessage()); }
         }
         Map<String, Object> esito = new LinkedHashMap<String, Object>();
+        if (errori.isEmpty()) StatoFonti.ok("indice"); else StatoFonti.errore("indice", String.join("; ", errori));
         esito.put("aggiornato", o.get("aggiornato")); esito.put("testi", codici.size()); esito.put("articoliNuovi", nuovi); esito.put("errori", errori);
         LOG.info("Strumenti forensi: indice dei codici aggiornato (" + codici.size() + " testi, " + nuovi + " articoli nuovi" + (errori.isEmpty() ? "" : ", errori: " + errori) + ")");
         return esito;

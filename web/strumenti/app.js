@@ -2281,6 +2281,10 @@ function vistaPannelli() {
     bar.append(b);
     const cg = document.createElement('section'); cg.className = 'card giur-gest'; cg.id = 'giur-gest'; $('vista').append(cg); statoGiur();
   }
+  if (S.modo === 'server') {
+    const cf = document.createElement('section'); cf.className = 'card fonti-gest'; cf.id = 'fonti-gest';
+    $('vista').querySelector('.barra-home').after(cf); statoFonti();
+  }
   S.esportaVista = docRiepilogo;
 }
 
@@ -2310,6 +2314,31 @@ async function statoGiur() {
     statoGiur();
   };
   if (s.inCorso) setTimeout(() => { if ($('giur-gest')) statoGiur(); }, 5000);
+}
+
+/* gestione: errori di scaricamento o aggiornamento delle banche dati esterne; un errore sparisce quando il tentativo successivo riesce */
+const dataOra = t => t ? `${fIso(String(t).slice(0, 10))} ${String(t).slice(11, 16)}` : '—';
+const RIPROVA = { bce: ['POST', 'aggiorna/bce'], foi: ['POST', 'aggiorna/foi'], indice: ['POST', 'aggiorna-indice'], cassazione: ['POST', 'aggiorna-giurisprudenza'], costituzionale: ['POST', 'aggiorna-giurisprudenza'] };
+async function statoFonti() {
+  const el = $('fonti-gest'); if (!el) return;
+  let r; try { r = await api('GET', 'stato-fonti'); } catch (err) { el.innerHTML = `<div class="card-b"><p class="errore">Stato delle banche dati non disponibile: ${esc(err.message)}</p></div>`; return; }
+  if (!$('fonti-gest')) return;
+  const E = r.fonti.filter(f => f.stato === 'errore');
+  el.classList.toggle('con-errori', E.length > 0);
+  el.innerHTML = `<div class="card-h"><h2>${svg('i-sync')}Scaricamenti e aggiornamenti delle banche dati</h2>${E.length ? `<span class="badge bg-d">${E.length} ${E.length === 1 ? 'errore' : 'errori'}</span>` : '<span class="badge bg-s">Nessun errore</span>'}</div>
+    <div class="card-b">${E.length ? `<ul class="fonti-err">${E.map(f => `<li><div class="fe-t"><b>${esc(f.nome)}</b>${S.gestore && RIPROVA[f.chiave] ? `<button type="button" class="btn b-light b-sm" data-riprova="${esc(f.chiave)}">Riprova ora</button>` : ''}</div>
+        <div class="fe-m">${esc(f.messaggio || '')}</div>
+        <div class="fe-d">In errore dal ${esc(dataOra(f.erroreDal))} · tentativi non riusciti: ${fmtI(f.tentativiFalliti || 1)} · ultimo tentativo ${esc(dataOra(f.ultimoTentativo))}${f.ultimoOk ? ` · ultimo scaricamento riuscito ${esc(dataOra(f.ultimoOk))}` : ''} · ${esc(f.uso)}</div></li>`).join('')}</ul>
+        <p class="hint">La segnalazione sparisce da sola quando il tentativo successivo va a buon fine.</p>`
+      : '<p class="fonti-ok">Tutte le banche dati hanno risposto all’ultimo tentativo.</p>'}
+      <details class="fonti-tutte"><summary>Tutte le banche dati (${r.fonti.length})</summary><table><thead><tr><th>Banca dati</th><th>Quando si usa</th><th>Ultimo tentativo</th><th>Esito</th></tr></thead><tbody>
+        ${r.fonti.map(f => `<tr><td>${esc(f.nome)}</td><td>${esc(f.uso)}</td><td>${esc(dataOra(f.ultimoTentativo))}</td><td>${f.stato === 'errore' ? '<span class="badge bg-d">Errore</span>' : f.stato === 'ok' ? '<span class="badge bg-s">Riuscito</span>' : '<span class="badge bg-g">Non ancora usata</span>'}</td></tr>`).join('')}</tbody></table></details></div>`;
+  el.querySelectorAll('[data-riprova]').forEach(b => b.onclick = async () => {
+    const [m, pth] = RIPROVA[b.dataset.riprova]; b.disabled = true; b.textContent = 'In corso…';
+    try { await api(m, pth, {}); toast(/giurisprudenza/.test(pth) ? 'Aggiornamento della giurisprudenza avviato: l’esito compare qui fra qualche minuto' : 'Aggiornamento riuscito'); }
+    catch (err) { toast('Aggiornamento non riuscito: ' + err.message, true); }
+    statoFonti(); if (/giurisprudenza/.test(pth)) setTimeout(() => { if ($('fonti-gest')) statoFonti(); }, 60000);
+  });
 }
 function vistaRiepilogo() {
   const ids = Object.keys(S.tab);

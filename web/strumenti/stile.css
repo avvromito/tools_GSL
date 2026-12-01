@@ -435,3 +435,17 @@ body.ov-aperta{overflow:hidden}
 .giur-gest .errore{margin:4px 0}
 mark.g-ev{background:#ffe58a;color:inherit;padding:0 1px;border-radius:2px}
 .azione-sx{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap}
+.fonti-gest{margin-bottom:16px}
+.fonti-gest.con-errori{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger) inset}
+.fonti-err{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:8px}
+.fonti-err li{border:1px solid #f3c6c1;background:#fdf1f0;border-radius:.35rem;padding:10px 12px}
+.fe-t{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--strong)}
+.fe-t .btn{margin-left:auto}
+.fe-m{color:#9b2c22;margin-top:4px;font-size:14px;word-break:break-word}
+.fe-d{color:var(--gray);font-size:12.5px;margin-top:4px}
+.fonti-ok{margin:0 0 8px;color:var(--success-dk);font-weight:700}
+.fonti-tutte summary{cursor:pointer;font-weight:700;color:var(--primary);font-size:14px}
+.fonti-tutte table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13.5px}
+.fonti-tutte th,.fonti-tutte td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.fonti-tutte th{font-size:12px;text-transform:uppercase;color:var(--primary)}
+@media (max-width:640px){.fonti-tutte table,.fonti-tutte tbody,.fonti-tutte tr,.fonti-tutte td{display:block;width:100%}.fonti-tutte thead{display:none}.fonti-tutte tr{border-bottom:1px solid var(--line);padding:6px 0}.fonti-tutte td{border:0;padding:2px 0}}

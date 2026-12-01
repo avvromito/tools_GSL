@@ -83,6 +83,12 @@ final class Giurisprudenza {
                 fase = "massime della Corte costituzionale";
                 CorteCostituzionale.scarica(costituzionale(), timeout, errori);
             }
+            if (scaricare) {
+                List<String> ec = new ArrayList<String>(), ek = new ArrayList<String>();
+                for (String e : errori) (e.startsWith("Corte costituzionale") ? ek : ec).add(e);
+                if (ec.isEmpty()) StatoFonti.ok("cassazione"); else StatoFonti.errore("cassazione", String.join("; ", ec));
+                if (ek.isEmpty()) StatoFonti.ok("costituzionale"); else StatoFonti.errore("costituzionale", String.join("; ", ek));
+            }
             fase = "indice degli articoli";
             esito.putAll(costruisci(errori));
             esito.put("rassegneNuove", nuove);

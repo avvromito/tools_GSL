@@ -153,6 +153,12 @@ Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio
 - toglie le tabelle non più usate e le righe di partenza non più previste;
 - conserva sempre i valori modificati, le righe aggiunte a mano e il registro.
 
+## Segnalazione degli errori delle banche dati
+
+In cima alla pagina di gestione il riquadro «Scaricamenti e aggiornamenti delle banche dati» elenca le banche dati esterne il cui ultimo tentativo è fallito, con messaggio, data del primo errore, numero di tentativi non riusciti e ultimo scaricamento riuscito.
+- Riguarda sia quelle aggiornate in automatico (BCE, FOI, indice dei codici, Rassegna della Cassazione, Corte costituzionale; per queste c'è «Riprova ora») sia quelle interrogate su richiesta degli utenti (Normattiva, VIES, LEI, ANNCSU, OpenStreetMap, Openapi, Agenzia delle Entrate).
+- La segnalazione sparisce da sola appena un tentativo successivo va a buon fine. Senza errori il riquadro mostra «Nessun errore» e, a richiesta, l'elenco completo con l'ultimo tentativo di ciascuna.
+
 ## Codici
 
 I testi non sono salvati nella pagina: si chiedono al momento al servizio ufficiale di Normattiva (portale open data, `api.normattiva.it`), che non richiede credenziali. Dentro GSL la richiesta parte dal server (`GET api/normattiva`); fuori da GSL dal browser. Per ogni articolo la pagina mostra il testo vigente e risale una versione alla volta fino al testo originario, usando le date di inizio vigenza.
@@ -236,6 +242,7 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 | `GET indice` / `POST aggiorna-indice` (solo gestore) | Indice degli articoli dei codici salvato dal server / aggiornamento immediato da Normattiva |
 | `GET giurisprudenza?k=&art=` | Numero di massime sull'articolo: `{pronto, tot: {cass, cost}}` |
 | `GET giurisprudenza?k=&art=&fonte=cass\|cost&cerca=&filtro=&da=&n=` | Massime sull'articolo, dalla più recente: `{tot, fonte, trovate, da, voci, filtri: [{v, n}]}` (`n` fino a 2000) |
+| `GET stato-fonti` | Esito dell'ultimo tentativo per ogni banca dati esterna: `{errori, fonti: [{chiave, nome, uso, stato: ok, errore o mai, messaggio, erroreDal, tentativiFalliti, ultimoTentativo, ultimoOk}]}`; un errore resta finché un tentativo successivo non riesce (file `stato-fonti.json` nella cartella dei dati) |
 | `GET giurisprudenza-stato` | Esito dell'ultimo aggiornamento e rassegne in archivio |
 | `POST aggiorna-giurisprudenza` (solo gestore) | Avvia subito l'aggiornamento della giurisprudenza (in background) |
 | `POST carica-rassegna` (solo gestore, `Content-Type: application/pdf`) | PDF di una Rassegna mensile caricato a mano: `{settore, mese, massime}` |
