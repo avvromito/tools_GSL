@@ -71,7 +71,7 @@ final class Remoto {
 
     /** GET (corpo null) o POST JSON; null se la risposta è 404. */
     private static String chiama(String url, String corpo, String accept, int timeoutSecondi) throws IOException {
-        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        HttpURLConnection h = Rete.prepara((HttpURLConnection) new URL(url).openConnection());
         h.setConnectTimeout(timeoutSecondi * 1000); h.setReadTimeout(timeoutSecondi * 1000);
         h.setRequestProperty("Accept", accept);
         h.setRequestProperty("User-Agent", "strumenti-forensi/1.0");

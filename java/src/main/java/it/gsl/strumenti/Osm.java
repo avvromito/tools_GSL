@@ -42,7 +42,7 @@ final class Osm {
             if (att > 0) try { Thread.sleep(att); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             ultima = System.currentTimeMillis();
         }
-        HttpURLConnection h = (HttpURLConnection) new URL(URL_SEARCH + "?" + q).openConnection();
+        HttpURLConnection h = Rete.prepara((HttpURLConnection) new URL(URL_SEARCH + "?" + q).openConnection());
         h.setConnectTimeout(timeoutSecondi * 1000); h.setReadTimeout(timeoutSecondi * 1000);
         h.setRequestProperty("Accept", "application/json");
         h.setRequestProperty("User-Agent", "strumenti-forensi/1.0 (gestionale studio legale)");

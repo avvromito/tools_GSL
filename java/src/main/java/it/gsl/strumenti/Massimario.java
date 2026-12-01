@@ -85,7 +85,7 @@ final class Massimario {
     static byte[] scarica(String url, int timeout, int massimo) throws IOException {
         Map<String, String> cookie = new LinkedHashMap<String, String>();
         for (int salti = 0; salti < 6; salti++) {
-            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            HttpURLConnection h = Rete.prepara((HttpURLConnection) new URL(url).openConnection());
             h.setInstanceFollowRedirects(false);
             h.setConnectTimeout(timeout * 1000); h.setReadTimeout(Math.max(timeout, 120) * 1000);
             h.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; strumenti-forensi/1.0)");

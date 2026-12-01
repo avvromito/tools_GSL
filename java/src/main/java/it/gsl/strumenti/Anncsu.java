@@ -90,7 +90,7 @@ final class Anncsu {
     }
 
     private static Map<String, Object> chiama(String query, int timeoutSecondi) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(URL_API + "?" + query).openConnection();
+        HttpURLConnection c = Rete.prepara((HttpURLConnection) new URL(URL_API + "?" + query).openConnection());
         c.setConnectTimeout(timeoutSecondi * 1000); c.setReadTimeout(timeoutSecondi * 1000);
         c.setRequestProperty("Accept", "application/json");
         c.setRequestProperty("User-Agent", "strumenti-forensi/1.0");

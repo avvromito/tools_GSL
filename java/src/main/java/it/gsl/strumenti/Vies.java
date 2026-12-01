@@ -18,7 +18,7 @@ final class Vies {
 
     static Map<String, Object> verifica(String paese, String numero, int timeoutSecondi) throws IOException {
         URL u = new URL("https://ec.europa.eu/taxation_customs/vies/rest-api/ms/" + paese + "/vat/" + numero);
-        HttpURLConnection c = (HttpURLConnection) u.openConnection();
+        HttpURLConnection c = Rete.prepara((HttpURLConnection) u.openConnection());
         c.setConnectTimeout(timeoutSecondi * 1000);
         c.setReadTimeout(timeoutSecondi * 1000);
         c.setRequestProperty("Accept", "application/json");

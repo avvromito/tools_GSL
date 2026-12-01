@@ -79,7 +79,7 @@ final class Geocoding {
         int n = prenota();
         if (n < 0) { o.put("stato", "esaurito"); o.put("usate", limite); return o; }
         o.put("usate", n);
-        HttpURLConnection c = (HttpURLConnection) new URL("https://geocoding.openapi.it/geocode").openConnection();
+        HttpURLConnection c = Rete.prepara((HttpURLConnection) new URL("https://geocoding.openapi.it/geocode").openConnection());
         c.setConnectTimeout(timeoutSecondi * 1000); c.setReadTimeout(timeoutSecondi * 1000);
         c.setRequestMethod("POST"); c.setDoOutput(true);
         c.setRequestProperty("Authorization", "Bearer " + tk);

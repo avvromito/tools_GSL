@@ -106,6 +106,8 @@ L'aggiornamento automatico richiede che il server possa uscire in HTTPS verso:
 
 Dentro GSL tutte le richieste a siti esterni partono dal server: i browser degli utenti devono raggiungere solo GSL. Fuori da GSL (anteprima, GitHub Pages) il browser contatta direttamente Normattiva, GLEIF e OpenStreetMap. L'elenco completo di installazione, parametri, rete e verifiche è in `ISTRUZIONI-TECNICO.md`.
 
+Le connessioni del servizio usano le radici di certificazione di Java più quelle di `java/src/main/resources/it/gsl/strumenti/radici-aggiuntive.pem` (HARICA 2021 per l'ISTAT, Sectigo 2021 per la BCE, dall'elenco di Mozilla): senza, i Java non recenti rifiutano quei siti con «PKIX path building failed». Valgono solo per gli strumenti, non per il resto di GSL.
+
 Se serve un proxy, si imposta nella JVM di Tomcat con `-Dhttps.proxyHost=… -Dhttps.proxyPort=…`. Senza rete la pagina funziona lo stesso: le tabelle automatiche si correggono a mano.
 
 ### Parametri (`context-param`, tutti facoltativi)

@@ -123,7 +123,7 @@ final class Tassazione {
 
         private String chiama(String url, String corpo) throws IOException {
             for (int salti = 0; salti < 5; salti++) {
-                HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+                HttpURLConnection h = Rete.prepara((HttpURLConnection) new URL(url).openConnection());
                 h.setInstanceFollowRedirects(false);
                 h.setConnectTimeout(timeout * 1000); h.setReadTimeout(timeout * 1000);
                 h.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; strumenti-forensi/1.0)");

@@ -36,6 +36,7 @@ Il server deve uscire in HTTPS (443) verso:
 `data-api.ecb.europa.eu`, `esploradati.istat.it`, `ec.europa.eu`, `api.gleif.org`, `anncsu.open.agenziaentrate.gov.it`, `nominatim.openstreetmap.org`, `geocoding.openapi.it`, `api.normattiva.it`, `www.normattiva.it`, `www.cortedicassazione.it`, `dati.cortecostituzionale.it`, `www.istat.it`, `situas-servizi.istat.it`, `www1.agenziaentrate.gov.it`.
 
 Proxy: `-Dhttps.proxyHost=… -Dhttps.proxyPort=…` nella JVM. I PC degli utenti devono raggiungere solo GSL.
+Certificati: il servizio aggiunge da sé le radici HARICA 2021 (ISTAT) e Sectigo 2021 (BCE), che i Java non recenti non hanno; non serve importarle in Java (nel log: `connessioni HTTPS con 4 radici di certificazione aggiuntive`). Se tra Tomcat e Internet c'è un proxy che ispeziona l'HTTPS, il suo certificato va invece importato nel `cacerts` del Java di Tomcat.
 
 ## 4. Verifiche
 

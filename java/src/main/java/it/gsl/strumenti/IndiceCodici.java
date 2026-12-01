@@ -144,7 +144,7 @@ final class IndiceCodici {
     private static String scarica(String url, int timeoutSecondi) throws IOException {
         Map<String, String> cookie = new LinkedHashMap<String, String>();
         for (int salti = 0; salti < 6; salti++) {
-            HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+            HttpURLConnection h = Rete.prepara((HttpURLConnection) new URL(url).openConnection());
             h.setInstanceFollowRedirects(false);
             h.setConnectTimeout(timeoutSecondi * 1000); h.setReadTimeout(Math.max(timeoutSecondi, 120) * 1000);
             h.setRequestProperty("User-Agent", "strumenti-forensi/1.0");

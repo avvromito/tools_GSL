@@ -78,7 +78,7 @@ public class FontiUfficiali {
     /* ---------------- rete e CSV ---------------- */
 
     private String scarica(String indirizzo, String accept) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(indirizzo).openConnection();
+        HttpURLConnection c = Rete.prepara((HttpURLConnection) new URL(indirizzo).openConnection());
         c.setConnectTimeout(timeoutMs);
         c.setReadTimeout(timeoutMs);
         c.setRequestProperty("Accept", accept);
