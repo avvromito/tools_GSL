@@ -1511,14 +1511,36 @@ async function giurApi(k, id, fonte, cerca, filtro, da, n) {
   return { pronto: true, tot, esempio: true, fonte, trovate: scelte.length, da: da || 0, voci: scelte.slice(da || 0, (da || 0) + (n || 30)), filtri: Object.keys(conta).sort().map(v => ({ v, n: conta[v] })) };
 }
 const giurNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'");
-const SEZ_NOMI = { U: 'sezioni unite', L: 'sezione lavoro', T: 'sezione tributaria', F: 'sezione feriale' };
-const sezNome = s => { const x = String(s).replace(/^Sez\.\s*/, ''); return SEZ_NOMI[x] || 'sezione ' + x; };
-const filtroCass = v => { const [set, sez] = v.split('|'); return (set === 'penale' ? 'Penale' : 'Civile') + ', ' + sezNome(sez); };
 const esitoCost = t => { const m = String(t).replace(/\s*\(Classif\.[^)]*\)\.?\s*$/, '').match(/(Manifesta inammissibilità|Inammissibilità|Manifesta infondatezza|Non fondatezza|Illegittimità costituzionale(?: parziale| consequenziale)?|Restituzione degli atti|Estinzione del processo|Cessazione della materia del contendere)[^-]*\.?\s*$/i); return m ? m[1] : ''; };
 const coloreEsito = e => /^Illegittimità/i.test(e) ? 'bg-d' : /infondatezza|Non fondatezza/i.test(e) ? 'bg-s' : 'bg-g';
 const estremiCass = x => `Cass. ${x.settore === 'penale' ? 'pen.' : 'civ.'}, ${x.sez === 'Sez. U' ? 'Sez. Un.' : x.sez}, ${String(x.tipo).toLowerCase()} n. ${x.num} del ${x.data}${x.dep ? ` (dep. ${x.dep})` : ''}`;
 const estremiCost = x => `Corte cost., ${x.tipo === 'S' ? 'sent.' : 'ord.'} n. ${x.num}/${x.anno}`;
 const anteprima = t => t.length > 230 ? t.slice(0, 230).replace(/\s+\S*$/, '') + '…' : t;
+/* parole della ricerca evidenziate nel testo (senza distinguere maiuscole e accenti, come la ricerca) */
+const paroleGiur = () => { const g = S.cod && S.cod.giur; return g && g.cerca ? giurNorm(g.cerca).split(/\s+/).filter(Boolean) : []; };
+function intervalli(t, parole) {
+  let n = '', mappa = [];
+  for (let i = 0; i < t.length; i++) { const c = giurNorm(t[i]); for (let j = 0; j < c.length; j++) { n += c[j]; mappa.push(i); } }
+  const r = [];
+  parole.forEach(p => { let i = n.indexOf(p); while (i >= 0) { r.push([mappa[i], mappa[i + p.length - 1] + 1]); i = n.indexOf(p, i + p.length); } });
+  r.sort((a, b) => a[0] - b[0]);
+  const u = []; r.forEach(x => { const l = u[u.length - 1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else u.push(x.slice()); });
+  return u;
+}
+function evid(t, parole) {
+  t = String(t == null ? '' : t); if (!parole.length) return esc(t);
+  let o = '', da = 0;
+  intervalli(t, parole).forEach(([a, b]) => { o += esc(t.slice(da, a)) + '<mark class="g-ev">' + esc(t.slice(a, b)) + '</mark>'; da = b; });
+  return o + esc(t.slice(da));
+}
+// anteprima della massima chiusa: con la ricerca parte vicino alla prima parola trovata
+function anteprimaEv(t, parole) {
+  const iv = parole.length ? intervalli(t, parole) : [];
+  if (!iv.length || iv[0][0] < 160) return evid(anteprima(t), parole);
+  let a = t.lastIndexOf(' ', iv[0][0] - 60); a = a < 0 ? 0 : a + 1;
+  const pezzo = t.slice(a), corto = pezzo.length > 230 ? pezzo.slice(0, 230).replace(/\s+\S*$/, '') + '…' : pezzo;
+  return '…' + evid(corto, parole);
+}
 // riferimento collegato all'articolo: evidenziato se è l'articolo aperto, altrimenti cliccabile
 function chipRif(r, k, id) {
   const qui = r.k === k && r.id === id;
@@ -1526,25 +1548,25 @@ function chipRif(r, k, id) {
   return `<span class="g-rif${qui ? ' qui' : ''}">${r.k && CODICE(r.k) && !qui ? `<a href="#c-${r.k}-${esc(r.id)}">${tx}</a>` : tx}</span>`;
 }
 function massimaCass(x, k, id) {
-  const v = x.voci || [];
+  const v = x.voci || [], P = paroleGiur();
   return `<li><details class="g-m"><summary>
     <span class="g-estremi"><b>${esc(estremiCass(x))}</b><span class="g-rv">Rv. ${esc(x.rv)}</span></span>
-    ${v[0] ? `<span class="g-classe">${esc(v[0].classe)}</span>` : ''}
-    <span class="g-ant">${esc(anteprima(x.testo))}</span><span class="g-apri">Leggi la massima</span></summary>
-    <div class="g-dett"><p class="g-testo">${esc(x.testo)}</p>
-    <dl>${x.esito ? `<dt>Esito</dt><dd>${esc(x.esito)}</dd>` : ''}
-    ${v.length ? `<dt>Voci</dt><dd>${v.map(y => `<span class="g-voce"><b>${esc(y.classe)}</b>${/^in genere\.?$/i.test(y.sommario) ? '' : ' ' + esc(y.sommario)}</span>`).join('')}</dd>` : ''}
+    ${v[0] ? `<span class="g-classe">${evid(v[0].classe, P)}</span>` : ''}
+    <span class="g-ant">${anteprimaEv(x.testo, P)}</span><span class="g-apri">Leggi la massima</span></summary>
+    <div class="g-dett"><p class="g-testo">${evid(x.testo, P)}</p>
+    <dl>${x.esito ? `<dt>Esito</dt><dd>${evid(x.esito, P)}</dd>` : ''}
+    ${v.length ? `<dt>Voci</dt><dd>${v.map(y => `<span class="g-voce"><b>${evid(y.classe, P)}</b>${/^in genere\.?$/i.test(y.sommario) ? '' : ' ' + evid(y.sommario, P)}</span>`).join('')}</dd>` : ''}
     ${(x.rif || []).length ? `<dt>Riferimenti normativi</dt><dd class="g-rifs">${x.rif.map(r => chipRif(r, k, id)).join('')}</dd>` : ''}
     ${(x.prec || []).length ? `<dt>Massime precedenti</dt><dd>${x.prec.map(p => `<span class="g-prec"><i>${esc(p[0])}:</i> ${esc(p[1])}</span>`).join('')}</dd>` : ''}
     <dt>Fonte</dt><dd>${esc(x.fonte || 'Rassegna mensile del Massimario')}</dd></dl></div></details></li>`;
 }
 function massimaCost(x, k, id) {
-  const e = esitoCost(x.titolo), tit = String(x.titolo).replace(/\s*\(Classif\.[^)]*\)\.?\s*$/, '');
+  const P = paroleGiur(), e = esitoCost(x.titolo), tit = String(x.titolo).replace(/\s*\(Classif\.[^)]*\)\.?\s*$/, '');
   return `<li><details class="g-m"><summary>
     <span class="g-estremi"><b>${esc(estremiCost(x))}</b><span class="g-rv">dep. ${esc(x.dep)} · mass. ${esc(x.mass)}</span>
     ${e ? `<span class="badge ${coloreEsito(e)}">${esc(e)}</span>` : ''}<span class="badge g-ruolo">${x.ruolo === 'norma' ? 'Norma impugnata' : 'Parametro'}</span></span>
-    <span class="g-ant">${esc(anteprima(x.testo))}</span><span class="g-apri">Leggi la massima</span></summary>
-    <div class="g-dett"><p class="g-classe2">${esc(tit)}</p><p class="g-testo">${esc(x.testo)}</p>
+    <span class="g-ant">${anteprimaEv(x.testo, P)}</span><span class="g-apri">Leggi la massima</span></summary>
+    <div class="g-dett"><p class="g-classe2">${evid(tit, P)}</p><p class="g-testo">${evid(x.testo, P)}</p>
     <dl><dt>Giudizio</dt><dd>${esc(String(x.giudizio || '').toLowerCase().replace(/^./, s => s.toUpperCase()))}${x.dec ? `, deciso il ${esc(x.dec)}` : ''}</dd>
     ${(x.norme || []).length ? `<dt>Norme impugnate</dt><dd class="g-rifs">${x.norme.map(r => chipRif(r, k, id)).join('')}</dd>` : ''}
     ${(x.parametri || []).length ? `<dt>Parametri</dt><dd class="g-rifs">${x.parametri.map(r => chipRif(r, k, id)).join('')}</dd>` : ''}</dl>
@@ -1585,7 +1607,7 @@ async function caricaGiur(altre) {
   const tok = ++g.tok;
   if (!altre) { g.voci = []; disegnaGiur(true); }
   try {
-    const r = await giurApi(st.k, st.art.id, g.scheda, g.cerca, g.filtro, altre ? g.voci.length : 0, 30);
+    const r = await giurApi(st.k, st.art.id, g.scheda, g.cerca, '', altre ? g.voci.length : 0, 30);
     if (tok !== g.tok || S.cod !== st || st.giur !== g) return;
     g.voci = altre ? g.voci.concat(r.voci) : r.voci; g.trovate = r.trovate; g.filtri = r.filtri || []; g.tot = r.tot; g.esempio = r.esempio; g.errore = '';
   } catch (err) { if (tok === g.tok) g.errore = err.message; }
@@ -1599,7 +1621,7 @@ function disegnaGiur(caricando) {
       <button type="button" role="tab" data-g-scheda="cass" aria-selected="${cass}"${t.cass ? '' : ' disabled'}>Corte di cassazione <span class="badge ${t.cass ? 'bg-i' : 'bg-g'}">${fmtI(t.cass)}</span></button>
       <button type="button" role="tab" data-g-scheda="cost" aria-selected="${!cass}"${t.cost ? '' : ' disabled'}>Corte costituzionale <span class="badge ${t.cost ? 'bg-i' : 'bg-g'}">${fmtI(t.cost)}</span></button></div>
     <div class="g-filtri"><input type="search" id="g-cerca" placeholder="Cerca nelle massime (una o più parole)" value="${esc(g.cerca)}" autocomplete="off" aria-label="Cerca nelle massime">
-      <select id="g-filtro" aria-label="${cass ? 'Sezione' : 'Ruolo dell’articolo'}"><option value="">${cass ? 'Tutte le sezioni' : 'Norma impugnata o parametro'}</option>${(g.filtri || []).map(f => `<option value="${esc(f.v)}"${f.v === g.filtro ? ' selected' : ''}>${esc(cass ? filtroCass(f.v) : f.v === 'norma' ? 'Norma impugnata' : 'Parametro')} (${fmtI(f.n)})</option>`).join('')}</select></div>
+      </div>
     ${g.esempio ? '<p class="hint">Anteprima: qui ci sono le massime del solo art. 91 c.p.c. Dentro GSL il server collega le massime a tutti gli articoli.</p>' : ''}
     ${g.errore ? `<p class="errore">Giurisprudenza non disponibile: ${esc(g.errore)}</p>` : caricando ? '<p class="hint">Caricamento delle massime…</p>'
       : `<p class="g-conto">${g.trovate === (cass ? t.cass : t.cost) ? `${fmtI(g.trovate)} massime` : `${fmtI(g.trovate)} massime trovate su ${fmtI(cass ? t.cass : t.cost)}`}, dalla più recente</p>
@@ -1609,16 +1631,15 @@ function disegnaGiur(caricando) {
   const ce = $('g-cerca'); let attesa;
   ce.oninput = () => { clearTimeout(attesa); attesa = setTimeout(() => { g.cerca = ce.value.trim(); caricaGiur(false); }, 350); };
   if (focus !== null) { ce.focus(); ce.setSelectionRange(focus, focus); }
-  $('g-filtro').onchange = e => { g.filtro = e.target.value; caricaGiur(false); };
-  el.querySelectorAll('[data-g-scheda]').forEach(b => b.onclick = () => { if (b.dataset.gScheda === g.scheda) return; g.scheda = b.dataset.gScheda; g.filtro = ''; g.filtri = []; caricaGiur(false); });
+  el.querySelectorAll('[data-g-scheda]').forEach(b => b.onclick = () => { if (b.dataset.gScheda === g.scheda) return; g.scheda = b.dataset.gScheda; caricaGiur(false); });
   if ($('g-altre')) $('g-altre').onclick = () => { $('g-altre').disabled = true; caricaGiur(true); };
 }
 /** Esportazione: tutte le massime della scheda aperta, con ricerca e filtro. */
 async function docGiur() {
   const st = S.cod, g = st && st.giur; if (!g) return null;
-  const r = await giurApi(st.k, st.art.id, g.scheda, g.cerca, g.filtro, 0, 2000), cass = g.scheda === 'cass', c = CODICE(st.k);
+  const r = await giurApi(st.k, st.art.id, g.scheda, g.cerca, '', 0, 2000), cass = g.scheda === 'cass', c = CODICE(st.k);
   const righe = r.voci.map(x => cass ? [estremiCass(x), x.rv, x.testo, (x.rif || []).map(y => y.t).join('; ')] : [estremiCost(x), x.dep, x.testo, x.ruolo === 'norma' ? 'Norma impugnata' : 'Parametro']);
-  const info = []; if (g.cerca) info.push(['Ricerca', g.cerca]); if (g.filtro) info.push([cass ? 'Sezione' : 'Ruolo dell’articolo', cass ? filtroCass(g.filtro) : g.filtro === 'norma' ? 'Norma impugnata' : 'Parametro']);
+  const info = []; if (g.cerca) info.push(['Ricerca', g.cerca]);
   return { titolo: `Giurisprudenza sull’art. ${st.art.label} ${c.sigla}`, sottotitolo: cass ? 'Massime della Corte di cassazione' : 'Massime della Corte costituzionale', info,
     sezioni: [{ titolo: `Massime (${righe.length})`, col: cass ? [{ l: 'Provvedimento' }, { l: 'Rv.' }, { l: 'Massima' }, { l: 'Riferimenti normativi' }] : [{ l: 'Pronuncia' }, { l: 'Deposito' }, { l: 'Massima' }, { l: 'Ruolo dell’articolo' }], righe }],
     note: [FONTE_GIUR[g.scheda]] };
