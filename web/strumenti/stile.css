@@ -434,3 +434,4 @@ body.ov-aperta{overflow:hidden}
 .giur-gest ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}
 .giur-gest .errore{margin:4px 0}
 mark.g-ev{background:#ffe58a;color:inherit;padding:0 1px;border-radius:2px}
+.azione-sx{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap}

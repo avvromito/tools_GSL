@@ -735,7 +735,7 @@ const TOOLS = [
         }
       }
       note.push({ t: 'Il controllo formale verifica la cifra di controllo, non che la partita IVA sia attiva. L’Agenzia delle Entrate offre la verifica ufficiale sul proprio sito.' });
-      return { k: 'Esito', v: esito, sub: paese + ' ' + n, kv, note, extra: viesBox(paese, n, vr) };
+      return { k: 'Esito', v: esito, sub: paese + ' ' + n, kv, note, azione: viesBox(paese, n, vr) };
     } },
   { id: 'iban', cat: 'verifiche', titolo: 'Verifica IBAN', norma: 'ISO 13616', tabelle: [],
     campi: [{ id: 'iban', l: 'IBAN', tipo: 'testo', val: 'IT60 X054 2811 1010 0000 0123 456', larga: 1 }],
@@ -807,13 +807,13 @@ const TOOLS = [
           note: (uno ? [{ t: 'Il comune ha un solo CAP: non serve l’indirizzo.', ok: 1 }] : [{ t: 'Il comune ha più CAP, di solito per le frazioni: verifica quello della località.' }]).concat([fW]) };
       }
       const via = String(v.via || '').trim(), key = (via + '|' + com).toLowerCase(), R = S.capRis[key];
-      const btn = `<div style="margin-top:10px"><button class="btn b-info b-sm" type="button" data-cap="${esc(key)}">${svg('i-sync')}${R ? 'Cerca di nuovo' : 'Cerca il CAP'}</button></div>`;
+      const btn = `<button class="btn b-doc" type="button" data-cap="${esc(key)}">${svg('i-sync')}${R ? 'Cerca di nuovo' : 'Cerca il CAP'}</button>`;
       const kvz = kv0.concat(i.dati ? [['CAP della città', i.dati.c.length > 3 ? i.dati.c[0] + ' … ' + i.dati.c[i.dati.c.length - 1] : i.dati.c.join(' · ')]] : []);
       if (!via) return { k: 'CAP', v: '—', sub: etichettaLuogo(i.luogo), kv: kvz, note: [{ t: i.zona ? 'In questo comune il CAP cambia secondo la zona: indica via e numero civico.' : 'CAP del comune non disponibile: indica via e numero civico.' }, fW] };
-      if (!R) return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [{ t: 'Premi «Cerca il CAP»: la ricerca parte solo su richiesta.', ok: 1 }, fO], extra: btn };
-      if (R.stato === 'carico') return { k: 'CAP', v: 'Ricerca in corso…', sub: via + ', ' + com, kv: kvz, note: [fO] };
-      if (R.stato === 'errore') return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Ricerca non riuscita: ' + R.msg }, fO].filter(Boolean), extra: btn };
-      if (!R.ris.length) return { k: 'CAP', v: 'Non trovato', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Indirizzo non trovato: controlla la via o prova senza numero civico.' }, fO].filter(Boolean), extra: btn };
+      if (!R) return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [{ t: 'Premi «Cerca il CAP»: la ricerca parte solo su richiesta.', ok: 1 }, fO], azione: btn };
+      if (R.stato === 'carico') return { k: 'CAP', v: 'Ricerca in corso…', sub: via + ', ' + com, kv: kvz, note: [fO], azione: `<button class="btn b-doc" type="button" disabled>${svg('i-sync')}Ricerca in corso…</button>` };
+      if (R.stato === 'errore') return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Ricerca non riuscita: ' + R.msg }, fO].filter(Boolean), azione: btn };
+      if (!R.ris.length) return { k: 'CAP', v: 'Non trovato', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Indirizzo non trovato: controlla la via o prova senza numero civico.' }, fO].filter(Boolean), azione: btn };
       const nomeCom = normNome(i.luogo.nome), nel = R.ris.filter(r => normNome(r.comune) === nomeCom), lista = nel.length ? nel : R.ris;
       const fR = R.fonte === 'openapi' ? { t: `CAP per indirizzo: Openapi Geocoding (dati HERE, Google Maps o OpenStreetMap). Ricerche gratuite usate questo mese: ${R.usate} di ${R.limite}.` }
         : R.fonte === 'anncsu' ? { t: 'CAP ricavato dalla posizione del numero civico nell’Archivio nazionale dei numeri civici (ANNCSU, Agenzia delle Entrate e Istat, licenza CC BY 4.0) e dal tratto di strada corrispondente su OpenStreetMap (© OpenStreetMap contributors, licenza ODbL).' } : fO;
@@ -826,7 +826,7 @@ const TOOLS = [
       else if (incerto) note.unshift({ t: `Questa via ha tratti con CAP diversi (${caps.join(', ')}) e ${R.fonte === 'openapi' ? 'il servizio' : 'OpenStreetMap'} non ha i numeri civici: il CAP esatto dipende dal civico. Verificalo sul sito di Poste Italiane${R.fonte === 'openapi' || S.modo === 'server' ? '' : ' oppure dentro GSL, dove la ricerca usa Openapi'}.` });
       else if (!p.civico) note.unshift({ t: 'Numero civico non trovato: il CAP è quello della via. Una via lunga può avere più CAP.' });
       else if (caps.length > 1) note.unshift({ t: 'Ci sono più risultati con CAP diversi: controlla l’indirizzo nel dettaglio.' });
-      return { k: incerto ? 'CAP possibili' : 'CAP', v: incerto ? caps.join(' o ') : (conCivico[0] || p).cap || 'non indicato', sub: p.indirizzo, kv: kvz.concat([['Via', [p.via, p.civico].filter(Boolean).join(' ') || '—'], ['Zona', p.zona || '—']]), note, extra: btn,
+      return { k: incerto ? 'CAP possibili' : 'CAP', v: incerto ? caps.join(' o ') : (conCivico[0] || p).cap || 'non indicato', sub: p.indirizzo, kv: kvz.concat([['Via', [p.via, p.civico].filter(Boolean).join(' ') || '—'], ['Zona', p.zona || '—']]), note, azione: btn,
         dett: lista.length > 1 ? { titolo: nel.length ? 'Tratti della via trovati nel comune' : 'Risultati trovati', col: [{ l: 'CAP' }, { l: 'Indirizzo' }], righe: lista.map(r => [r.cap || '—', r.indirizzo]) } : null };
     } },
   { id: 'registro', cat: 'verifiche', titolo: 'Imposta di registro', norma: 'D.P.R. 131/1986 · D.Lgs. 123/2025', tabelle: ['imposta_registro', 'tasso_legale'],
@@ -1090,7 +1090,7 @@ function controlloPIVA(n) {
 const PAESI_IVA = [['IT', 'Italia'], ['AT', 'Austria'], ['BE', 'Belgio'], ['BG', 'Bulgaria'], ['CY', 'Cipro'], ['HR', 'Croazia'], ['DK', 'Danimarca'], ['EE', 'Estonia'], ['FI', 'Finlandia'], ['FR', 'Francia'], ['DE', 'Germania'], ['EL', 'Grecia'], ['IE', 'Irlanda'], ['XI', 'Irlanda del Nord'], ['LV', 'Lettonia'], ['LT', 'Lituania'], ['LU', 'Lussemburgo'], ['MT', 'Malta'], ['NL', 'Paesi Bassi'], ['PL', 'Polonia'], ['PT', 'Portogallo'], ['CZ', 'Repubblica Ceca'], ['RO', 'Romania'], ['SK', 'Slovacchia'], ['SI', 'Slovenia'], ['ES', 'Spagna'], ['SE', 'Svezia'], ['HU', 'Ungheria']];
 function viesBox(paese, n, vr) {
   if (S.modo !== 'server') return '';
-  return `<div style="margin-top:10px"><button class="btn b-info b-sm" type="button" data-vies="${esc(paese)}|${esc(n)}">${svg('i-sync')}${vr ? 'Verifica di nuovo nel VIES' : 'Verifica nell’archivio VIES'}</button></div>`;
+  return `<button class="btn b-doc" type="button" data-vies="${esc(paese)}|${esc(n)}">${svg('i-sync')}${vr ? 'Verifica di nuovo nel VIES' : 'Verifica nell’archivio VIES'}</button>`;
 }
 async function verificaVies(e) {
   const b = e.target.closest('[data-vies]'); if (!b || b.disabled || (e.type === 'pointerdown' && e.button !== 0)) return;
@@ -1303,17 +1303,17 @@ function verificaTassazione(v) {
   const num = String(v.a_num || '').trim();
   if (!/^\d{1,9}$/.test(num)) return { errore: 'Inserisci il numero del provvedimento (solo cifre).' };
   const key = [cod, v.a_ente, v.a_anno, v.a_nat, num].join('|'), R = S.ade.ris[key];
-  const btn = `<div style="margin-top:10px"><button class="btn b-info b-sm" type="button" data-ade="${esc(key)}">${svg('i-sync')}${R && R.stato !== 'carico' ? 'Verifica di nuovo' : 'Verifica sull’Agenzia delle Entrate'}</button></div>`;
+  const btn = `<button class="btn b-doc" type="button" data-ade="${esc(key)}">${svg('i-sync')}${R && R.stato !== 'carico' ? 'Verifica di nuovo' : 'Verifica sull’Agenzia delle Entrate'}</button>`;
   const E = S.ade.estremi[cod], nome = (L, c) => ((L || []).find(x => x[0] === c) || [c, c])[1];
   const sub = `${nome(E.nature, v.a_nat).replace(/^[A-Z]{2} - /, '')} n. ${num}/${v.a_anno} · ${nome(E.enti, v.a_ente).replace(/^\d{3} - /, '')}`;
-  if (!R) return { k: 'Importo liquidato', v: '—', sub, kv: [], note: [{ t: 'Premi «Verifica sull’Agenzia delle Entrate»: la ricerca parte solo su richiesta.', ok: 1 }, fonte], extra: btn };
-  if (R.stato === 'carico') return { k: 'Importo liquidato', v: 'Ricerca in corso…', sub, kv: [], note: [fonte] };
+  if (!R) return { k: 'Importo liquidato', v: '—', sub, kv: [], note: [{ t: 'Premi «Verifica sull’Agenzia delle Entrate»: la ricerca parte solo su richiesta.', ok: 1 }, fonte], azione: btn };
+  if (R.stato === 'carico') return { k: 'Importo liquidato', v: 'Ricerca in corso…', sub, kv: [], note: [fonte], azione: `<button class="btn b-doc" type="button" disabled>${svg('i-sync')}Ricerca in corso…</button>` };
   if (R.stato !== 'ok') return { k: 'Importo liquidato', v: R.stato === 'non_trovato' ? 'Non trovato' : '—', sub, kv: [],
-    note: [{ t: R.stato === 'non_trovato' ? 'Provvedimento non trovato: controlla gli estremi. Può anche darsi che l’atto non sia ancora arrivato all’ufficio o non sia stato ancora tassato.' : 'Verifica non riuscita: ' + (R.messaggio || 'servizio non disponibile') }, fonte], extra: btn };
+    note: [{ t: R.stato === 'non_trovato' ? 'Provvedimento non trovato: controlla gli estremi. Può anche darsi che l’atto non sia ancora arrivato all’ufficio o non sia stato ancora tassato.' : 'Verifica non riuscita: ' + (R.messaggio || 'servizio non disponibile') }, fonte], azione: btn };
   const D = R.dati || {}, kv = Object.entries(D).map(([k, x]) => [k, x]);
   (R.tributi || []).forEach(t => kv.push([`Tributo ${t.codice}`, `${t.descrizione.toLowerCase().replace(/^./, c => c.toUpperCase())}: € ${t.euro}`]));
   return { k: 'Totale liquidato', v: R.totale ? '€ ' + R.totale : '—', sub, kv,
-    note: [{ t: `Verificato il ${R.quando}.`, ok: 1 }, fonte], extra: btn,
+    note: [{ t: `Verificato il ${R.quando}.`, ok: 1 }, fonte], azione: btn,
     dett: (R.tributi || []).length ? { titolo: 'Dettaglio dei tributi', col: [{ l: 'Codice tributo' }, { l: 'Descrizione' }, { l: 'Euro', n: 1 }], righe: R.tributi.map(t => [t.codice, t.descrizione, t.euro]).concat([['', 'Totale', R.totale]]) } : null };
 }
 async function cercaTassazione(e) {
@@ -2052,7 +2052,7 @@ function vistaTool(t) {
   <div class="grid2">
     <section class="card" id="card-dati"><div class="card-h"><h2>${svg('i-calc')}Dati</h2><span class="badge bg-i">${esc(t.norma)}</span>
       <span class="r"><button class="btn b-info b-sm" type="button" id="apri-rif">${svg('i-db')}Riferimenti</button>${chev()}</span><span class="refline" id="refline"></span></div>
-      <div class="card-b"><div class="fields" id="campi"></div></div></section>
+      <div class="card-b"><div class="fields" id="campi"></div><div class="azione-sx" id="azione-sx" hidden></div></div></section>
     <div class="colonna-dx">
       <section class="card" id="card-ris"><div class="card-h"><h2>${svg('i-res')}Risultato</h2><span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div>
         <div class="card-b" id="risultato" aria-live="polite"></div></section>
@@ -2112,6 +2112,8 @@ function calcolaTool(t, v) {
   const refs = t.tabelle.map(id => { const u = ultimoAgg(id), st = statoTab(id); return `${esc(T(id).titolo)}: agg. ${u ? fIso(u.data) : '—'}${st.warn ? ` <span class="badge bg-w">${esc(st.testo)}</span>` : ''}`; });
   if (t.tabelle.length) $('refline').innerHTML = 'Riferimenti: ' + refs.join(' · ');
   let R; try { R = t.calcola(v); } catch (err) { R = { errore: 'Calcolo non riuscito: ' + err.message }; }
+  // tasto di avvio della ricerca (CAP, VIES, Agenzia delle Entrate): sotto i dati, a sinistra
+  const az = $('azione-sx'); if (az) { az.innerHTML = R.azione || ''; az.hidden = !R.azione; }
   if (R.errore) { $('risultato').innerHTML = `<p class="errore">${esc(R.errore)}</p>`; $('dettaglio').innerHTML = ''; $('dett-n').textContent = ''; S.ultimo = null; return; }
   $('risultato').innerHTML = `<div class="big-k">${esc(R.k)}</div><div class="big">${esc(R.v)}</div>${R.sub ? `<div class="hint" style="color:var(--gray);margin-top:4px">${esc(R.sub)}</div>` : ''}
     <div class="kv${R.kvSx ? ' kv-sx' : ''}">${(R.kv || []).map(([k, x]) => `<div><span>${esc(k)}</span><b>${esc(x)}</b></div>`).join('')}</div>
