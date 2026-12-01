@@ -46,8 +46,8 @@ public class Avvio implements ServletContextListener {
                 Runnable rifai = () -> { try { IndiceCodici.aggiorna(indice, to); } catch (Exception e) { LOG.log(Level.WARNING, "Strumenti forensi: indice dei codici non aggiornato", e); } };
                 pianificatore.scheduleAtFixedRate(rifai, IndiceCodici.daAggiornare(indice) ? 15 : minutiFinoAlle(cfg.oraAggiornamento) + 60, 7 * 24 * 60, TimeUnit.MINUTES);
                 // giurisprudenza (Rassegna mensile della Cassazione e massime della Corte costituzionale): ogni settimana,
-                // in un thread a parte perché la prima volta scarica molti file
-                if (giur != null) pianificatore.scheduleAtFixedRate(() -> giur.avvia(true), giur.daAggiornare() ? 30 : minutiFinoAlle(cfg.oraAggiornamento) + 120, 7 * 24 * 60, TimeUnit.MINUTES);
+                // in un thread a parte perché la prima volta scarica molti file; se manca, parte 2 minuti dopo l'avvio
+                if (giur != null) pianificatore.scheduleAtFixedRate(() -> giur.avvia(true), giur.daAggiornare() ? 2 : minutiFinoAlle(cfg.oraAggiornamento) + 120, 7 * 24 * 60, TimeUnit.MINUTES);
             }
         } catch (Exception e) {
             LOG.log(Level.SEVERE, "Strumenti forensi: avvio non riuscito: " + e.getMessage(), e);

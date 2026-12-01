@@ -1493,7 +1493,9 @@ function diffParole(a, b) {
    Cassazione e dai dati aperti della Corte costituzionale. Fuori da GSL (anteprima) c'è solo l'esempio dell'art. 91 c.p.c. */
 let giurEsempio = null;
 function giurEsempioCarica() {
-  if (!giurEsempio) giurEsempio = fetch(document.body.dataset.giurEsempio || 'giurisprudenza-esempio.json', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+  // copia .js di riserva: aprendo la pagina direttamente dal disco il browser non legge i file .json
+  const daScript = () => new Promise(ok => { if (window.GIUR_ESEMPIO) return ok(window.GIUR_ESEMPIO); const x = document.createElement('script'); x.src = 'giurisprudenza-esempio.js'; x.onload = () => ok(window.GIUR_ESEMPIO || {}); x.onerror = () => ok({}); document.head.append(x); });
+  if (!giurEsempio) giurEsempio = fetch(document.body.dataset.giurEsempio || 'giurisprudenza-esempio.json', { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error(); return r.json(); }).catch(daScript);
   return giurEsempio;
 }
 /** Stessa risposta del server: totali e, con «fonte», una pagina di massime filtrate. */
@@ -2277,7 +2279,7 @@ async function statoGiur() {
   el.innerHTML = `<div class="card-h"><h2>${svg('ic-codice')}Giurisprudenza collegata ai codici</h2>${s.inCorso ? `<span class="badge bg-w">Aggiornamento in corso${s.fase ? ': ' + esc(s.fase) : ''}</span>` : ''}</div>
     <div class="card-b"><p>Il server scarica ogni settimana la Rassegna mensile della Corte di cassazione (civile e penale) e le massime della Corte costituzionale, e le collega agli articoli dei codici.</p>
     ${u ? `<p><b>Ultimo aggiornamento:</b> ${esc(fIso(String(u.data).slice(0, 10)))} ${esc(String(u.data).slice(11, 16))} · ${fmtI(u.massimeCassazione || 0)} massime della Cassazione (${fmtI(u.rassegne || 0)} rassegne) · ${fmtI(u.massimeCorteCostituzionale || 0)} massime della Corte costituzionale · ${fmtI(u.articoli || 0)} articoli collegati</p>
-      ${(u.errori || []).map(e => `<p class="errore">${esc(e)}</p>`).join('')}` : '<p class="hint">Non è ancora stato fatto nessun aggiornamento: il primo parte da solo mezz’ora dopo l’avvio del server.</p>'}
+      ${(u.errori || []).map(e => `<p class="errore">${esc(e)}</p>`).join('')}` : '<p class="hint">Non è ancora stato fatto nessun aggiornamento: il primo parte da solo 2 minuti dopo l’avvio del server.</p>'}
     <div class="g-gest-az"><button type="button" class="btn b-doc b-sm" id="giur-agg"${s.inCorso ? ' disabled' : ''}>Aggiorna ora</button>
       <label class="btn b-light b-sm" title="Se il sito della Cassazione non è raggiungibile: PDF della Rassegna mensile scaricato a mano">Carica il PDF di una rassegna<input type="file" accept="application/pdf,.pdf" id="giur-pdf" hidden></label></div>
     ${R.length ? `<details><summary>Rassegne della Cassazione in archivio (${R.length})</summary><ul>${R.map(r => `<li>${esc(r.titolo)} · ${fmtI(r.massime)} massime${r.caricata ? ' · caricata a mano' : ''}</li>`).join('')}</ul></details>` : ''}</div>`;

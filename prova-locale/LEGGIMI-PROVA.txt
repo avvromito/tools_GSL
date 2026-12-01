@@ -44,7 +44,7 @@ Per fermare la prova: chiudere la finestra nera.
 - Pagina di gestione (utente prova):  http://localhost:8080/strumenti/gestione.html
     modificare una tabella e controllare il registro delle modifiche
 - Esportazioni PDF, DOCX e XLSX dal riquadro Risultato
-- Giurisprudenza: mezz'ora dopo l'avvio il server scarica le rassegne della Cassazione e le massime
+- Giurisprudenza: 2 minuti dopo l'avvio il server scarica le rassegne della Cassazione e le massime
   della Corte costituzionale (qualche minuto). Per farlo subito: pagina di gestione, riquadro
   "Giurisprudenza collegata ai codici", "Aggiorna ora". Poi Codici -> Codice di procedura civile, art. 91:
   tasto "Giurisprudenza" nell'intestazione dell'articolo.

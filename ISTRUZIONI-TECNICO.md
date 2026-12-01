@@ -41,7 +41,7 @@ Proxy: `-Dhttps.proxyHost=… -Dhttps.proxyPort=…` nella JVM. I PC degli utent
 
 | Prova | Atteso |
 |---|---|
-| Log di Tomcat | all'avvio `archivio in …`; entro 30 minuti `indice dei codici aggiornato (22 testi, …)` e `giurisprudenza aggiornata {…, errori=[]}` |
+| Log di Tomcat | all'avvio `archivio in …`; entro 5 minuti `giurisprudenza aggiornata {…, errori=[]}`, entro 20 `indice dei codici aggiornato (22 testi, …)` |
 | `/webapp/strumenti/api/tabelle` e pagina | JSON che inizia con `{"utente":"<nome>"`; in alto a destra «Dati del server» |
 | CAP: Napoli, Via Domenico Fontana 22 · Partita IVA 00484960588 | 80128 · ENI S.p.A. |
 | Imposta di registro, «Conosco gli estremi»: Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile 5384/2022 | € 462,75 |
