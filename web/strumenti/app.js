@@ -972,10 +972,20 @@ function lettereCF(s, nome) {
   if (nome && cons.length >= 4) return cons[0] + cons[2] + cons[3];
   return (cons + voc + 'XXX').slice(0, 3);
 }
+/* comuni nuovi, rinominati o soppressi dopo la preparazione dei file della pagina: li fornisce il server (elenco ISTAT) */
+let caricamentoComuniAgg = null;
+const comuniAgg = () => caricamentoComuniAgg || (caricamentoComuniAgg = S.modo === 'server' ? api('GET', 'comuni-aggiornamenti').catch(() => ({})) : Promise.resolve({}));
 let caricamentoCodici = null;
 function codiciCatastali() {
   if (S.codici) return S.codici;
-  if (!caricamentoCodici) caricamentoCodici = caricaCodici().then(d => {
+  if (!caricamentoCodici) caricamentoCodici = Promise.all([caricaCodici(), comuniAgg()]).then(([d, ag]) => {
+    if (ag && ag.aggiornato) {          // aggiornamenti ISTAT del server sopra l'elenco della pagina
+      const m = new Map(d.comuni.map(c => [c[0], c.slice()]));
+      (ag.modificati || []).forEach(x => { const c = m.get(x.c); if (c) { c[1] = x.n; c[2] = x.p; } });
+      (ag.soppressi || []).forEach(x => { const c = m.get(x.c); if (c) c[3] = 1; });
+      (ag.nuovi || []).forEach(x => m.set(x.c, [x.c, x.n, x.p, 0]));
+      d = Object.assign({}, d, { comuni: [...m.values()] });
+    }
     const extra = righe('codici_catastali').map(r => r.v);
     const comuni = d.comuni.map(([codice, nome, prov, sop]) => ({ codice, nome, prov, soppresso: !!sop }));
     const esteri = d.esteri.map(([codice, nome]) => ({ codice, nome, prov: '', estero: true }));
@@ -1140,6 +1150,10 @@ function competenzaTerritoriale() {
   if (!caricamentoCompetenza) caricamentoCompetenza = (window.COMPETENZA_TERRITORIALE ? Promise.resolve(window.COMPETENZA_TERRITORIALE)
     : fetch('competenza-territoriale.json', { credentials: 'same-origin' }).then(r => { if (!r.ok) throw new Error('risposta ' + r.status); return r.json(); })
       .catch(() => new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'competenza-territoriale.js'; s.onload = () => window.COMPETENZA_TERRITORIALE ? ok(window.COMPETENZA_TERRITORIALE) : ko(new Error('file non valido')); s.onerror = () => ko(new Error('file non trovato')); document.head.append(s); })))
+    .then(d => comuniAgg().then(ag => {   // un comune nuovo prende gli uffici del comune d'origine
+      (ag.nuovi || []).forEach(x => { if (!d.comuni[x.c]) { const o = (x.da || []).find(c => d.comuni[c]); if (o) d.comuni[x.c] = d.comuni[o]; } });
+      return d;
+    }))
     .then(d => { S.competenza = d; ricalcolaVista(); })
     .catch(err => { caricamentoCompetenza = null; toast('Dati di competenza non disponibili: ' + err.message, true); });
   return null;
@@ -2267,20 +2281,6 @@ function vistaPannelli() {
   <div class="home4 home-gest" style="--n:${gruppi.filter(g => g[1].length).length}">${gruppi.filter(g => g[1].length).map(([g, l]) => `<section class="card"><div class="card-h"><h2>${esc(g)}</h2><span class="badge bg-i">${l.length}</span></div>
     <ul class="tl">${l.map(id => { const t = T(id), u = ultimoAgg(id), s = statoTab(id); return `<li><a href="#tab-${id}"><span class="ico">${svg(gruppoTab(id)[1])}</span><span class="tx">${esc(t.titolo)}<small>${t.aggiornamento === 'automatico' ? 'Automatico' : 'Manuale'}${u ? ' · agg. ' + esc(fIso(u.data)) : ''}</small>${s.warn ? `<small class="avv">${esc(s.testo)}</small>` : ''}</span>${s.warn ? '<span class="badge bg-w" title="Da verificare">!</span>' : ''}<span class="go" aria-hidden="true">›</span></a></li>`; }).join('')}</ul></section>`).join('')}</div>`;
   $('vista').querySelectorAll('[data-h]').forEach(b => b.onclick = () => vai(b.dataset.h));
-  if (S.modo === 'server' && S.gestore) {
-    const bar = $('vista').querySelector('.barra-home'), b = document.createElement('button');
-    b.className = 'btn b-light b-sm'; b.type = 'button'; b.innerHTML = svg('ic-codice') + 'Aggiorna l’indice dei codici';
-    b.title = 'Rifà subito da Normattiva l’elenco degli articoli dei codici (il server lo fa da solo ogni settimana)';
-    b.onclick = async () => {
-      b.disabled = true; b.lastChild.textContent = 'Aggiornamento in corso…';
-      try { const r = await api('POST', 'aggiorna-indice', {}); S.indiceCod = null; caricamentoIndice = null;
-        toast(`Indice dei codici aggiornato: ${r.testi} testi, ${r.articoliNuovi} articoli nuovi` + (r.errori && r.errori.length ? `. Non aggiornati: ${r.errori.join('; ')}` : '.'), !!(r.errori && r.errori.length)); }
-      catch (err) { toast('Aggiornamento dell’indice non riuscito: ' + err.message, true); }
-      b.disabled = false; b.lastChild.textContent = 'Aggiorna l’indice dei codici'; statoFonti();
-    };
-    bar.append(b);
-    const cg = document.createElement('section'); cg.className = 'card giur-gest'; cg.id = 'giur-gest'; $('vista').append(cg); statoGiur();
-  }
   if (S.modo === 'server') {
     const cf = document.createElement('section'); cf.className = 'card fonti-gest'; cf.id = 'fonti-gest';
     $('vista').querySelector('.barra-home').after(cf); statoFonti();
@@ -2288,60 +2288,76 @@ function vistaPannelli() {
   S.esportaVista = docRiepilogo;
 }
 
-/* gestione: stato della giurisprudenza collegata ai codici, aggiornamento immediato e caricamento di un PDF */
-async function statoGiur() {
-  const el = $('giur-gest'); if (!el) return;
-  let s; try { s = await api('GET', 'giurisprudenza-stato'); } catch (err) { el.innerHTML = `<div class="card-b"><p class="errore">Stato della giurisprudenza non disponibile: ${esc(err.message)}</p></div>`; return; }
-  if (!$('giur-gest')) return;
-  if (s.disattivata) { el.innerHTML = `<div class="card-h"><h2>${svg('ic-codice')}Giurisprudenza collegata ai codici</h2></div><div class="card-b"><p class="hint">Disattivata nella configurazione del server (parametro strumenti.giurisprudenza).</p></div>`; return; }
-  const u = s.ultimo, R = s.rassegne || [];
-  el.innerHTML = `<div class="card-h"><h2>${svg('ic-codice')}Giurisprudenza collegata ai codici</h2>${s.inCorso ? `<span class="badge bg-w">Aggiornamento in corso${s.fase ? ': ' + esc(s.fase) : ''}</span>` : ''}</div>
-    <div class="card-b"><p>Il server scarica ogni settimana la Rassegna mensile della Corte di cassazione (civile e penale) e le massime della Corte costituzionale, e le collega agli articoli dei codici.</p>
-    ${u ? `<p><b>Ultimo aggiornamento:</b> ${esc(fIso(String(u.data).slice(0, 10)))} ${esc(String(u.data).slice(11, 16))} · ${fmtI(u.massimeCassazione || 0)} massime della Cassazione (${fmtI(u.rassegne || 0)} rassegne) · ${fmtI(u.massimeCorteCostituzionale || 0)} massime della Corte costituzionale · ${fmtI(u.articoli || 0)} articoli collegati</p>
-      ${(u.errori || []).map(e => `<p class="errore">${esc(e)}</p>`).join('')}` : '<p class="hint">Non è ancora stato fatto nessun aggiornamento: il primo parte da solo 2 minuti dopo l’avvio del server.</p>'}
-    <div class="g-gest-az"><button type="button" class="btn b-doc b-sm" id="giur-agg"${s.inCorso ? ' disabled' : ''}>Aggiorna ora</button>
-      <label class="btn b-light b-sm" title="Se il sito della Cassazione non è raggiungibile: PDF della Rassegna mensile scaricato a mano">Carica il PDF di una rassegna<input type="file" accept="application/pdf,.pdf" id="giur-pdf" hidden></label></div>
-    ${R.length ? `<details><summary>Rassegne della Cassazione in archivio (${R.length})</summary><ul>${R.map(r => `<li>${esc(r.titolo)} · ${fmtI(r.massime)} massime${r.caricata ? ' · caricata a mano' : ''}</li>`).join('')}</ul></details>` : ''}</div>`;
-  $('giur-agg').onclick = async () => { $('giur-agg').disabled = true; try { await api('POST', 'aggiorna-giurisprudenza', {}); toast('Aggiornamento della giurisprudenza avviato'); } catch (err) { toast('Aggiornamento non avviato: ' + err.message, true); } statoGiur(); };
-  $('giur-pdf').onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try {
-      const r = await fetch(API + '/carica-rassegna', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/pdf', 'Accept': 'application/json' }, body: f });
-      let j = null; try { j = await r.json(); } catch (x) { /* risposta non JSON */ }
-      if (!r.ok || !j) throw new Error((j && j.errore) || 'errore del server (' + r.status + ')');
-      toast(`Rassegna ${j.settore} di ${j.mese}: ${j.massime} massime. L’indice si aggiorna in qualche minuto.`);
-    } catch (err) { toast('PDF non caricato: ' + err.message, true); }
-    statoGiur();
-  };
-  const el2 = $('giur-gest'); if (el2.dataset.inCorso === '1' && !s.inCorso) statoFonti(); el2.dataset.inCorso = s.inCorso ? '1' : '';
-  if (s.inCorso) setTimeout(() => { if ($('giur-gest')) statoGiur(); }, 5000);
-}
-
-/* gestione: errori di scaricamento o aggiornamento delle banche dati esterne; un errore sparisce quando il tentativo successivo riesce */
+/* gestione: pannello unico degli scaricamenti e degli aggiornamenti. Per ogni banca dati l'esito dell'ultimo tentativo e un
+   tasto per scaricare o verificare subito; sopra, le tabelle da verificare (norme modificate e promemoria); sotto ogni riga
+   automatica i dettagli che servono (giurisprudenza, comuni ISTAT). Un errore sparisce quando il tentativo successivo riesce. */
 const dataOra = t => t ? `${fIso(String(t).slice(0, 10))} ${String(t).slice(11, 16)}` : '—';
-const RIPROVA = { bce: ['POST', 'aggiorna/bce'], foi: ['POST', 'aggiorna/foi'], indice: ['POST', 'aggiorna-indice'], cassazione: ['POST', 'aggiorna-giurisprudenza'], costituzionale: ['POST', 'aggiorna-giurisprudenza'] };
+const FONTI_AUTO = ['bce', 'foi', 'comuni', 'indice', 'norme', 'cassazione', 'costituzionale'];
 async function statoFonti() {
   const el = $('fonti-gest'); if (!el) return;
-  let r; try { r = await api('GET', 'stato-fonti'); } catch (err) { el.innerHTML = `<div class="card-b"><p class="errore">Stato delle banche dati non disponibile: ${esc(err.message)}</p></div>`; return; }
+  clearTimeout(statoFonti.t);
+  let r, seg, giur, com;
+  try {
+    [r, seg, giur, com] = await Promise.all([api('GET', 'stato-fonti'), api('GET', 'segnalazioni').catch(() => ({ segnalazioni: [] })),
+      api('GET', 'giurisprudenza-stato').catch(() => null), api('GET', 'comuni-aggiornamenti').catch(() => ({}))]);
+  } catch (err) { el.innerHTML = `<div class="card-b"><p class="errore">Stato delle banche dati non disponibile: ${esc(err.message)}</p></div>`; return; }
   if (!$('fonti-gest')) return;
-  const E = r.fonti.filter(f => f.stato === 'errore');
-  el.classList.toggle('con-errori', E.length > 0);
-  el.innerHTML = `<div class="card-h"><h2>${svg('i-sync')}Scaricamenti e aggiornamenti delle banche dati</h2>${E.length ? `<span class="badge bg-d">${E.length} ${E.length === 1 ? 'errore' : 'errori'}</span>` : '<span class="badge bg-s">Nessun errore</span>'}</div>
-    <div class="card-b">${E.length ? `<ul class="fonti-err">${E.map(f => `<li><div class="fe-t"><b>${esc(f.nome)}</b>${S.gestore && RIPROVA[f.chiave] ? `<button type="button" class="btn b-light b-sm" data-riprova="${esc(f.chiave)}">Riprova ora</button>` : ''}</div>
-        <div class="fe-m">${esc(f.messaggio || '')}</div>
-        <div class="fe-d">In errore dal ${esc(dataOra(f.erroreDal))} · tentativi non riusciti: ${fmtI(f.tentativiFalliti || 1)} · ultimo tentativo ${esc(dataOra(f.ultimoTentativo))}${f.ultimoOk ? ` · ultimo scaricamento riuscito ${esc(dataOra(f.ultimoOk))}` : ''} · ${esc(f.uso)}</div></li>`).join('')}</ul>
-        <p class="hint">La segnalazione sparisce da sola quando il tentativo successivo va a buon fine.</p>`
-      : '<p class="fonti-ok">Tutte le banche dati hanno risposto all’ultimo tentativo.</p>'}
-      <details class="fonti-tutte"><summary>Tutte le banche dati (${r.fonti.length})</summary><table><thead><tr><th>Banca dati</th><th>Quando si usa</th><th>Ultimo tentativo</th><th>Esito</th></tr></thead><tbody>
-        ${r.fonti.map(f => `<tr><td>${esc(f.nome)}</td><td>${esc(f.uso)}</td><td>${esc(dataOra(f.ultimoTentativo))}</td><td>${f.stato === 'errore' ? '<span class="badge bg-d">Errore</span>' : f.stato === 'ok' ? '<span class="badge bg-s">Riuscito</span>' : '<span class="badge bg-g">Non ancora usata</span>'}</td></tr>`).join('')}</tbody></table></details></div>`;
-  clearTimeout(statoFonti.t); statoFonti.t = setTimeout(() => { if ($('fonti-gest') && !document.hidden) statoFonti(); else if ($('fonti-gest')) statoFonti.t = setTimeout(statoFonti, 60000); }, 60000);
-  el.querySelectorAll('[data-riprova]').forEach(b => b.onclick = async () => {
-    const [m, pth] = RIPROVA[b.dataset.riprova]; b.disabled = true; b.textContent = 'In corso…';
-    try { await api(m, pth, {}); toast(/giurisprudenza/.test(pth) ? 'Aggiornamento della giurisprudenza avviato: l’esito compare qui fra qualche minuto' : 'Aggiornamento riuscito'); }
-    catch (err) { toast('Aggiornamento non riuscito: ' + err.message, true); }
-    statoFonti(); if (/giurisprudenza/.test(pth)) setTimeout(() => { if ($('fonti-gest')) statoFonti(); }, 60000);
+  const S2 = seg.segnalazioni || [], F = r.fonti, nErr = F.filter(f => f.stato === 'errore').length, gest = !!S.gestore;
+  const inCorso = giur && giur.inCorso;
+  const esito = f => f.stato === 'errore' ? '<span class="badge bg-d">Errore</span>' : f.stato === 'ok' ? '<span class="badge bg-s">Riuscito</span>' : '<span class="badge bg-g">Non ancora</span>';
+  const tasto = (f, auto) => gest ? `<button type="button" class="btn b-light b-sm" data-fonte="${esc(f.chiave)}"${inCorso && (f.chiave === 'cassazione' || f.chiave === 'costituzionale') ? ' disabled' : ''}>${auto && f.chiave !== 'norme' ? 'Scarica ora' : 'Verifica ora'}</button>` : '';
+  const dettagli = f => {
+    if (f.chiave === 'cassazione' && giur && !giur.disattivata) {
+      const u = giur.ultimo, R = giur.rassegne || [];
+      return `<div class="pf-det">${inCorso ? `<b>Scaricamento in corso${giur.fase ? ': ' + esc(giur.fase) : ''}…</b> ` : ''}${u ? `Archivio: ${fmtI(u.massimeCassazione || 0)} massime della Cassazione da ${fmtI(u.rassegne || 0)} rassegne, ${fmtI(u.massimeCorteCostituzionale || 0)} della Corte costituzionale, ${fmtI(u.articoli || 0)} articoli collegati.` : 'Nessuna massima ancora scaricata.'}
+        ${gest ? `<label class="btn b-link b-sm" title="Se il sito della Cassazione non è raggiungibile: PDF della Rassegna mensile scaricato a mano">Carica il PDF di una rassegna<input type="file" accept="application/pdf,.pdf" id="giur-pdf" hidden></label>` : ''}
+        ${R.length ? `<details><summary>Rassegne in archivio (${R.length})</summary><ul>${R.map(x => `<li>${esc(x.titolo)} · ${fmtI(x.massime)} massime${x.caricata ? ' · caricata a mano' : ''}</li>`).join('')}</ul></details>` : ''}</div>`;
+    }
+    if (f.chiave === 'comuni' && com && com.aggiornato) {
+      const n = (com.nuovi || []).length, m = (com.modificati || []).length, s = (com.soppressi || []).length, sc = com.senzaCap || [];
+      if (!n && !m && !s) return '<div class="pf-det">L’elenco dei comuni della pagina è allineato all’ISTAT.</div>';
+      return `<div class="pf-det">Rispetto ai dati della pagina: ${fmtI(n)} comuni nuovi${n ? ` (${esc(com.nuovi.map(x => `${x.n} (${x.p})`).join(', '))})` : ''}, ${fmtI(m)} rinominati o cambiati di provincia, ${fmtI(s)} soppressi. Sono già usati da codice fiscale e competenza territoriale.${sc.length ? `<br><b>Comuni nuovi senza CAP</b> (vanno aggiunti con la nuova edizione dell’elenco CAP): ${esc(sc.join(', '))}` : ''}</div>`;
+    }
+    return '';
+  };
+  const riga = (f, auto) => `<tr class="${f.stato === 'errore' ? 'pf-err' : ''}"><td><b>${esc(f.nome.replace(/\s*\(.*\)$/, ''))}</b><span class="pf-sito">${esc((f.nome.match(/\(([^)]*)\)$/) || [, ''])[1])}</span>
+      ${f.stato === 'errore' ? `<span class="pf-msg">${esc(f.messaggio || '')}</span><span class="pf-dal">In errore dal ${esc(dataOra(f.erroreDal))} · tentativi non riusciti: ${fmtI(f.tentativiFalliti || 1)}${f.ultimoOk ? ` · ultimo riuscito ${esc(dataOra(f.ultimoOk))}` : ''}</span>` : ''}${dettagli(f)}</td>
+    <td class="pf-uso">${esc(f.uso)}</td><td class="pf-ora">${esc(dataOra(f.ultimoTentativo))}</td><td>${esito(f)}</td><td class="n">${tasto(f, auto)}</td></tr>`;
+  const tab = (tit, L, auto) => `<h3 class="pf-h">${tit}</h3><div class="tbl pf-tab"><table><thead><tr><th>Banca dati</th><th>Quando</th><th>Ultimo tentativo</th><th>Esito</th><th></th></tr></thead><tbody>${L.map(f => riga(f, auto)).join('')}</tbody></table></div>`;
+  el.classList.toggle('con-errori', nErr > 0);
+  el.innerHTML = `<div class="card-h"><h2>${svg('i-sync')}Scaricamenti e aggiornamenti</h2>${nErr ? `<span class="badge bg-d">${nErr} ${nErr === 1 ? 'errore' : 'errori'}</span>` : ''}${S2.length ? `<span class="badge bg-w">${S2.length} da verificare</span>` : ''}${!nErr && !S2.length ? '<span class="badge bg-s">Tutto in ordine</span>' : ''}</div>
+    <div class="card-b">
+    ${S2.length ? `<h3 class="pf-h">Tabelle da verificare</h3><ul class="pf-seg">${S2.map(x => `<li><div class="ps-t"><b>${esc(x.tabella)}</b> · ${esc(x.titolo)}</div><ul>${x.dettagli.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+        ${gest ? `<div class="ps-az"><button type="button" class="btn b-ok b-sm" data-conferma="${esc(x.chiave)}">${esc(x.conferma)}</button>${x.altra ? `<button type="button" class="btn b-light b-sm" data-conferma="${esc(x.chiave)}" data-esito="nuovo">${esc(x.altra)}</button>` : ''}</div>` : ''}</li>`).join('')}</ul>` : ''}
+    ${tab('Aggiornamenti automatici del server', F.filter(f => FONTI_AUTO.includes(f.chiave)), true)}
+    ${tab('Servizi interrogati quando si usano gli strumenti', F.filter(f => !FONTI_AUTO.includes(f.chiave)), false)}
+    <p class="hint">Un errore resta segnalato finché il tentativo successivo non riesce. «Scarica ora» e «Verifica ora» fanno subito il tentativo.</p></div>`;
+  el.querySelectorAll('[data-fonte]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.fonte; el.querySelectorAll('[data-fonte]').forEach(x => { x.disabled = true; }); b.textContent = 'In corso…';
+    try { const o = await api('POST', 'verifica-fonte', { chiave: k }); toast(o.esito, /^Non riusc/.test(o.esito)); if (k === 'indice') { S.indiceCod = null; caricamentoIndice = null; } }
+    catch (err) { toast('Non riuscito: ' + err.message, true); }
+    statoFonti();
   });
+  el.querySelectorAll('[data-conferma]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api('POST', 'conferma-segnalazione', { chiave: b.dataset.conferma, esito: b.dataset.esito || null }); toast('Segnalazione chiusa'); }
+    catch (err) { toast('Non riuscito: ' + err.message, true); }
+    statoFonti();
+  });
+  if ($('giur-pdf')) $('giur-pdf').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const x = await fetch(API + '/carica-rassegna', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/pdf', 'Accept': 'application/json' }, body: f });
+      let j = null; try { j = await x.json(); } catch (z) { /* risposta non JSON */ }
+      if (!x.ok || !j) throw new Error((j && j.errore) || 'errore del server (' + x.status + ')');
+      toast(`Rassegna ${j.settore} di ${j.mese}: ${j.massime} massime. L’archivio si aggiorna in qualche minuto.`);
+    } catch (err) { toast('PDF non caricato: ' + err.message, true); }
+    statoFonti();
+  };
+  // si rinfresca da solo: ogni 5 secondi mentre la giurisprudenza si scarica, altrimenti ogni minuto
+  statoFonti.t = setTimeout(() => { if ($('fonti-gest')) statoFonti(); }, inCorso ? 5000 : 60000);
 }
+
 function vistaRiepilogo() {
   const ids = Object.keys(S.tab);
   $('vista').innerHTML = `<section class="card"><div class="card-h"><h2>${svg('i-db')}Riepilogo dettagliato <span class="badge bg-i">${ids.length}</span></h2>${ids.some(i => statoTab(i).warn) ? `<span class="badge bg-w">${ids.filter(i => statoTab(i).warn).length} da verificare</span>` : ''}<span class="r"><span class="esporta-ris">${ESP_BTN}</span>${chev()}</span></div>

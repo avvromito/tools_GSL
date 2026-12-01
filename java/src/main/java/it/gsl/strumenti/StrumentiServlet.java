@@ -31,6 +31,10 @@ import javax.servlet.http.HttpSession;
  *   GET  giurisprudenza?k=&art=[&fonte=cass|cost&cerca=&filtro=&da=&n=]   massime sull'articolo (senza fonte: solo i totali)
  *   GET  giurisprudenza-stato          stato dell'ultimo aggiornamento della giurisprudenza
  *   GET  stato-fonti                   esito dell'ultimo tentativo per ogni banca dati esterna (errori ancora aperti)
+ *   GET  comuni-aggiornamenti          comuni ISTAT nuovi, rinominati o soppressi rispetto ai file della pagina
+ *   GET  segnalazioni                  norme modificate e promemoria per le tabelle che si aggiornano a mano
+ *   POST verifica-fonte                {chiave}: scaricamento o verifica immediata di una banca dati (solo gestore)
+ *   POST conferma-segnalazione         {chiave, esito}: tabella verificata, la segnalazione sparisce (solo gestore)
  *   POST aggiorna-giurisprudenza       scarica le rassegne e le massime nuove e rifà l'indice (solo gestore, in background)
  *   POST carica-rassegna               PDF di una Rassegna mensile (Content-Type application/pdf), se il sito non è raggiungibile (solo gestore)
  */
@@ -46,6 +50,7 @@ public class StrumentiServlet extends HttpServlet {
         if (geocoding == null) { Configurazione c = cfg(); geocoding = new Geocoding(c.openapiFileToken, c.cartellaDati.resolve("openapi-conteggio.json"), c.openapiLimite, Math.min(c.timeoutSecondi, 20)); }
         return geocoding;
     }
+    private Comuni comuni() { return (Comuni) getServletContext().getAttribute(Avvio.COMUNI); }
     private Giurisprudenza giur() { return (Giurisprudenza) getServletContext().getAttribute(Avvio.GIURISPRUDENZA); }
     private Configurazione cfg() { return (Configurazione) getServletContext().getAttribute(Avvio.CONFIG); }
 
@@ -123,6 +128,14 @@ public class StrumentiServlet extends HttpServlet {
                 if (cerca != null && cerca.length() > 200) cerca = cerca.substring(0, 200);
                 int da = intero(req.getParameter("da"), 0, 0, 100000), n = intero(req.getParameter("n"), 30, 1, 2000);
                 invia(res, 200, Json.scrivi(g.cerca(k, art, fonte, cerca, filtro, da, n)));
+            } else if (p.equals("comuni-aggiornamenti")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                String j = comuni() == null ? null : comuni().leggi();
+                invia(res, 200, j == null ? "{}" : j);
+            } else if (p.equals("segnalazioni")) {
+                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
+                Map<String, Object> o = new LinkedHashMap<String, Object>(); o.put("segnalazioni", Norme.segnalazioni());
+                invia(res, 200, Json.scrivi(o));
             } else if (p.equals("stato-fonti")) {
                 if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
                 invia(res, 200, Json.scrivi(StatoFonti.elenco()));
@@ -199,6 +212,17 @@ public class StrumentiServlet extends HttpServlet {
                 Map<String, Object> corpo = Json.oggetto(leggiCorpo(req));
                 Map<String, Object> voce = a.modifica(p[1], corpo, utente);
                 invia(res, 200, "{\"tabella\":" + a.tabellaJson(p[1]) + ",\"voce\":" + Json.scrivi(voce) + "}");
+            } else if (p.length == 1 && p[0].equals("verifica-fonte")) {
+                String k = String.valueOf(Json.oggetto(leggiCorpo(req)).get("chiave"));
+                Map<String, Object> o = new LinkedHashMap<String, Object>();
+                o.put("esito", verificaFonte(k));
+                o.putAll(StatoFonti.elenco());
+                invia(res, 200, Json.scrivi(o));
+            } else if (p.length == 1 && p[0].equals("conferma-segnalazione")) {
+                Map<String, Object> c = Json.oggetto(leggiCorpo(req));
+                Norme.conferma(String.valueOf(c.get("chiave")), c.get("esito") == null ? null : String.valueOf(c.get("esito")));
+                Map<String, Object> o = new LinkedHashMap<String, Object>(); o.put("segnalazioni", Norme.segnalazioni());
+                invia(res, 200, Json.scrivi(o));
             } else if (p.length == 1 && p[0].equals("aggiorna-giurisprudenza")) {
                 Giurisprudenza g = giur();
                 if (g == null) { errore(res, 400, "La giurisprudenza è disattivata (strumenti.giurisprudenza)"); return; }
@@ -231,6 +255,37 @@ public class StrumentiServlet extends HttpServlet {
         } catch (Exception e) {
             LOG.log(Level.WARNING, "Strumenti forensi: errore", e);
             errore(res, 500, "Errore interno: " + e.getMessage());
+        }
+    }
+
+    /** Scaricamento o verifica immediata di una banca dati dal pannello di gestione; l'esito finisce in StatoFonti. */
+    private String verificaFonte(String k) {
+        int to = Math.min(cfg().timeoutSecondi, 30);
+        try {
+            switch (k) {
+                case "bce": case "foi": return aggiornatore().aggiorna(k).testo();
+                case "indice": { Map<String, Object> r = IndiceCodici.aggiorna(cfg().cartellaDati.resolve("codici-indice.json"), cfg().timeoutSecondi); return "Indice aggiornato: " + r.get("testi") + " testi, " + r.get("articoliNuovi") + " articoli nuovi"; }
+                case "comuni": { Map<String, Object> r = comuni().aggiorna(); return r.containsKey("errore") ? "Non riuscito: " + r.get("errore") : "Comuni ISTAT: " + r.get("comuni") + "; nuovi " + r.get("nuovi") + ", rinominati o cambiati di provincia " + r.get("modificati") + ", soppressi " + r.get("soppressi"); }
+                case "norme": { Map<String, Object> r = Norme.verifica(to); return "Articoli controllati su Normattiva: " + r.get("articoli") + (((java.util.List<?>) r.get("errori")).isEmpty() ? "" : "; errori: " + r.get("errori")); }
+                case "cassazione": case "costituzionale": { Giurisprudenza g = giur(); if (g == null) return "La giurisprudenza è disattivata"; return g.avvia(true) ? "Scaricamento della giurisprudenza avviato" : "Scaricamento della giurisprudenza già in corso"; }
+                case "normattiva": { long n = 1 + (System.currentTimeMillis() / 60000) % 2900; Remoto.normattiva("urn:nir:stato:regio.decreto:1942-03-16;262:2~art" + n, to); StatoFonti.ok(k); return "Normattiva risponde"; }
+                case "vies": { Map<String, Object> r = Vies.verifica("IT", "00484960588", to); if (r.get("errore") != null) { StatoFonti.errore(k, String.valueOf(r.get("errore"))); return "Non riuscita: " + r.get("errore"); } StatoFonti.ok(k); return "VIES risponde"; }
+                case "gleif": { Remoto.gleif("/lei-records?filter%5Bentity.registeredAs%5D=00484960588&page%5Bsize%5D=1", to); StatoFonti.ok(k); return "Banca dati LEI risponde"; }
+                case "anncsu": { Anncsu.cerca("F839", "Via Domenico Fontana", "22", "", to); StatoFonti.ok(k); return "ANNCSU risponde"; }
+                case "osm": { Osm.indirizzi("Via Domenico Fontana 22, Napoli", to); StatoFonti.ok(k); return "OpenStreetMap risponde"; }
+                case "openapi": {
+                    if (!geocoding().configurato()) return "Token Openapi non installato: la ricerca CAP usa le altre fonti";
+                    Map<String, Object> r = geocoding().cerca("Via Domenico Fontana 22, Napoli"); Object st = r.get("stato");
+                    if ("ok".equals(st) || "non_trovato".equals(st)) { StatoFonti.ok(k); return "Openapi risponde (una ricerca usata dalla quota gratuita)"; }
+                    if ("esaurito".equals(st)) return "Quota gratuita del mese esaurita";
+                    StatoFonti.errore(k, String.valueOf(r.get("messaggio") != null ? r.get("messaggio") : st)); return "Non riuscita: " + st;
+                }
+                case "ade": { Tassazione.uffici(to); StatoFonti.ok(k); return "Agenzia delle Entrate risponde"; }
+                default: throw new IllegalArgumentException("Banca dati sconosciuta: " + k);
+            }
+        } catch (IOException e) {
+            if (!k.equals("bce") && !k.equals("foi") && !k.equals("indice")) StatoFonti.errore(k, e.getMessage());
+            return "Non riuscita: " + e.getMessage();
         }
     }
 

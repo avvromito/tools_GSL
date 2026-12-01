@@ -449,3 +449,27 @@ mark.g-ev{background:#ffe58a;color:inherit;padding:0 1px;border-radius:2px}
 .fonti-tutte th,.fonti-tutte td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
 .fonti-tutte th{font-size:12px;text-transform:uppercase;color:var(--primary)}
 @media (max-width:640px){.fonti-tutte table,.fonti-tutte tbody,.fonti-tutte tr,.fonti-tutte td{display:block;width:100%}.fonti-tutte thead{display:none}.fonti-tutte tr{border-bottom:1px solid var(--line);padding:6px 0}.fonti-tutte td{border:0;padding:2px 0}}
+.pf-h{margin:14px 0 6px;font-size:14px;font-weight:800;color:var(--strong);text-transform:uppercase;letter-spacing:.03em}
+.pf-h:first-child{margin-top:0}
+.pf-tab table{width:100%}
+.pf-tab td{vertical-align:top;white-space:normal}
+.pf-tab td.n,.pf-tab td.pf-ora,.pf-tab td:nth-child(4){white-space:nowrap}
+.pf-tab td.n{text-align:right;white-space:nowrap}
+.pf-sito{display:block;font-size:12px;color:var(--gray)}
+.pf-uso,.pf-ora{font-size:13px;color:var(--dark)}
+.pf-uso{width:22%}
+.pf-ora{white-space:nowrap}
+.pf-tab td.n{width:1%}
+.pf-err td{background:#fdf1f0}
+.pf-msg{display:block;color:#9b2c22;font-size:13.5px;margin-top:4px;word-break:break-word}
+.pf-dal{display:block;color:var(--gray);font-size:12px;margin-top:2px}
+.pf-det{margin-top:6px;font-size:13px;color:var(--dark);line-height:1.5}
+.pf-det label{cursor:pointer;padding-left:0}
+.pf-det ul{margin:6px 0 0;padding-left:18px}
+.pf-det summary{cursor:pointer;color:var(--primary);font-weight:700}
+.pf-seg{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:8px}
+.pf-seg>li{border:1px solid #f2d98b;background:var(--warn-bg);border-radius:.35rem;padding:10px 12px}
+.pf-seg ul{margin:6px 0;padding-left:18px;font-size:13.5px}
+.ps-t{color:var(--strong)}
+.ps-az{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){.pf-tab table,.pf-tab tbody,.pf-tab tr,.pf-tab td{display:block;width:100%}.pf-tab thead{display:none}.pf-tab tr{border-bottom:1px solid var(--line);padding:8px 0}.pf-tab td{border:0;padding:2px 0}.pf-tab td.n{text-align:left;padding-top:6px}}

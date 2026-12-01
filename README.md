@@ -102,6 +102,7 @@ L'aggiornamento automatico richiede che il server possa uscire in HTTPS verso:
 - `api.normattiva.it` (sezione Codici) e `api.gleif.org` (dati LEI nella verifica della partita IVA)
 - `www1.agenziaentrate.gov.it` (importo liquidato per la registrazione di un atto giudiziario, solo su richiesta)
 - `www.cortedicassazione.it` e `dati.cortecostituzionale.it` (giurisprudenza collegata agli articoli dei codici, ogni settimana)
+- `www.istat.it` e `situas-servizi.istat.it` (comuni nuovi, rinominati o soppressi, ogni settimana)
 
 Dentro GSL tutte le richieste a siti esterni partono dal server: i browser degli utenti devono raggiungere solo GSL. Fuori da GSL (anteprima, GitHub Pages) il browser contatta direttamente Normattiva, GLEIF e OpenStreetMap. L'elenco completo di installazione, parametri, rete e verifiche è in `ISTRUZIONI-TECNICO.md`.
 
@@ -153,11 +154,16 @@ Al primo avvio `tabelle.json` viene creato da `dati-iniziali.json`. A ogni avvio
 - toglie le tabelle non più usate e le righe di partenza non più previste;
 - conserva sempre i valori modificati, le righe aggiunte a mano e il registro.
 
-## Segnalazione degli errori delle banche dati
+## Pannello degli scaricamenti e degli aggiornamenti
 
-In cima alla pagina di gestione il riquadro «Scaricamenti e aggiornamenti delle banche dati» elenca le banche dati esterne il cui ultimo tentativo è fallito, con messaggio, data del primo errore, numero di tentativi non riusciti e ultimo scaricamento riuscito.
-- Riguarda sia quelle aggiornate in automatico (BCE, FOI, indice dei codici, Rassegna della Cassazione, Corte costituzionale; per queste c'è «Riprova ora») sia quelle interrogate su richiesta degli utenti (Normattiva, VIES, LEI, ANNCSU, OpenStreetMap, Openapi, Agenzia delle Entrate).
-- La segnalazione sparisce da sola appena un tentativo successivo va a buon fine. Senza errori il riquadro mostra «Nessun errore» e, a richiesta, l'elenco completo con l'ultimo tentativo di ciascuna.
+In cima alla pagina di gestione un unico riquadro, «Scaricamenti e aggiornamenti», raccoglie tutto ciò che il software scarica o controlla. Per ogni banca dati: frequenza, ultimo tentativo, esito e un tasto per farlo subito.
+- **Tabelle da verificare** (in alto): norme modificate dopo l'ultima verifica di una tabella e promemoria; si chiudono con il tasto di conferma («Tabella verificata», «Aggiornata per il …», «Nessun nuovo decreto» o «Nuovo decreto inserito»).
+  - *Sorveglianza delle norme:* ogni settimana il server chiede a Normattiva la data di vigenza dell'ultima versione (anche futura) degli articoli su cui si basano contributo unificato, imposta di registro, sospensione feriale, festività, termini di legge, aliquote della fattura, usufrutto e parametri forensi; se è successiva all'ultima verifica della tabella, la segnala con l'estratto («ARTICOLO ABROGATO DAL …»).
+  - *Promemoria:* ogni anno, dal 1° gennaio, per usufrutto e «Parametri vari»; per i parametri forensi, il decreto del Ministro della giustizia previsto ogni due anni dall'art. 11, comma 5, del D.Lgs. 216/2026 (fino ad allora restano in vigore i parametri del D.M. 55/2014 aggiornati dal D.M. 147/2022, art. 93): promemoria ogni tre mesi finché non esce il nuovo decreto, poi due anni dopo.
+- **Aggiornamenti automatici del server** («Scarica ora»): tassi BCE, indice FOI, comuni ISTAT, indice degli articoli dei codici, norme delle tabelle manuali («Verifica ora»), Rassegna mensile della Cassazione e massime della Corte costituzionale (con l'archivio della giurisprudenza, l'elenco delle rassegne e «Carica il PDF di una rassegna»).
+  - *Comuni ISTAT:* ogni settimana il server confronta l'elenco dei comuni dell'ISTAT e le variazioni amministrative (SITUAS) con i file della pagina. Comuni nuovi, rinominati o soppressi si aggiungono da soli a codice fiscale e ricerche per comune; un comune nuovo prende gli uffici giudiziari del comune d'origine; i comuni nuovi senza CAP sono elencati, perché il CAP va aggiunto con la nuova edizione dell'elenco CAP.
+- **Servizi interrogati quando si usano gli strumenti** («Verifica ora», con una richiesta di prova): Normattiva, VIES, banca dati LEI, ANNCSU, OpenStreetMap, Openapi (solo se c'è il token; la prova usa una ricerca della quota gratuita), Agenzia delle Entrate.
+- Un errore resta segnalato (riga in rosso, con messaggio e data del primo errore) finché un tentativo successivo non riesce. Il riquadro si rinfresca da solo ogni minuto, ogni 5 secondi mentre si scarica la giurisprudenza.
 
 ## Codici
 
@@ -168,7 +174,7 @@ I testi non sono salvati nella pagina: si chiedono al momento al servizio uffici
 - **Barra di ricerca:** casella «Codice» (per esempio Codice civile), casella «Testo» con il codice e i testi collegati (preleggi, disposizioni di attuazione; per il codice penale le disposizioni di coordinamento; per il Codice della strada il regolamento), poi il numero dell'articolo e il menu dei sottonumeri (bis, ter…, bis.1, bis.2…), che si riempie da solo appena si scrive il numero con i soli sottonumeri esistenti per quell'articolo.
 - **Articoli a scorrimento:** l'articolo cercato sta al centro, a larghezza fissa, con i due precedenti a sinistra e i due successivi a destra, in caratteri più piccoli e grigi ma leggibili per intero. Cliccando un articolo laterale, con ‹ › o con le frecce della tastiera (sul telefono trascinando col dito) gli articoli scorrono e quello scelto passa al centro. Se lo schermo è stretto si toglie prima un articolo per lato, poi l'altro (sul telefono si vede solo il bordo dei vicini), mentre l'articolo centrale mantiene la sua larghezza. Pulsanti di esportazione e caselle di evidenziazione sono solo sull'articolo al centro; le versioni sono nella finestra sotto, larga quanto l'articolo centrale.
 - **Articoli vicini e pulsanti ‹ ›:** seguono la sequenza esatta del codice, comprese le numerazioni particolari (bis, ter… fino a viciessemel, e forme come 473-bis.1 o 2409-duodecies.1). L'indice ordinato si ricava dall'elenco degli articoli che Normattiva mostra per ciascun atto (esclusi decreto di approvazione e allegati non richiesti):
-  - dentro GSL il server lo rifà **ogni settimana** e quando il gestore preme «Aggiorna l'indice dei codici» nella pagina di gestione (`GET api/indice`, `POST api/aggiorna-indice`; serve www.normattiva.it); il file è `codici-indice.json` nella cartella dei dati;
+  - dentro GSL il server lo rifà **ogni settimana** e quando il gestore preme «Scarica ora» sulla riga dell'indice nel pannello di gestione (`GET api/indice`, `POST api/aggiorna-indice`; serve www.normattiva.it); il file è `codici-indice.json` nella cartella dei dati;
   - la pagina ha anche una copia di partenza, `web/strumenti/codici-indice.json` (`python3 strumenti-dati/genera_indici_codici.py`);
   - in più, quando si apre un articolo, la pagina prova il numero immediatamente successivo non ancora nell'indice (per esempio dopo 2645-bis il 2645-ter, dopo 473-bis.72 il 473-bis.73): un articolo appena inserito da una legge compare subito tra i vicini.
 - Nell'art. 1 dei testi approvati con decreto (disposizioni di coordinamento, regolamento del Codice della strada) la pagina toglie la formula di promulgazione del decreto.
@@ -177,7 +183,7 @@ I testi non sono salvati nella pagina: si chiedono al momento al servizio uffici
   - **Corte di cassazione:** massime della Rassegna mensile della giurisprudenza civile e penale dell'Ufficio del Massimario, collegate all'articolo tramite i «Riferimenti normativi» di ciascuna massima. Per ogni massima: estremi e Rv., classificazione, testo, esito, voci, riferimenti normativi (l'articolo aperto è evidenziato, gli altri articoli dei codici si aprono con un clic), massime precedenti e rassegna di provenienza. Non si riportano i nomi delle parti e dei difensori.
   - **Corte costituzionale:** massime dai dati aperti della Corte (dati.cortecostituzionale.it, licenza CC BY-SA 3.0, dal 1956), con le norme impugnate e i parametri come dati strutturati: per ogni massima l'esito, se l'articolo era la norma impugnata o il parametro, e il collegamento alla pronuncia.
   - In entrambe: una sola casella di ricerca libera (una o più parole, senza distinguere maiuscole e accenti); le parole cercate sono evidenziate nei testi trovati e l'anteprima della massima parte dal punto in cui compaiono. Massime dalla più recente, 30 alla volta («Mostra altre massime»), esportazione PDF, Word ed Excel delle massime trovate.
-  - **Server:** ogni settimana (e la prima volta 2 minuti dopo l'avvio) scarica le rassegne nuove dal sito della Cassazione (elenco «Rassegna mensile» → scheda → PDF, letto con PDFBox) e gli archivi della Corte costituzionale, poi rifà l'indice «articolo → massime» nella cartella dei dati (`giurisprudenza/`, circa 160 MB). Il gestore vede lo stato nella pagina di gestione, può avviare subito l'aggiornamento e, se il sito della Cassazione non è raggiungibile, caricare a mano il PDF di una rassegna.
+  - **Server:** ogni settimana (e la prima volta 2 minuti dopo l'avvio) scarica le rassegne nuove dal sito della Cassazione (elenco «Rassegna mensile» → scheda → PDF, letto con PDFBox) e gli archivi della Corte costituzionale, poi rifà l'indice «articolo → massime» nella cartella dei dati (`giurisprudenza/`, circa 160 MB). Nel pannello di gestione il gestore vede l'archivio, può avviare subito lo scaricamento («Scarica ora») e, se il sito della Cassazione non è raggiungibile, caricare a mano il PDF di una rassegna.
   - Fuori da GSL (anteprima) c'è solo l'esempio dell'art. 91 c.p.c. (`giurisprudenza-esempio.json`).
   - Le rassegne escono alcuni mesi dopo il mese a cui si riferiscono: le massime più recenti arrivano con quel ritardo.
 - Se Normattiva non risponde, la pagina offre il collegamento all'articolo sul sito di Normattiva. Fa fede il testo pubblicato in Gazzetta Ufficiale.
@@ -243,6 +249,10 @@ Per rigenerare il file (per esempio dopo una nuova legge): `python3 strumenti-da
 | `GET giurisprudenza?k=&art=` | Numero di massime sull'articolo: `{pronto, tot: {cass, cost}}` |
 | `GET giurisprudenza?k=&art=&fonte=cass\|cost&cerca=&filtro=&da=&n=` | Massime sull'articolo, dalla più recente: `{tot, fonte, trovate, da, voci, filtri: [{v, n}]}` (`n` fino a 2000) |
 | `GET stato-fonti` | Esito dell'ultimo tentativo per ogni banca dati esterna: `{errori, fonti: [{chiave, nome, uso, stato: ok, errore o mai, messaggio, erroreDal, tentativiFalliti, ultimoTentativo, ultimoOk}]}`; un errore resta finché un tentativo successivo non riesce (file `stato-fonti.json` nella cartella dei dati) |
+| `GET comuni-aggiornamenti` | Comuni ISTAT nuovi (con i comuni d'origine), rinominati o soppressi rispetto ai file della pagina, e comuni nuovi senza CAP |
+| `GET segnalazioni` | Tabelle da verificare: norme modificate e promemoria |
+| `POST verifica-fonte` (solo gestore) | `{chiave}`: scaricamento o verifica immediata di una banca dati; risponde con l'esito e lo stato di tutte |
+| `POST conferma-segnalazione` (solo gestore) | `{chiave, esito}`: chiude una segnalazione |
 | `GET giurisprudenza-stato` | Esito dell'ultimo aggiornamento e rassegne in archivio |
 | `POST aggiorna-giurisprudenza` (solo gestore) | Avvia subito l'aggiornamento della giurisprudenza (in background) |
 | `POST carica-rassegna` (solo gestore, `Content-Type: application/pdf`) | PDF di una Rassegna mensile caricato a mano: `{settore, mese, massime}` |

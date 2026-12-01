@@ -19,6 +19,7 @@ public class Avvio implements ServletContextListener {
     static final String AGGIORNATORE = Avvio.class.getName() + ".aggiornatore";
     static final String CONFIG = Avvio.class.getName() + ".config";
     static final String GIURISPRUDENZA = Avvio.class.getName() + ".giurisprudenza";
+    static final String COMUNI = Avvio.class.getName() + ".comuni";
     private ScheduledExecutorService pianificatore;
 
     @Override
@@ -26,6 +27,7 @@ public class Avvio implements ServletContextListener {
         ServletContext ctx = ev.getServletContext();
         Configurazione cfg = new Configurazione(ctx);
         StatoFonti.inizia(cfg.cartellaDati);
+        Norme.inizia(cfg.cartellaDati);
         try (InputStream iniziali = ctx.getResourceAsStream(cfg.datiIniziali)) {
             Archivio archivio = new Archivio(cfg.cartellaDati, iniziali);
             FontiUfficiali fonti = new FontiUfficiali(cfg.serieBce, cfg.flussoIstat, cfg.chiaveIstat, cfg.baseIstat, cfg.timeoutSecondi);
@@ -35,6 +37,8 @@ public class Avvio implements ServletContextListener {
             ctx.setAttribute(CONFIG, cfg);
             final Giurisprudenza giur = cfg.giurisprudenza ? new Giurisprudenza(cfg.cartellaDati, cfg.timeoutSecondi, cfg.giurisprudenzaRassegne) : null;
             if (giur != null) ctx.setAttribute(GIURISPRUDENZA, giur);
+            final Comuni comuni = new Comuni(cfg.cartellaDati, risorsa(ctx, "/strumenti/codici-catastali.json"), risorsa(ctx, "/strumenti/cap-comuni.json"), cfg.timeoutSecondi);
+            ctx.setAttribute(COMUNI, comuni);
             LOG.info("Strumenti forensi: archivio in " + cfg.cartellaDati);
             if (!cfg.gestoreConfigurato()) LOG.warning("Strumenti forensi: nessun gestore configurato (strumenti.gestore.*): le tabelle sono in sola lettura per tutti");
             if (cfg.aggiornamentoAutomatico) {
@@ -48,6 +52,9 @@ public class Avvio implements ServletContextListener {
                 pianificatore.scheduleAtFixedRate(rifai, IndiceCodici.daAggiornare(indice) ? 15 : minutiFinoAlle(cfg.oraAggiornamento) + 60, 7 * 24 * 60, TimeUnit.MINUTES);
                 // giurisprudenza (Rassegna mensile della Cassazione e massime della Corte costituzionale): ogni settimana,
                 // in un thread a parte perché la prima volta scarica molti file; se manca, parte 2 minuti dopo l'avvio
+                // comuni ISTAT e norme delle tabelle manuali: ogni settimana (la prima volta pochi minuti dopo l'avvio)
+                pianificatore.scheduleAtFixedRate(comuni::aggiorna, comuni.daAggiornare() ? 3 : minutiFinoAlle(cfg.oraAggiornamento) + 30, 7 * 24 * 60, TimeUnit.MINUTES);
+                pianificatore.scheduleAtFixedRate(() -> Norme.verifica(Math.min(to, 30)), 4, 7 * 24 * 60, TimeUnit.MINUTES);
                 if (giur != null) pianificatore.scheduleAtFixedRate(() -> giur.avvia(true), giur.daAggiornare() ? 2 : minutiFinoAlle(cfg.oraAggiornamento) + 120, 7 * 24 * 60, TimeUnit.MINUTES);
             }
         } catch (Exception e) {
@@ -58,6 +65,15 @@ public class Avvio implements ServletContextListener {
     @Override
     public void contextDestroyed(ServletContextEvent ev) {
         if (pianificatore != null) pianificatore.shutdownNow();
+    }
+
+    private static byte[] risorsa(ServletContext ctx, String percorso) {
+        try (InputStream in = ctx.getResourceAsStream(percorso)) {
+            if (in == null) return null;
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[65536]; int n;
+            while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+            return b.toByteArray();
+        } catch (java.io.IOException e) { return null; }
     }
 
     private static long minutiFinoAlle(int ora) {

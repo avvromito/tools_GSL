@@ -25,7 +25,9 @@ final class StatoFonti {
     static final String[][] FONTI = {
         { "bce", "Tassi BCE (data-api.ecb.europa.eu)", "ogni giorno" },
         { "foi", "Indice FOI ISTAT (esploradati.istat.it)", "ogni giorno" },
+        { "comuni", "Comuni ISTAT: nuovi, rinominati, soppressi (www.istat.it, situas-servizi.istat.it)", "ogni settimana" },
         { "indice", "Indice degli articoli dei codici (www.normattiva.it)", "ogni settimana" },
+        { "norme", "Norme delle tabelle da aggiornare a mano (api.normattiva.it)", "ogni settimana" },
         { "cassazione", "Rassegna mensile della Cassazione (www.cortedicassazione.it)", "ogni settimana" },
         { "costituzionale", "Massime della Corte costituzionale (dati.cortecostituzionale.it)", "ogni settimana" },
         { "normattiva", "Testi dei codici (api.normattiva.it)", "quando si apre un articolo" },

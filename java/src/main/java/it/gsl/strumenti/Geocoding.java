@@ -31,6 +31,8 @@ final class Geocoding {
         this.fileToken = fileToken; this.fileConteggio = fileConteggio; this.limite = limite; this.timeoutSecondi = timeoutSecondi;
     }
 
+    boolean configurato() { String t = token(); return t != null && !t.isEmpty(); }
+
     private String token() {
         String t = System.getenv("STRUMENTI_OPENAPI_TOKEN");
         if (t != null && !t.trim().isEmpty()) return t.trim();
