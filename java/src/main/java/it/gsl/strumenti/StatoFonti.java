@@ -35,7 +35,6 @@ final class StatoFonti {
         { "gleif", "Banca dati LEI delle imprese (api.gleif.org)", "quando si verifica una partita IVA" },
         { "anncsu", "Numeri civici ANNCSU (anncsu.open.agenziaentrate.gov.it)", "quando si cerca un CAP" },
         { "osm", "OpenStreetMap (nominatim.openstreetmap.org)", "quando si cerca un CAP" },
-        { "openapi", "Openapi Geocoding (geocoding.openapi.it)", "quando si cerca un CAP, se c'è il token" },
         { "ade", "Agenzia delle Entrate, tassazione degli atti giudiziari (www1.agenziaentrate.gov.it)", "quando si verifica l'imposta di registro" },
     };
     private static Path file;

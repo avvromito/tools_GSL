@@ -42,7 +42,7 @@ public final class ProvaLocale {
         System.out.println("Strumenti forensi - prova locale avviata.");
         System.out.println("Apri nel browser: " + url);
         System.out.println("Utente gestore: prova / prova   -   utente in sola lettura: lettore / lettore");
-        System.out.println("Dati della prova (tabelle, registro, token Openapi): " + new File(lavoro, "dati" + File.separator + "strumenti-forensi").getAbsolutePath());
+        System.out.println("Dati della prova (tabelle, registro, giurisprudenza): " + new File(lavoro, "dati" + File.separator + "strumenti-forensi").getAbsolutePath());
         System.out.println("Per fermare la prova chiudi questa finestra (o premi Ctrl+C).");
         try { if (Desktop.isDesktopSupported()) Desktop.getDesktop().browse(new URI(url)); } catch (Exception e) { /* il browser si apre a mano */ }
         t.getServer().await();

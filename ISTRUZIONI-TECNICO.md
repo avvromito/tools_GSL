@@ -25,15 +25,12 @@ Per provare tutto prima, senza toccare GSL: pacchetto `strumenti-forensi-prova` 
 | `strumenti.richiediUtente` | `true` | |
 | `strumenti.aggiornamentoAutomatico`, `strumenti.oraAggiornamento` | `true`, `6` | aggiornamenti automatici dei dati |
 | `strumenti.giurisprudenza`, `strumenti.giurisprudenza.rassegne` | `true`, `24` | giurisprudenza sì/no; rassegne della Cassazione per settore |
-| `strumenti.openapi.fileToken`, `strumenti.openapi.limiteMensile` | `openapi-token.txt` nella cartella dati, `1000` | ricerca CAP con Openapi (facoltativa) |
-
-Token Openapi: autorizzazione `POST:geocoding.openapi.it/geocode`, nella variabile d'ambiente `STRUMENTI_OPENAPI_TOKEN` o nel file indicato sopra. Mai nel `web.xml` o in un repository.
 
 ## 3. Rete
 
 Il server deve uscire in HTTPS (443) verso:
 
-`data-api.ecb.europa.eu`, `esploradati.istat.it`, `ec.europa.eu`, `api.gleif.org`, `anncsu.open.agenziaentrate.gov.it`, `nominatim.openstreetmap.org`, `geocoding.openapi.it`, `api.normattiva.it`, `www.normattiva.it`, `www.cortedicassazione.it`, `dati.cortecostituzionale.it`, `www.istat.it`, `situas-servizi.istat.it`, `www1.agenziaentrate.gov.it`.
+`data-api.ecb.europa.eu`, `esploradati.istat.it`, `ec.europa.eu`, `api.gleif.org`, `anncsu.open.agenziaentrate.gov.it`, `nominatim.openstreetmap.org`, `api.normattiva.it`, `www.normattiva.it`, `www.cortedicassazione.it`, `dati.cortecostituzionale.it`, `www.istat.it`, `situas-servizi.istat.it`, `www1.agenziaentrate.gov.it`.
 
 Proxy: `-Dhttps.proxyHost=… -Dhttps.proxyPort=…` nella JVM. I PC degli utenti devono raggiungere solo GSL.
 Certificati: il servizio aggiunge da sé le radici che i Java non recenti non hanno (HARICA 2021 per l'ISTAT, Sectigo 2021 per la BCE, GlobalSign R46 e Actalis per Normattiva, USERTrust per la Corte costituzionale, DigiCert G2 per la Cassazione); non serve importarle in Java (nel log: `connessioni HTTPS con 8 radici di certificazione aggiuntive`). Se tra Tomcat e Internet c'è un proxy che ispeziona l'HTTPS, il suo certificato va invece importato nel `cacerts` del Java di Tomcat.
@@ -55,7 +52,7 @@ Certificati: il servizio aggiunge da sé le radici che i Java non recenti non ha
 |---|---|
 | Tabelle | `GET tabelle`, `versione`, `registro`; `POST tabelle/{id}/righe`, `aggiorna/{id}` |
 | Scaricamenti e segnalazioni | `GET stato-fonti`, `segnalazioni`, `comuni-aggiornamenti`; `POST verifica-fonte`, `conferma-segnalazione` |
-| Partita IVA, CAP | `GET vies`, `gleif`, `civico`, `cap`, `osm` |
+| Partita IVA, CAP | `GET vies`, `gleif`, `civico`, `osm` |
 | Codici | `GET normattiva`, `indice`, `giurisprudenza`, `giurisprudenza-stato`; `POST aggiorna-indice`, `aggiorna-giurisprudenza`, `carica-rassegna` |
 | Imposta di registro | `GET tassazione` |
 

@@ -796,7 +796,7 @@ const TOOLS = [
       kv.sort((a, b) => a[0].localeCompare(b[0], 'it', { sensitivity: 'base' }));   // in ordine alfabetico della descrizione
       return { k: 'Uffici giudiziari competenti per', v: etichettaLuogo(cm), sub: 'Codice catastale ' + cm.codice + (oggiIn ? ' · oggi nel comune di ' + oggiIn : ''), kv, kvSx: 1, note };
     } },
-  { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'Openapi · OpenStreetMap', tabelle: [],
+  { id: 'cap', cat: 'verifiche', titolo: 'Trova CAP', norma: 'ANNCSU · OpenStreetMap', tabelle: [],
     campi: [{ id: 'comune', l: 'Comune', tipo: 'testo', val: 'Casal Velino (SA)', lista: 'dl-comuni', larga: 1 },
       { id: 'via', l: 'Via e numero civico', tipo: 'testo', val: '', larga: 1, hint: 'Il comune ha CAP diversi per zona: indica la via e il numero civico.', mostra: v => { const i = capComune(v.comune); return !!i && (i.zona || !i.dati); } }],
     calcola(v) {
@@ -821,15 +821,14 @@ const TOOLS = [
       if (R.stato === 'errore') return { k: 'CAP', v: '—', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Ricerca non riuscita: ' + R.msg }, fO].filter(Boolean), azione: btn };
       if (!R.ris.length) return { k: 'CAP', v: 'Non trovato', sub: via + ', ' + com, kv: kvz, note: [R.avviso ? { t: R.avviso } : null, { t: 'Indirizzo non trovato: controlla la via o prova senza numero civico.' }, fO].filter(Boolean), azione: btn };
       const nomeCom = normNome(i.luogo.nome), nel = R.ris.filter(r => normNome(r.comune) === nomeCom), lista = nel.length ? nel : R.ris;
-      const fR = R.fonte === 'openapi' ? { t: `CAP per indirizzo: Openapi Geocoding (dati HERE, Google Maps o OpenStreetMap). Ricerche gratuite usate questo mese: ${R.usate} di ${R.limite}.` }
-        : R.fonte === 'anncsu' ? { t: 'CAP ricavato dalla posizione del numero civico nell’Archivio nazionale dei numeri civici (ANNCSU, Agenzia delle Entrate e Istat, licenza CC BY 4.0) e dal tratto di strada corrispondente su OpenStreetMap (© OpenStreetMap contributors, licenza ODbL).' } : fO;
+      const fR = R.fonte === 'anncsu' ? { t: 'CAP ricavato dalla posizione del numero civico nell’Archivio nazionale dei numeri civici (ANNCSU, Agenzia delle Entrate e Istat, licenza CC BY 4.0) e dal tratto di strada corrispondente su OpenStreetMap (© OpenStreetMap contributors, licenza ODbL).' } : fO;
       const p = lista[0], caps = [...new Set(lista.map(r => r.cap).filter(Boolean))], note = [fR];
       if (R.avviso) note.unshift({ t: R.avviso });
       if (R.fonte === 'anncsu' && R.vicino) note.push({ t: `Il civico indicato non è nell’archivio: è stata usata la posizione del civico ${R.vicino}, dallo stesso lato della strada.` });
       if (!nel.length) note.unshift({ t: 'Nessun risultato nel comune indicato: quelli mostrati sono in comuni vicini. Controlla la via o il comune.' });
       const conCivico = lista.filter(r => r.civico), incerto = !conCivico.length && caps.length > 1;
       if (incerto && R.fonte === 'anncsu') note.unshift({ t: `Il civico si trova vicino al punto in cui la via cambia CAP (${caps.join(' o ')}): verificalo sul sito di Poste Italiane.` });
-      else if (incerto) note.unshift({ t: `Questa via ha tratti con CAP diversi (${caps.join(', ')}) e ${R.fonte === 'openapi' ? 'il servizio' : 'OpenStreetMap'} non ha i numeri civici: il CAP esatto dipende dal civico. Verificalo sul sito di Poste Italiane${R.fonte === 'openapi' || S.modo === 'server' ? '' : ' oppure dentro GSL, dove la ricerca usa Openapi'}.` });
+      else if (incerto) note.unshift({ t: `Questa via ha tratti con CAP diversi (${caps.join(', ')}) e OpenStreetMap non ha i numeri civici: il CAP esatto dipende dal civico. Verificalo sul sito di Poste Italiane${S.modo === 'server' ? '' : ' oppure dentro GSL, dove la ricerca usa anche l’archivio dei numeri civici (ANNCSU)'}.` });
       else if (!p.civico) note.unshift({ t: 'Numero civico non trovato: il CAP è quello della via. Una via lunga può avere più CAP.' });
       else if (caps.length > 1) note.unshift({ t: 'Ci sono più risultati con CAP diversi: controlla l’indirizzo nel dettaglio.' });
       return { k: incerto ? 'CAP possibili' : 'CAP', v: incerto ? caps.join(' o ') : (conCivico[0] || p).cap || 'non indicato', sub: p.indirizzo, kv: kvz.concat([['Via', [p.via, p.civico].filter(Boolean).join(' ') || '—'], ['Zona', p.zona || '—']]), note, azione: btn,
@@ -1229,7 +1228,7 @@ async function cercaCap(e) {
   if (S.capRis[key] && S.capRis[key].stato === 'carico') return;
   const m = com.match(/^(.*?)\s*\(([a-z]{2})\)/i), comune = (m ? m[1] : com.replace(/\s+–\s+soppresso$/i, '')).trim();
   S.capRis[key] = { stato: 'carico' }; ricalcolaVista();
-  /* dentro GSL: 1) posizione del civico nell'ANNCSU + tratti di strada di OpenStreetMap; 2) Openapi Geocoding (entro il limite mensile); 3) OpenStreetMap */
+  /* dentro GSL: 1) posizione del civico nell'ANNCSU + tratti di strada di OpenStreetMap; 2) ricerca dell'indirizzo su OpenStreetMap */
   let avviso = '', anncsuIncerto = null;
   const pc = via.match(/^(.*?)[\s,]+(\d{1,5})\s*(?:\/\s*)?([a-z]{1,3}|bis|ter)?\s*$/i);
   if (S.modo === 'server' && pc) {
@@ -1247,20 +1246,6 @@ async function cercaCap(e) {
         }
       }
     } catch (err) { /* si passa alla fonte successiva */ }
-  }
-  if (S.modo === 'server') {
-    try {
-      const o = await api('GET', 'cap?indirizzo=' + encodeURIComponent([via, comune + (m ? ' ' + m[2] : ''), 'Italia'].filter(Boolean).join(', ')));
-      if (o.stato === 'ok' && o.cap) {
-        const ind = [[o.via, o.civico].filter(Boolean).join(' '), [o.cap, o.comune, o.prov].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-        S.capRis[key] = { stato: 'ok', fonte: 'openapi', usate: o.usate, limite: o.limite, ris: [{ cap: o.cap, via: o.via, civico: o.civico, zona: o.zona, comune: o.comune, prov: o.prov, indirizzo: ind }] };
-        ricalcolaVista(); return;
-      }
-      avviso = { esaurito: `Raggiunto il limite mensile di ${o.limite || 1000} ricerche gratuite con Openapi: risultato da OpenStreetMap.`, non_configurato: '', non_trovato: 'Openapi non ha trovato l’indirizzo: risultato da OpenStreetMap.',
-        non_autorizzato: 'Openapi ha rifiutato il token: risultato da OpenStreetMap. Avvisa il gestore.' }[o.stato];
-      if (avviso === undefined) avviso = 'Openapi non disponibile' + (o.messaggio ? ' (' + o.messaggio + ')' : '') + ': risultato da OpenStreetMap.';
-      if (o.stato === 'ok') avviso = 'Openapi non ha indicato il CAP: risultato da OpenStreetMap.';
-    } catch (err) { avviso = 'Openapi non disponibile: risultato da OpenStreetMap.'; }
   }
   if (anncsuIncerto) {
     const { a, t } = anncsuIncerto, nomeVia = a.strada.toLowerCase().replace(/(^|\s|')(\p{L})/gu, (x, p, c) => p + c.toUpperCase());

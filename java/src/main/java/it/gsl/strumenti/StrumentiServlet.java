@@ -20,7 +20,6 @@ import javax.servlet.http.HttpSession;
  *   POST tabelle/{id}/righe            modifica manuale: {azione, id, v, nota}
  *   POST aggiorna/{id}                 aggiornamento immediato di una tabella automatica (bce, foi)
  *   GET  vies?paese=&numero=           verifica di una partita IVA nell'archivio europeo VIES
- *   GET  cap?indirizzo=                CAP di un indirizzo con Openapi Geocoding (entro il limite mensile gratuito)
  *   GET  civico?comune=&nome=&via=&civico=&esponente=   posizione del civico (ANNCSU) e CAP del tratto di via (OpenStreetMap)
  *   GET  osm?q=                        ricerca di un indirizzo su OpenStreetMap (Nominatim)
  *   GET  normattiva?urn=               testo di un articolo da Normattiva (sezione Codici)
@@ -45,11 +44,6 @@ public class StrumentiServlet extends HttpServlet {
 
     private Archivio archivio() { return (Archivio) getServletContext().getAttribute(Avvio.ARCHIVIO); }
     private Aggiornatore aggiornatore() { return (Aggiornatore) getServletContext().getAttribute(Avvio.AGGIORNATORE); }
-    private volatile Geocoding geocoding;
-    private Geocoding geocoding() {
-        if (geocoding == null) { Configurazione c = cfg(); geocoding = new Geocoding(c.openapiFileToken, c.cartellaDati.resolve("openapi-conteggio.json"), c.openapiLimite, Math.min(c.timeoutSecondi, 20)); }
-        return geocoding;
-    }
     private Comuni comuni() { return (Comuni) getServletContext().getAttribute(Avvio.COMUNI); }
     private Giurisprudenza giur() { return (Giurisprudenza) getServletContext().getAttribute(Avvio.GIURISPRUDENZA); }
     private Configurazione cfg() { return (Configurazione) getServletContext().getAttribute(Avvio.CONFIG); }
@@ -168,18 +162,6 @@ public class StrumentiServlet extends HttpServlet {
                 if (q.length() < 3 || q.length() > 300) { errore(res, 400, "Indirizzo non valido"); return; }
                 try { Map<String, Object> o = new LinkedHashMap<String, Object>(); o.put("stato", "ok"); o.put("risultati", Osm.indirizzi(q, Math.min(cfg().timeoutSecondi, 20))); StatoFonti.ok("osm"); invia(res, 200, Json.scrivi(o)); }
                 catch (IOException e) { StatoFonti.errore("osm", e.getMessage()); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
-            } else if (p.equals("cap")) {
-                if (utente(req) == null && cfg().richiediUtente) { errore(res, 401, "Utente non riconosciuto"); return; }
-                String ind = String.valueOf(req.getParameter("indirizzo")).replaceAll("[\\p{Cntrl}]", " ").trim();
-                if (ind.length() < 3 || ind.length() > 300) { errore(res, 400, "Indirizzo non valido"); return; }
-                try {
-                    Map<String, Object> o = geocoding().cerca(ind);
-                    Object st = o.get("stato");
-                    if ("ok".equals(st) || "non_trovato".equals(st)) StatoFonti.ok("openapi");
-                    else if ("errore".equals(st) || "non_autorizzato".equals(st)) StatoFonti.errore("openapi", "non_autorizzato".equals(st) ? "token non autorizzato" : String.valueOf(o.get("messaggio")));
-                    invia(res, 200, Json.scrivi(o));
-                }
-                catch (IOException e) { StatoFonti.errore("openapi", e.getMessage()); LOG.log(Level.INFO, "Strumenti forensi: Openapi Geocoding non raggiungibile", e); invia(res, 200, "{\"stato\":\"errore\",\"messaggio\":" + Json.scrivi(e.getMessage()) + "}"); }
             } else errore(res, 404, "Servizio inesistente");
         } catch (IllegalStateException e) {
             errore(res, 503, e.getMessage());
@@ -273,13 +255,6 @@ public class StrumentiServlet extends HttpServlet {
                 case "gleif": { Remoto.gleif("/lei-records?filter%5Bentity.registeredAs%5D=00484960588&page%5Bsize%5D=1", to); StatoFonti.ok(k); return "Banca dati LEI risponde"; }
                 case "anncsu": { Anncsu.cerca("F839", "Via Domenico Fontana", "22", "", to); StatoFonti.ok(k); return "ANNCSU risponde"; }
                 case "osm": { Osm.indirizzi("Via Domenico Fontana 22, Napoli", to); StatoFonti.ok(k); return "OpenStreetMap risponde"; }
-                case "openapi": {
-                    if (!geocoding().configurato()) return "Token Openapi non installato: la ricerca CAP usa le altre fonti";
-                    Map<String, Object> r = geocoding().cerca("Via Domenico Fontana 22, Napoli"); Object st = r.get("stato");
-                    if ("ok".equals(st) || "non_trovato".equals(st)) { StatoFonti.ok(k); return "Openapi risponde (una ricerca usata dalla quota gratuita)"; }
-                    if ("esaurito".equals(st)) return "Quota gratuita del mese esaurita";
-                    StatoFonti.errore(k, String.valueOf(r.get("messaggio") != null ? r.get("messaggio") : st)); return "Non riuscita: " + st;
-                }
                 case "ade": { Tassazione.uffici(to); StatoFonti.ok(k); return "Agenzia delle Entrate risponde"; }
                 default: throw new IllegalArgumentException("Banca dati sconosciuta: " + k);
             }
