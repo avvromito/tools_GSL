@@ -1785,6 +1785,7 @@ function riempiLato(el, id) {
     const t = el.querySelector('.art-testo');
     if (!v || (/NON ANCORA ESISTENTE/i.test(v.html) && !dataNT(v.dal))) { t.innerHTML = `<p>Art. ${esc(etichettaId(id))}</p><p class="hint">Non disponibile.</p>`; return; }
     t.innerHTML = righePulite(analizzaArticolo(v.html).righe).map(r => `<p>${r}</p>`).join('');
+    segnaTitolo(t);
     t.querySelectorAll('a').forEach(x => x.tabIndex = -1);
     altezzaPalco();
   }).catch(() => { if (el.isConnected && !el.classList.contains('centro')) el.querySelector('.art-testo').innerHTML = `<p>Art. ${esc(etichettaId(id))}</p><p class="hint">Normattiva non risponde.</p>`; });
@@ -1927,6 +1928,17 @@ function notaVicini() {
   n.hidden = !S.cod.viciniIncerti;
   n.textContent = 'Normattiva non ha risposto ad alcune richieste: potrebbe mancare qualche articolo accanto. Riapri l’articolo per riprovare.';
 }
+/* titolo dell'articolo in grassetto: «Art. 93.» e la rubrica che segue, tra parentesi «(Distrazione delle spese).»
+   o senza parentesi e senza punto finale («Azione di annullamento»); se la seconda riga è già il testo
+   (per esempio nella Costituzione) resta normale */
+function segnaTitolo(el) {
+  if (!el) return;
+  const P = [...el.querySelectorAll(':scope > p')].filter(p => !p.classList.contains('hint') && !p.classList.contains('errore'));
+  if (!P.length || !/^\(*\s*Art\.?\s*\d/i.test(P[0].textContent.trim())) return;
+  P[0].classList.add('art-tit');
+  const r = P[1] && P[1].textContent.trim(); if (!r) return;
+  if (/^\(.*\)\.?$/.test(r) || (r.length < 150 && !/[.;:]$/.test(r) && !/^\d/.test(r) && P.length > 2)) P[1].classList.add('art-tit');
+}
 function mostraVersione() {
   const st = S.cod, c = CODICE(st.k), v = st.vers[st.sel]; if (!v || !$('art-testo')) return;
   const prec = st.vers[st.sel + 1];
@@ -1937,6 +1949,7 @@ function mostraVersione() {
     $('art-testo').innerHTML = dd ? `<p class="hint">Confronto con la versione ${esc(periodoVers(prec))}: <ins>testo aggiunto</ins> · <del>testo eliminato</del></p>` + dd.split('\n').map(r => `<p>${r}</p>`).join('') : '<p class="hint">Testo troppo lungo per il confronto.</p>' + v.righe.map(r => `<p>${pulisciArt(r)}</p>`).join('');
   } else if (st.evid === 'mod') $('art-testo').innerHTML = (v.righe.some(r => r.includes('<mark>')) ? '<p class="hint">Le parti tra (( )) sono quelle modificate nel tempo, come le segna Normattiva.</p>' : '<p class="hint">Normattiva non segna parti modificate in questo testo.</p>') + v.righe.map(r => `<p>${r}</p>`).join('');
   else $('art-testo').innerHTML = (st.evid === 'conf' && !prec ? '<p class="hint">Non c’è una versione precedente da confrontare.</p>' : '') + righePulite(v.righe).map(r => `<p>${r}</p>`).join('');
+  segnaTitolo($('art-testo'));
   articoliVicini();
   $('art-agg').innerHTML = v.agg.length ? `<details class="art-agg"><summary>Note di aggiornamento (${v.agg.length})</summary>${v.agg.map(x => `<p><b>${esc(x.titolo)}</b> ${esc(x.testo)}</p>`).join('')}</details>` : '';
   disegnaVersioni();
