@@ -610,7 +610,7 @@ const TOOLS = [
         else { let id, lbl; if (v.ind) { id = 'trib_ind'; } else { if (!(x > 0)) return { errore: 'Inserisci il valore della lite.' }; id = x <= 2582.28 ? 'trib_2582' : x <= 5000 ? 'trib_5000' : x <= 25000 ? 'trib_25000' : x <= 75000 ? 'trib_75000' : x <= 200000 ? 'trib_200000' : 'trib_oltre'; }
           lbl = (righe('contributo_unificato').find(r => r.id === id) || { v: { voce: id } }).v.voce; imp = cu(id); passo(lbl, imp); ant = 0; }
         if (v.pec) { imp *= 1.5; passo('Mancata indicazione di PEC o codice fiscale: +50% (c. 3-bis)', imp); }
-        note.push({ t: 'Il valore della lite è l’importo del tributo contestato, senza interessi e sanzioni; con le sole sanzioni, la loro somma (art. 12 D.Lgs. 546/1992).', ok: 1 });
+        note.push({ t: 'Il valore della lite è l’importo del tributo contestato, senza interessi e sanzioni; con le sole sanzioni, la loro somma (art. 57, comma 2, D.Lgs. 175/2024, già art. 12 D.Lgs. 546/1992).', ok: 1 });
       }
       if (ant) passi.push(['Anticipazione forfettaria (art. 30)', fmtE(ant)]);
       if (reg) passi.push(['Imposta fissa di registro (c. 2-bis)', fmtE(reg)]);
@@ -619,7 +619,7 @@ const TOOLS = [
         dett: { titolo: 'Calcolo', col: [{ l: 'Passaggio' }, { l: 'Importo', n: 1 }], righe: passi, cls: passi.map((q, i) => i === passi.length - 1 ? 'hl' : '') } };
     } },
   /* ---------- TERMINI ---------- */
-  { id: 'impugnazioni', cat: 'termini', titolo: 'Impugnazioni', norma: 'c.p.c. · c.p.a. · D.Lgs. 546/1992', tabelle: ['termini_legge', 'festivita', 'sospensione_feriale'],
+  { id: 'impugnazioni', cat: 'termini', titolo: 'Impugnazioni', norma: 'c.p.c. · c.p.a. · D.Lgs. 175/2024', tabelle: ['termini_legge', 'festivita', 'sospensione_feriale'],
     campi: [
       { id: 'giur', l: 'Giurisdizione', tipo: 'seg', opz: [['imp_civ', 'Civile'], ['imp_amm', 'Amministrativa'], ['imp_trib', 'Tributaria']], val: 'imp_civ', larga: 1 },
       { id: 'atto', l: 'Impugnazione', tipo: 'select', larga: 1, opz: v => termRows(v.giur).map(t => [t.codice, `${t.atto} (${t.quantita} ${t.unita})`]), val: 'civ_appello_breve' },
@@ -951,7 +951,7 @@ const TOOLS = [
       return { k: v.modo === 'legittima' ? 'Quote di eredità' : 'Quote di riserva', v: q.map(x => `${x.chi === 'Quota disponibile' ? 'Disponibile' : x.chi.split(' ')[0]} ${fTxt(x.each)}`).join(' · '), sub: X > 0 ? 'Asse ereditario ' + fmtE(X) : '', kv: q.map(x => [x.chi + (x.n > 1 ? ` (${x.n}, ciascuno)` : ''), fTxt(x.each) + (X > 0 ? ' = ' + fmtE(fVal(x.each) * X) : '')]), note,
         dett: { titolo: 'Ripartizione', col: [{ l: 'Chi' }, { l: 'Numero', n: 1 }, { l: 'Quota complessiva', n: 1 }, { l: 'Quota ciascuno', n: 1 }, { l: '%', n: 1 }, { l: 'Valore ciascuno', n: 1 }, { l: 'Norma' }], righe: rr, cls: [] } };
     } },
-  { id: 'usufrutto', cat: 'termini', titolo: 'Usufrutto e nuda proprietà', norma: 'artt. 46 e 48 D.P.R. 131/1986', tabelle: ['usufrutto_eta', 'parametri'],
+  { id: 'usufrutto', cat: 'termini', titolo: 'Usufrutto e nuda proprietà', norma: 'art. 50 D.Lgs. 123/2025 (già artt. 46 e 48 D.P.R. 131/1986)', tabelle: ['usufrutto_eta', 'parametri'],
     campi: [{ id: 'pp', l: 'Valore della piena proprietà (€)', tipo: 'euro', val: '250.000,00' }, { id: 'tipo', l: 'Usufrutto', tipo: 'seg', opz: [['vita', 'Vitalizio'], ['termine', 'A termine']], val: 'vita' },
       { id: 'eta', l: 'Età dell’usufruttuario', tipo: 'int', val: '68', mostra: v => v.tipo === 'vita' }, { id: 'anni', l: 'Durata in anni', tipo: 'int', val: '10', mostra: v => v.tipo === 'termine' }],
     filtroRif: () => ({ parametri: 'usufrutto' }),

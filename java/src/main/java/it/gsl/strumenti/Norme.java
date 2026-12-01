@@ -45,13 +45,15 @@ final class Norme {
             { "art. 325 c.p.c.", "regio.decreto:1940-10-28;1443:1~art325" },
             { "art. 327 c.p.c.", "regio.decreto:1940-10-28;1443:1~art327" },
             { "art. 92 c.p.a.", "decreto.legislativo:2010-07-02;104:2~art92" },
-            { "art. 51 D.Lgs. 546/1992", "decreto.legislativo:1992-12-31;546~art51" } } },
+            { "art. 87 D.Lgs. 175/2024 (termine lungo tributario)", "decreto.legislativo:2024-11-14;175:1~art87" },
+            { "art. 105 D.Lgs. 175/2024 (termini d'impugnazione tributari)", "decreto.legislativo:2024-11-14;175:1~art105" },
+            { "art. 116 D.Lgs. 175/2024 (ricorso per cassazione tributario)", "decreto.legislativo:2024-11-14;175:1~art116" } } },
         { "aliquote", "Aliquote fattura", "20261128", new String[][] {
-            { "art. 16 D.P.R. 633/1972 (IVA)", "decreto.del.presidente.della.repubblica:1972-10-26;633~art16" },
-            { "art. 25 D.P.R. 600/1973 (ritenuta d'acconto)", "decreto.del.presidente.della.repubblica:1973-09-29;600~art25" },
+            { "art. 34 D.Lgs. 10/2026 (IVA)", "decreto.legislativo:2026-01-19;10:1~art34" },
+            { "art. 38 D.Lgs. 33/2025 (ritenuta d'acconto)", "decreto.legislativo:2025-03-24;33:1~art38" },
             { "art. 11 L. 576/1980 (contributo integrativo)", "legge:1980-09-20;576~art11" } } },
         { "usufrutto_eta", "Usufrutto vitalizio per età", "20261128", new String[][] {
-            { "art. 46 D.P.R. 131/1986", "decreto.del.presidente.della.repubblica:1986-04-26;131~art46" } } },
+            { "art. 50 D.Lgs. 123/2025", "decreto.legislativo:2025-08-01;123:1~art50" } } },
         { "parametri", "Parametri vari (interessi moratori, gratuito patrocinio)", "20261201", new String[][] {
             { "art. 5 D.Lgs. 231/2002 (maggiorazione)", "decreto.legislativo:2002-10-09;231~art5" },
             { "art. 6 D.Lgs. 231/2002 (risarcimento forfettario)", "decreto.legislativo:2002-10-09;231~art6" },
