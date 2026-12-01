@@ -2276,7 +2276,7 @@ function vistaPannelli() {
       try { const r = await api('POST', 'aggiorna-indice', {}); S.indiceCod = null; caricamentoIndice = null;
         toast(`Indice dei codici aggiornato: ${r.testi} testi, ${r.articoliNuovi} articoli nuovi` + (r.errori && r.errori.length ? `. Non aggiornati: ${r.errori.join('; ')}` : '.'), !!(r.errori && r.errori.length)); }
       catch (err) { toast('Aggiornamento dell’indice non riuscito: ' + err.message, true); }
-      b.disabled = false; b.lastChild.textContent = 'Aggiorna l’indice dei codici';
+      b.disabled = false; b.lastChild.textContent = 'Aggiorna l’indice dei codici'; statoFonti();
     };
     bar.append(b);
     const cg = document.createElement('section'); cg.className = 'card giur-gest'; cg.id = 'giur-gest'; $('vista').append(cg); statoGiur();
@@ -2313,6 +2313,7 @@ async function statoGiur() {
     } catch (err) { toast('PDF non caricato: ' + err.message, true); }
     statoGiur();
   };
+  const el2 = $('giur-gest'); if (el2.dataset.inCorso === '1' && !s.inCorso) statoFonti(); el2.dataset.inCorso = s.inCorso ? '1' : '';
   if (s.inCorso) setTimeout(() => { if ($('giur-gest')) statoGiur(); }, 5000);
 }
 
@@ -2333,6 +2334,7 @@ async function statoFonti() {
       : '<p class="fonti-ok">Tutte le banche dati hanno risposto all’ultimo tentativo.</p>'}
       <details class="fonti-tutte"><summary>Tutte le banche dati (${r.fonti.length})</summary><table><thead><tr><th>Banca dati</th><th>Quando si usa</th><th>Ultimo tentativo</th><th>Esito</th></tr></thead><tbody>
         ${r.fonti.map(f => `<tr><td>${esc(f.nome)}</td><td>${esc(f.uso)}</td><td>${esc(dataOra(f.ultimoTentativo))}</td><td>${f.stato === 'errore' ? '<span class="badge bg-d">Errore</span>' : f.stato === 'ok' ? '<span class="badge bg-s">Riuscito</span>' : '<span class="badge bg-g">Non ancora usata</span>'}</td></tr>`).join('')}</tbody></table></details></div>`;
+  clearTimeout(statoFonti.t); statoFonti.t = setTimeout(() => { if ($('fonti-gest') && !document.hidden) statoFonti(); else if ($('fonti-gest')) statoFonti.t = setTimeout(statoFonti, 60000); }, 60000);
   el.querySelectorAll('[data-riprova]').forEach(b => b.onclick = async () => {
     const [m, pth] = RIPROVA[b.dataset.riprova]; b.disabled = true; b.textContent = 'In corso…';
     try { await api(m, pth, {}); toast(/giurisprudenza/.test(pth) ? 'Aggiornamento della giurisprudenza avviato: l’esito compare qui fra qualche minuto' : 'Aggiornamento riuscito'); }
