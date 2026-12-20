@@ -172,11 +172,14 @@ function legaModulo() {
 
 /* ===================== ricerca in tutta Normattiva ===================== */
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'");
+/* la parola cercata deve stare all'inizio di una parola del testo: «vizi» trova «vizi», «vizio», non «servizi» */
+const LETTERA = /[\p{L}\d]/u;
+function trova(n, p, da) { let i = n.indexOf(p, da); while (i > 0 && LETTERA.test(n[i - 1])) i = n.indexOf(p, i + 1); return i; }
 function intervalli(t, parole) {
   let n = '', mappa = [];
   for (let i = 0; i < t.length; i++) { const c = norm(t[i]); for (let j = 0; j < c.length; j++) { n += c[j]; mappa.push(i); } }
   const r = [];
-  parole.forEach(p => { let i = n.indexOf(p); while (i >= 0) { let f = mappa[i + p.length - 1] + 1; while (f < t.length && /[\p{L}\d]/u.test(t[f])) f++; r.push([mappa[i], f]); i = n.indexOf(p, i + p.length); } });
+  parole.forEach(p => { let i = trova(n, p, 0); while (i >= 0) { let f = mappa[i + p.length - 1] + 1; while (f < t.length && /[\p{L}\d]/u.test(t[f])) f++; r.push([mappa[i], f]); i = trova(n, p, i + p.length); } });
   r.sort((a, b) => a[0] - b[0]);
   const u = []; r.forEach(x => { const l = u[u.length - 1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else u.push(x.slice()); });
   return u;
@@ -227,7 +230,7 @@ async function avvia(d) {
       if (r) {
         d.vuoti = 0; d.letti++;
         const testo = testoArt(r.v.html), tn = norm(testo);
-        if (d.parole.every(p => tn.includes(p))) d.trovati.push({ id: idArt(d.n, d.k), testo });
+        if (d.parole.every(p => trova(tn, p, 0) >= 0)) d.trovati.push({ id: idArt(d.n, d.k), testo });
         d.k++;
       } else { if (d.k === 0) d.vuoti++; d.n++; d.k = 0; }
       aggiornaScan(d);
