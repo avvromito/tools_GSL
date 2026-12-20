@@ -57,3 +57,15 @@ Certificati: il servizio aggiunge da sé le radici che i Java non recenti non ha
 | Imposta di registro | `GET tassazione` |
 
 I `POST` sono riservati al gestore, dalla stessa origine, con `Content-Type: application/json` (`carica-rassegna`: `application/pdf`).
+
+## 6. Pagina «Ricerca normativa» (`web/normattiva/`)
+
+Pagina autonoma, senza servizi Java: il browser interroga direttamente `api.normattiva.it` (dati aperti, CORS consentito). Basta pubblicare la cartella così com'è (contiene già `lib/` e `stile.css`) e collegarla dal menu; deve poter raggiungere `https://api.normattiva.it`.
+
+| Funzione | Come funziona |
+|---|---|
+| Cerca per parole | `POST ricerca/semplice`; per ogni atto trovato la pagina legge gli articoli (fino a 80, tre atti alla volta) ed elenca, una riga per articolo, quelli che contengono le parole; il clic apre direttamente l'articolo con le parole evidenziate |
+| Apertura degli atti | leggi, decreti legislativi, codici ecc. con l'URN (`atto/dettaglio-atto-urn`, versioni comprese); decreti ministeriali e altri atti senza URN con data della Gazzetta e codice redazionale (`atto/dettaglio-atto`, solo testo vigente) |
+| Apri per estremi, ricerca nell'atto, PDF/DOCX | tutto nel browser; gli atti recenti restano nella memoria del browser |
+
+Verifica: cercare «parametri compensi avvocati», anno 2014 → «DECRETO 10 marzo 2014, n. 55» ha «Apri» e la riga «D.M. 55/2014, art. 1»; cercare «sospensione termini periodo feriale», tipo Legge, anno 1969 → la L. 742/1969 propone l'art. 2 e il clic apre l'art. 2.

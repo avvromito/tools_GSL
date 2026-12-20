@@ -28,6 +28,16 @@
 .ris-l li.cliccabile{cursor:pointer}
 .ris-l li.cliccabile:hover{border-color:var(--primary)}
 .ris-l li.att{border-color:var(--primary);background:#f3f6fe}
+.ris-l li.gruppo{display:block;padding:0;overflow:hidden}
+.g-testa{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointer}
+.g-testa>div{flex:1;min-width:0}
+.g-testa:hover{background:#f8f9fc}
+.ris-art{list-style:none;margin:0;padding:0 14px 0 30px}
+.ris-art:empty{display:none}
+.ris-l .ris-art li{border-color:#e3e6f0;background:#fbfcfe;margin-bottom:6px;padding:8px 12px}
+.ris-art b{font-size:14px}
+.gruppo>.prog{margin:0;padding:0 14px 10px 30px}
+.gruppo>.prog:empty{display:none}
 .pag{display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:13px;color:var(--gray);margin-top:6px}
 .nt-ord{width:auto!important;min-width:0!important}
 
@@ -44,6 +54,8 @@
   .nt-form .f{flex:1 1 100%}
   .nt-form .f.mezzo{flex:1 1 40%}
   .ris-l li{flex-wrap:wrap}
+  .ris-art,.gruppo>.prog{padding-left:14px}
+  .g-testa{flex-wrap:wrap}
 }
 .nt-modi svg{width:14px;height:14px;fill:currentColor;vertical-align:-2px;margin-right:4px}
 .nt-compatto{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}

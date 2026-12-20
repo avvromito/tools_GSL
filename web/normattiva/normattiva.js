@@ -27,7 +27,7 @@ const TIPI = [
   ['DLL', 'Decreto-legge luogotenenziale', 'decreto.legge.luogotenenziale', 'D.L.Lgt.'],
   ['DCS', 'Decreto legislativo del Capo provvisorio dello Stato', 'decreto.legislativo.del.capo.provvisorio.dello.stato', 'D.Lgs.C.P.S.'],
   ['PDM', 'Decreto ministeriale', null, 'D.M.'],
-  ['DCT', 'Decreto', null, 'Decreto']];
+  ['DCT', 'Decreto', null, 'D.M.']];
 const TIPO_URN = u => TIPI.find(t => t[2] === u);
 const TIPO_DENOM = d => TIPI.find(t => t[1].toUpperCase() === String(d || '').trim().toUpperCase());
 /* codici e testi unici: gli articoli stanno nell'allegato indicato, non nel decreto che li approva */
@@ -61,18 +61,27 @@ const S = { vista: null, atto: null, cod: null, ric: null, dentro: null, modo: '
 
 /* ===================== chiamate a Normattiva ===================== */
 const cacheNT = new Map();
-async function chiamaNT(urn) {
-  if (cacheNT.has(urn)) return cacheNT.get(urn);
+function chiamaPost(percorso, corpo, chiave) {
+  if (cacheNT.has(chiave)) return cacheNT.get(chiave);
   const prova = async n => {
-    const r = await fetch(API + 'atto/dettaglio-atto-urn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ urn }) });
+    const r = await fetch(API + percorso, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
     if (r.status === 404) return { data: {} };                                       // articolo inesistente
     if (r.status >= 500 && n < 3) { await new Promise(ok => setTimeout(ok, 1200 * (n + 1))); return prova(n + 1); }
     if (!r.ok) throw new Error('Normattiva ha risposto ' + r.status); return r.json();
   };
   const p = prova(0).then(j => { const D = j.data || {}; const a = D.atto || (D.lista || [])[0]; if (!a || !a.articoloHtml) return null; return { html: a.articoloHtml, dal: a.articoloDataInizioVigenza, al: a.articoloDataFineVigenza, atto: a }; });
-  cacheNT.set(urn, p); p.catch(() => cacheNT.delete(urn));
+  cacheNT.set(chiave, p); p.catch(() => cacheNT.delete(chiave));
   return p;
 }
+/* atti con identificativo URN (leggi, decreti legislativi, codici…) */
+const chiamaNT = urn => chiamaPost('atto/dettaglio-atto-urn', { urn }, urn);
+/* atti senza URN (decreti ministeriali e simili): data della Gazzetta + codice redazionale */
+function chiamaDett(cr, id) {
+  const a = normArt(id); if (!a || a.sub || (a.suf && LATINI.indexOf(a.suf) < 0)) return Promise.resolve(null);
+  return chiamaPost('atto/dettaglio-atto', { dataGU: cr.dataGU, codiceRedazionale: cr.codiceRedazionale, idArticolo: a.n, sottoArticolo: a.suf ? LATINI.indexOf(a.suf) + 2 : 1 },
+    'gu|' + cr.dataGU + '|' + cr.codiceRedazionale + '|' + a.id);
+}
+const chiamaArt = (c, a, vig) => c.cr ? chiamaDett(c.cr, a.id) : chiamaNT(urnArt(c, a, vig));
 async function cercaAtti(q, tipo, anno, pagina, ord) {
   const filtri = {}; if (tipo) filtri.codice_tipo_provvedimento = tipo; if (anno) filtri.anno_provvedimento = anno;
   const corpo = { testoRicerca: q, orderType: ord || 'rilevanza', paginazione: { paginaCorrente: pagina || 1, numeroElementiPerPagina: 10 } };
@@ -86,7 +95,8 @@ const inesistente = v => !v || (/NON ANCORA ESISTENTE/i.test(v.html) && !dataNT(
 
 /* ===================== navigazione (indirizzo dopo #) =====================
    #cerca?q=…&tipo=…&anno=…&p=…&ord=…   risultati della ricerca
-   #atto/<urn>/<articolo>              lettura di un atto (es. #atto/legge:1969-10-07;742/3) */
+   #atto/<urn>/<articolo>              lettura di un atto (es. #atto/legge:1969-10-07;742/3)
+   #atto/gu:<data GU>;<codice>/<art.>  atto senza URN, come i decreti ministeriali (es. #atto/gu:2014-04-02;14G00067/2) */
 function vai(h, sostituisci) {
   if (location.hash.slice(1) !== h) { if (sostituisci) history.replaceState(null, '', '#' + h); else history.pushState(null, '', '#' + h); }
   mostra();
@@ -166,7 +176,7 @@ function intervalli(t, parole) {
   let n = '', mappa = [];
   for (let i = 0; i < t.length; i++) { const c = norm(t[i]); for (let j = 0; j < c.length; j++) { n += c[j]; mappa.push(i); } }
   const r = [];
-  parole.forEach(p => { let i = n.indexOf(p); while (i >= 0) { r.push([mappa[i], mappa[i + p.length - 1] + 1]); i = n.indexOf(p, i + p.length); } });
+  parole.forEach(p => { let i = n.indexOf(p); while (i >= 0) { let f = mappa[i + p.length - 1] + 1; while (f < t.length && /[\p{L}\d]/u.test(t[f])) f++; r.push([mappa[i], f]); i = n.indexOf(p, i + p.length); } });
   r.sort((a, b) => a[0] - b[0]);
   const u = []; r.forEach(x => { const l = u[u.length - 1]; if (l && x[0] <= l[1]) l[1] = Math.max(l[1], x[1]); else u.push(x.slice()); });
   return u;
@@ -186,38 +196,106 @@ function evidHTML(h, parole) {
     return o + seg.slice(da);
   }).join('');
 }
-const paroleDi = q => { const fr = [...String(q).matchAll(/"([^"]+)"/g)].map(m => norm(m[1]).trim()).filter(Boolean); return fr.concat(norm(String(q).replace(/"[^"]*"/g, ' ')).split(/\s+/).filter(p => p.length > 1)); };
+/* parole da cercare: le frasi tra virgolette restano esatte; le altre perdono articoli e preposizioni
+   e l'ultima lettera, così «termine» trova anche «termini» */
+const VUOTE = new Set('il lo la gli le un uno una di da in con su per tra fra ed del dello della dei degli delle dell al allo alla ai agli alle all dal dallo dalla dai dagli dalle dall nel nello nella nei negli nelle nell sul sullo sulla sui sugli sulle sull che non come art articolo legge'.split(' '));
+const paroleDi = q => { const fr = [...String(q).matchAll(/"([^"]+)"/g)].map(m => norm(m[1]).trim()).filter(Boolean); return fr.concat(norm(String(q).replace(/"[^"]*"/g, ' ')).split(/[\s'.,;:()]+/).filter(p => p.length > 1 && !VUOTE.has(p)).map(p => p.length > 4 ? p.slice(0, -1) : p)); };
+const testoArt = html => righePulite(analizzaArticolo(html).righe).map(x => x.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')).join(' ');
+
+/* lettura degli articoli di un atto uno per volta, cercando quelli che contengono tutte le parole.
+   Serve sia ai risultati della ricerca (un elenco di articoli per ogni atto trovato) sia alla ricerca dentro l'atto aperto.
+   La lettura si sospende da sola quando la pagina che la mostra non è più visibile e riprende con avvia(). */
+const SCAN = new Map();
+function scansione(c, q, limite) {
+  const chiave = c.urn + '|' + q;
+  if (SCAN.has(chiave)) return SCAN.get(chiave);
+  const d = { c, urn: c.urn, q, parole: paroleDi(q), trovati: [], letti: 0, n: 1, k: 0, vuoti: 0, limite, stop: false, fine: false, corre: false, tok: 0, t: 0, ris: null };
+  SCAN.set(chiave, d); return d;
+}
+const viva = d => S.dentro === d || (S.vista === 'ricerca' && d.tok === tokRic);
+function aggiornaScan(d, subito) {
+  if (!subito && Date.now() - d.t < 350) return; d.t = Date.now();
+  if (S.dentro === d) disegnaDentro();
+  if (d.ris && S.vista === 'ricerca' && d.tok === tokRic) d.ris();
+}
+async function avvia(d) {
+  if (d.corre || d.fine) return; d.corre = true; d.stop = false; aggiornaScan(d, true);
+  try {
+    while (!d.stop && viva(d) && d.vuoti < 6 && d.n <= 9999 && !(d.limite && d.letti >= d.limite)) {
+      const r = await provaArt(d.c, d.n, d.k);
+      if (d.stop || !viva(d)) break;                                        // l'articolo resta in memoria: alla ripresa si rilegge subito
+      if (r) {
+        d.vuoti = 0; d.letti++;
+        const testo = testoArt(r.v.html), tn = norm(testo);
+        if (d.parole.every(p => tn.includes(p))) d.trovati.push({ id: idArt(d.n, d.k), testo });
+        d.k++;
+      } else { if (d.k === 0) d.vuoti++; d.n++; d.k = 0; }
+      aggiornaScan(d);
+    }
+    if (d.vuoti >= 6 || d.n > 9999) d.fine = true;
+  } finally { d.corre = false; aggiornaScan(d, true); if (S.cod && S.dentro === d && S.cod.vers.length) mostraVersione(); }
+}
 function urnRisultato(a) {
-  const t = TIPO_DENOM(a.denominazioneAtto); if (!t || !t[2]) return null;
+  const t = TIPO_DENOM(a.denominazioneAtto); if (!t || !t[2] || !+a.numeroProvvedimento) return null;
   return `${t[2]}:${a.annoProvvedimento}-${pad(a.meseProvvedimento)}-${pad(a.giornoProvvedimento)};${a.numeroProvvedimento}`;
 }
 const linkAttoNT = a => `https://www.normattiva.it/atto/caricaDettaglioAtto?atto.dataPubblicazioneGazzetta=${encodeURIComponent(a.dataGU)}&atto.codiceRedazionale=${encodeURIComponent(a.codiceRedazionale)}`;
+/* ogni atto trovato si apre: con l'URN se c'è (versioni nel tempo comprese), altrimenti con Gazzetta e codice redazionale */
+function attoRisultato(a) {
+  const u = urnRisultato(a), noto = u && NOTI[u], t = TIPO_DENOM(a.denominazioneAtto);
+  if (u) return { base: u, c: { urn: u + (noto ? noto[0] : '') }, noto, sigla: noto ? noto[1] : siglaAtto(t[3], a.numeroProvvedimento, a.annoProvvedimento, a.meseProvvedimento, a.giornoProvvedimento) };
+  const base = `gu:${a.dataGU};${a.codiceRedazionale}`;
+  return { base, c: { urn: base, cr: { dataGU: a.dataGU, codiceRedazionale: a.codiceRedazionale } }, noto: null,
+    sigla: siglaAtto(t ? t[3] : String(a.denominazioneAtto || 'Atto').toLowerCase().replace(/^./, x => x.toUpperCase()), a.numeroProvvedimento, a.annoProvvedimento, a.meseProvvedimento, a.giornoProvvedimento) };
+}
+const LIMITE_RIS = 80;                                                  // articoli letti per atto nei risultati; il resto aprendo l'atto
 let tokRic = 0;
+function apriDaRisultati(d, base, id) { S.daRic = d; d.limite = 0; vai('atto/' + base + '/' + (id || (d.trovati[0] && d.trovati[0].id) || '1')); window.scrollTo(0, 0); }
+function righeArticoli(d, x, i) {
+  const el = $('ra-' + i), st = $('rp-' + i); if (!el) return;
+  const fatti = el.children.length;
+  d.trovati.slice(fatti).forEach(t => {
+    const li = document.createElement('li'); li.className = 'cliccabile'; li.dataset.id = t.id;
+    li.innerHTML = `<div><b>${esc(x.sigla)}, art. ${esc(etichettaId(t.id))}</b><p>${anteprimaEv(t.testo, d.parole)}</p></div><button type="button" class="btn b-light b-sm">Apri art. ${esc(etichettaId(t.id))} ›</button>`;
+    li.onclick = () => apriDaRisultati(d, x.base, t.id); el.append(li);
+  });
+  const n = d.trovati.length, pausa = !d.fine && !d.corre && d.limite && d.letti >= d.limite;
+  st.innerHTML = d.corre ? `Cerco le parole negli articoli… ${fI(d.letti)} letti${n ? `, ${fI(n)} ${n === 1 ? 'trovato' : 'trovati'}` : ''}.`
+    : pausa ? `Letti i primi ${fI(d.letti)} articoli${n ? '' : ' senza trovare le parole'}. <button type="button" class="btn b-link b-sm">Continua la ricerca nell’atto ›</button>`
+    : d.fine && !n ? 'Le parole non compaiono tutte nello stesso articolo (probabilmente sono nel titolo): «Apri» mostra l’atto dall’art. 1.'
+    : d.fine && n > 1 ? `Le parole compaiono in ${fI(n)} articoli: scegli quale aprire.` : '';
+  const cont = st.querySelector('button'); if (cont) cont.onclick = () => apriDaRisultati(d, x.base);
+}
 async function vistaRicerca(r) {
   S.vista = 'ricerca'; S.ric = r; if (r) S.modo = 'parole';
   $('vista').innerHTML = moduloHTML(r) + (r ? '<section class="card" id="card-ris"><div class="card-b"><p class="hint">Ricerca su Normattiva…</p></div></section>' : '');
   legaModulo();
   document.title = r ? `«${r.q}» – Ricerca normativa` : 'Ricerca normativa';
-  if (!r) { $('q') && $('q').focus(); return; }
   const tok = ++tokRic;
+  if (!r) { $('q') && $('q').focus(); return; }
   let d; try { d = await cercaAtti(r.q, r.tipo, r.anno, r.p, r.ord); } catch (err) { if (tok === tokRic) $('card-ris').innerHTML = `<div class="card-b"><p class="errore">Normattiva non è raggiungibile (${esc(err.message)}).</p></div>`; return; }
   if (tok !== tokRic || !$('card-ris')) return;
   const L = d.listaAtti || [], N = d.numeroAttiTrovati || 0, pagine = d.numeroPagine || Math.ceil(N / 10), P = paroleDi(r.q);
+  const X = L.map(attoRisultato);
   const ord = [['rilevanza', 'Più pertinenti'], ['recente', 'Più recenti'], ['vecchio', 'Più vecchi']];
   $('card-ris').innerHTML = `<div class="card-h"><h2>${N ? fI(N) + (N === 1 ? ' atto trovato' : ' atti trovati') : 'Nessun atto trovato'}</h2>
     ${N ? `<span class="r"><select id="ord" class="nt-ord" aria-label="Ordine">${ord.map(([k, l]) => `<option value="${k}"${r.ord === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span>` : ''}</div>
-    <div class="card-b">${N ? `<ul class="ris-l">${L.map(a => {
-      const u = urnRisultato(a), tit = String(a.titoloAtto || '').replace(/^\[|\]$/g, '').replace(/\(\d{2}[A-Z]\d{5}\)\s*$/, '').replace(/\s+/g, ' ').trim();
-      const noto = u && NOTI[u];
-      return `<li${u ? ` class="cliccabile" data-urn="${esc(u)}"` : ''}><div><b>${esc(a.descrizioneAtto)}</b>${noto ? ` <span class="badge bg-i">${esc(noto[2])}</span>` : ''}<p>${evid(tit, P)}</p><small>Gazzetta Ufficiale n. ${esc(a.numeroGU)} del ${esc(String(a.dataGU).split('-').reverse().join('/'))}${esc(a.tipoSupplementoIt || '')}</small></div>
-        ${u ? '<button type="button" class="btn b-light b-sm">Apri ›</button>' : `<a class="btn b-light b-sm" href="${esc(linkAttoNT(a))}" target="_blank" rel="noopener">Su Normattiva ›</a>`}</li>`;
+    <div class="card-b">${N ? `<p class="hint">Sotto ogni atto compaiono gli articoli che contengono le parole cercate: si apre direttamente l’articolo scelto.</p><ul class="ris-l">${L.map((a, i) => {
+      const x = X[i], tit = String(a.titoloAtto || '').replace(/^\[|\]$/g, '').replace(/\(\d{2}[A-Z]\d{5}\)\s*$/, '').replace(/\s+/g, ' ').trim();
+      return `<li class="gruppo"><div class="g-testa cliccabile" data-i="${i}"><div><b>${esc(a.descrizioneAtto)}</b>${x.noto ? ` <span class="badge bg-i">${esc(x.noto[2])}</span>` : ''}<p>${evid(tit, P)}</p><small>Gazzetta Ufficiale n. ${esc(a.numeroGU)} del ${esc(String(a.dataGU).split('-').reverse().join('/'))}${esc(a.tipoSupplementoIt || '')}</small></div>
+        <button type="button" class="btn b-light b-sm">Apri ›</button></div><ul class="ris-art" id="ra-${i}"></ul><p class="prog" id="rp-${i}"></p></li>`;
     }).join('')}</ul>
     ${pagine > 1 ? `<div class="pag">Pagina ${fI(r.p)} di ${fI(pagine)} <button type="button" class="btn b-light b-sm" data-p="${r.p - 1}"${r.p <= 1 ? ' disabled' : ''} aria-label="Pagina precedente">‹</button><button type="button" class="btn b-light b-sm" data-p="${r.p + 1}"${r.p >= pagine ? ' disabled' : ''} aria-label="Pagina successiva">›</button></div>` : ''}`
     : '<p class="hint">Prova con meno parole o senza filtri.</p>'}</div>`;
   const conPar = x => 'cerca?' + new URLSearchParams(Object.assign({ q: r.q, tipo: r.tipo, anno: r.anno, p: r.p, ord: r.ord }, x));
   if ($('ord')) $('ord').onchange = () => vai(conPar({ ord: $('ord').value, p: 1 }));
   document.querySelectorAll('.pag [data-p]').forEach(b => b.onclick = () => { vai(conPar({ p: +b.dataset.p })); window.scrollTo(0, 0); });
-  document.querySelectorAll('.ris-l li[data-urn]').forEach(li => li.onclick = e => { if (e.target.closest('a')) return; vai('atto/' + li.dataset.urn); window.scrollTo(0, 0); });
+  // per ogni atto si leggono gli articoli e si elencano quelli che contengono le parole (due atti alla volta)
+  const D = X.map((x, i) => { const s = scansione(x.c, r.q, LIMITE_RIS); s.tok = tok; s.ris = () => righeArticoli(s, x, i); if (!s.limite) s.limite = Math.max(LIMITE_RIS, s.letti); s.ris(); return s; });
+  document.querySelectorAll('.g-testa[data-i]').forEach(el => el.onclick = e => { if (e.target.closest('a')) return; const i = +el.dataset.i; apriDaRisultati(D[i], X[i].base); });
+  const coda = D.slice();
+  const lavora = async () => { while (coda.length && tok === tokRic && S.vista === 'ricerca') await avvia(coda.shift()); };
+  lavora(); lavora(); lavora();
 }
 
 /* ===================== atto: identificativo completo, titolo, sigla ===================== */
@@ -229,6 +307,15 @@ function scomponi(base) {
 async function risolviAtto(base, id) {
   if (S.atto && (S.atto.urn === base || S.atto.chiavi.includes(base))) return S.atto;
   const x = scomponi(base); if (!x) throw new Error('Identificativo dell’atto non valido');
+  if (x.tipo === 'gu') {
+    const cr = { dataGU: x.data, codiceRedazionale: x.num };
+    let v = await chiamaDett(cr, id || '1');
+    if (!v && id) v = await chiamaDett(cr, '1');
+    if (!v) throw new Error('Normattiva non trova questo atto');
+    const a = v.atto, t = TIPI.find(t => t[0] === a.tipoProvvedimentoCodice);
+    return { urn: base, cr, chiavi: [base], titolo: a.titolo, sotto: String(a.sottoTitolo || '').replace(/\s+/g, ' ').replace(/\(\d{2}[A-Z]\d{5}\)\s*$/, '').trim(),
+      sigla: siglaAtto(t ? t[3] : 'Atto', a.numeroProvvedimento, a.annoProvvedimento, a.meseProvvedimento, a.giornoProvvedimento), nome: '' };
+  }
   if (x.tipo === 'costituzione') return { urn: COSTITUZIONE, chiavi: [base], titolo: 'Costituzione della Repubblica italiana', sotto: '', sigla: 'Cost.', nome: 'Costituzione' };
   let v = await chiamaNT(`urn:nir:stato:${base}~art${id || '1'}`);
   if (!v && id) v = await chiamaNT(`urn:nir:stato:${base}~art1`);
@@ -238,8 +325,9 @@ async function risolviAtto(base, id) {
   return { urn: intero + all, chiavi: [base], titolo: a.titolo, sotto: String(a.sottoTitolo || '').replace(/\s+/g, ' ').replace(/\(\d{2}[A-Z]\d{5}\)\s*$/, '').trim(),
     sigla: noto ? noto[1] : `${t ? t[3] : x.tipo} ${a.numeroProvvedimento || x.num}/${a.annoProvvedimento}`, nome: noto ? noto[2] : '' };
 }
+const siglaAtto = (s, num, anno, mese, giorno) => +num ? `${s} ${num}/${anno}` : `${s} ${pad(giorno)}/${pad(mese)}/${anno}`;
 const urnArt = (c, a, vig) => `urn:nir:stato:${c.urn}~art${a.id}${vig ? '!vig=' + vig : ''}`;
-const linkNormattiva = (c, a, vig) => 'https://www.normattiva.it/uri-res/N2Ls?' + urnArt(c, a, vig);
+const linkNormattiva = (c, a, vig) => c.cr ? linkAttoNT(c.cr) : 'https://www.normattiva.it/uri-res/N2Ls?' + urnArt(c, a, vig);
 
 /* ===================== lettura dell'atto ===================== */
 async function vistaAtto(base, artIn) {
@@ -248,6 +336,7 @@ async function vistaAtto(base, artIn) {
   if (nuovo) { $('vista').innerHTML = moduloHTML(S.ric, true) + '<section class="card"><div class="card-b"><p class="hint">Apertura dell’atto da Normattiva…</p></div></section>'; legaModulo(); }
   let c; try { c = await risolviAtto(base, normArt(artIn) && normArt(artIn).id); } catch (err) { $('vista').lastElementChild.innerHTML = `<div class="card-b"><p class="errore">${esc(err.message)}.</p></div>`; return; }
   if (S.atto !== c) { S.atto = c; S.cod = null; S.dentro = null; }
+  if (S.daRic) { if (S.daRic.urn === c.urn) { S.dentro = S.daRic; avvia(S.dentro); } S.daRic = null; }
   ricorda(c);
   const a = normArt(artIn || (S.cod && S.cod.art && S.cod.art.id) || '1');
   if (location.hash.slice(1) !== 'atto/' + c.urn + '/' + (a ? a.id : '1')) history.replaceState(null, '', '#atto/' + c.urn + '/' + (a ? a.id : '1'));
@@ -298,7 +387,7 @@ function vistaCodice(c, a) {
   $('cod-link').innerHTML = `<a href="${esc(linkNormattiva(c, a))}" target="_blank" rel="noopener">apri l’articolo su Normattiva</a>`;
   if (st.vers.length) { mostraVersione(); disegnaVersioni(); if (!st.completo) { st.token = {}; cercaVersioni(c, a, st, st.token); } return; }
   const tok = st.token;
-  chiamaNT(urnArt(c, a)).then(v => {
+  chiamaArt(c, a).then(v => {
     if (st.token !== tok || S.cod !== st || !$('art-testo')) return;
     if (inesistente(v)) { $('art-testo').innerHTML = `<p class="errore">L’articolo ${esc(a.label)} non c’è in questo atto.</p>`; $('art-tit').textContent = 'Art. ' + a.label + ' ' + c.sigla; articoliVicini(); return; }
     st.vers = [Object.assign(v, analizzaArticolo(v.html))]; st.sel = 0; mostraVersione(); disegnaVersioni(); cercaVersioni(c, a, st, tok);
@@ -404,7 +493,7 @@ function riempiLato(el, id) {
   const c = S.atto;
   el.innerHTML = `<div class="a-dir"></div><div class="art-testo"><p>Art. ${esc(etichettaId(id))}</p><p class="hint">Caricamento…</p></div>`;
   el.setAttribute('aria-label', `Art. ${etichettaId(id)} ${c.sigla}: porta al centro`);
-  chiamaNT(urnArt(c, { id })).then(v => {
+  chiamaArt(c, { id }).then(v => {
     if (!el.isConnected || el.classList.contains('centro')) return;
     const t = el.querySelector('.art-testo');
     if (inesistente(v)) { t.innerHTML = `<p>Art. ${esc(etichettaId(id))}</p><p class="hint">Non disponibile.</p>`; return; }
@@ -447,16 +536,18 @@ function altezzaPalco() {
   palco.style.height = (h + 16) + 'px'; palco.style.setProperty('--h', h + 'px');
 }
 async function cercaVersioni(c, a, st, tok) {
+  if (!$('vers-stato')) return;
+  if (c.cr) { st.completo = true; disegnaVersioni(); $('vers-stato').innerHTML = `Qui è mostrato il testo vigente; le versioni precedenti di questo atto si consultano <a href="${esc(linkAttoNT(c.cr))}" target="_blank" rel="noopener">su Normattiva</a>.`; return; }
   $('vers-stato').textContent = 'Ricerca delle versioni precedenti…';
   for (let guardia = 0; guardia < 60; guardia++) {
     const ult = st.vers[st.vers.length - 1], d = dataNT(ult.dal); if (!d) break;
     const prima = new Date(d.getTime() - 864e5); if (prima.getUTCFullYear() < 1860) break;
-    let v; try { v = await chiamaNT(urnArt(c, a, iso(prima))); } catch (err) { if (st.token === tok && S.cod === st) { $('vers-stato').innerHTML = `Ricerca interrotta: ${esc(err.message)}. <button type="button" class="btn b-link b-sm" id="vers-riprova">Riprova</button>`; $('vers-riprova').onclick = () => { st.token = {}; cercaVersioni(c, a, st, st.token); }; } return; }
-    if (st.token !== tok || S.cod !== st) return;
+    let v; try { v = await chiamaArt(c, a, iso(prima)); } catch (err) { if (st.token === tok && S.cod === st) { $('vers-stato').innerHTML = `Ricerca interrotta: ${esc(err.message)}. <button type="button" class="btn b-link b-sm" id="vers-riprova">Riprova</button>`; $('vers-riprova').onclick = () => { st.token = {}; cercaVersioni(c, a, st, st.token); }; } return; }
+    if (st.token !== tok || S.cod !== st || !$('vers-stato')) return;
     if (!v || !dataNT(v.dal) || /NON ANCORA ESISTENTE/i.test(v.html) || v.dal === ult.dal) break;
     st.vers.push(Object.assign(v, analizzaArticolo(v.html))); disegnaVersioni();
   }
-  if (st.token !== tok || S.cod !== st) return;
+  if (st.token !== tok || S.cod !== st || !$('vers-stato')) return;
   st.completo = true; $('vers-stato').textContent = st.vers.length > 1 ? 'Dalla più recente al testo originario.' : 'L’articolo non ha versioni precedenti.'; disegnaVersioni();
   if (st.evid === 'conf') mostraVersione();
 }
@@ -471,7 +562,7 @@ function disegnaVersioni() {
 const sufIdx = suf => suf ? LATINI.indexOf(suf) + 1 : 0;
 const idArt = (n, k) => String(n) + (k ? LATINI[k - 1] : '');
 async function provaArt(c, n, k) {
-  const v = await chiamaNT(urnArt(c, { id: idArt(n, k) })).catch(() => 'errore');
+  const v = await chiamaArt(c, { id: idArt(n, k) }).catch(() => 'errore');
   if (v === 'errore') { (S.cod || {}).viciniIncerti = true; return null; }
   return inesistente(v) ? null : { v };
 }
@@ -537,27 +628,12 @@ function mostraVersione() {
 
 /* ===================== ricerca di parole dentro l'atto aperto =====================
    Normattiva restituisce un articolo per volta: si leggono in ordine, mostrando i risultati man mano. */
-async function cercaNellAtto(q) {
-  if (S.dentro) S.dentro.stop = true;
-  const parole = paroleDi(q);
-  if (!parole.length) { S.dentro = null; disegnaDentro(); if (S.cod && S.cod.vers.length) mostraVersione(); return; }
-  const c = S.atto, d = S.dentro = { q, parole, trovati: [], letti: 0, stop: false, fine: false, urn: c.urn };
-  disegnaDentro();
-  let n = 1, k = 0, vuoti = 0, ultimoDisegno = 0;
-  while (!d.stop && vuoti < 6 && n <= 9999) {
-    const r = await provaArt(c, n, k);
-    if (d.stop || S.dentro !== d) return;
-    if (r) {
-      vuoti = 0; d.letti++;
-      const testo = righePulite(analizzaArticolo(r.v.html).righe).map(x => x.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')).join(' ');
-      const tn = norm(testo);
-      if (parole.every(p => tn.includes(p))) d.trovati.push({ id: idArt(n, k), testo });
-      k++;
-    } else { if (k === 0) vuoti++; n++; k = 0; }
-    if (Date.now() - ultimoDisegno > 400) { disegnaDentro(); ultimoDisegno = Date.now(); }
-  }
-  d.fine = true; disegnaDentro();
-  if (S.cod && S.cod.vers.length) mostraVersione();
+function cercaNellAtto(q) {
+  if (!paroleDi(q).length) { if (S.dentro) S.dentro.stop = true; S.dentro = null; disegnaDentro(); if (S.cod && S.cod.vers.length) mostraVersione(); return; }
+  const d = scansione(S.atto, q, 0); d.limite = 0;
+  if (S.dentro && S.dentro !== d) S.dentro.stop = true;
+  S.dentro = d;
+  disegnaDentro(); avvia(d);
 }
 function anteprimaEv(t, parole) {
   const iv = intervalli(t, parole);
@@ -570,11 +646,12 @@ function disegnaDentro() {
   const d = S.dentro; el.hidden = !d; if (!d) { el.innerHTML = ''; return; }
   const att = S.cod && S.cod.art ? S.cod.art.id : '';
   el.innerHTML = `<div class="card-h"><h2>${svg('i-cerca')}«${esc(d.q)}» in ${esc(S.atto.sigla)}</h2><span class="badge bg-i">${fI(d.trovati.length)} ${d.trovati.length === 1 ? 'articolo' : 'articoli'}</span>
-      <span class="r">${d.fine ? '' : '<button type="button" class="btn b-light b-sm" id="d-ferma">Ferma</button>'}<button type="button" class="btn b-light b-sm" id="d-chiudi" title="Chiudi i risultati">✕</button></span></div>
-    <div class="card-b"><p class="prog">${d.fine ? `Letti tutti i ${fI(d.letti)} articoli dell’atto.` : d.stop ? `Ricerca fermata dopo ${fI(d.letti)} articoli.` : `Lettura degli articoli da Normattiva… ${fI(d.letti)} letti finora.`}</p>
+      <span class="r">${d.fine ? '' : d.corre ? '<button type="button" class="btn b-light b-sm" id="d-ferma">Ferma</button>' : '<button type="button" class="btn b-light b-sm" id="d-continua">Continua</button>'}<button type="button" class="btn b-light b-sm" id="d-chiudi" title="Chiudi i risultati">✕</button></span></div>
+    <div class="card-b"><p class="prog">${d.fine ? `Letti tutti i ${fI(d.letti)} articoli dell’atto.` : !d.corre ? `Ricerca fermata dopo ${fI(d.letti)} articoli.` : `Lettura degli articoli da Normattiva… ${fI(d.letti)} letti finora.`}</p>
     ${d.trovati.length ? `<ul class="ris-l">${d.trovati.map(x => `<li class="cliccabile${x.id === att ? ' att' : ''}" data-id="${esc(x.id)}"><div><b>Art. ${esc(etichettaId(x.id))}</b><p>${anteprimaEv(x.testo, d.parole)}</p></div><button type="button" class="btn b-light b-sm">Apri ›</button></li>`).join('')}</ul>` : d.fine ? '<p class="hint">Nessun articolo contiene tutte le parole cercate.</p>' : ''}</div>`;
   el.querySelectorAll('li[data-id]').forEach(li => li.onclick = () => apriArt(li.dataset.id));
-  if ($('d-ferma')) $('d-ferma').onclick = () => { d.stop = true; d.fine = false; disegnaDentro(); };
+  if ($('d-ferma')) $('d-ferma').onclick = () => { d.stop = true; };
+  if ($('d-continua')) $('d-continua').onclick = () => { d.limite = 0; avvia(d); };
   $('d-chiudi').onclick = () => { d.stop = true; S.dentro = null; $('d-q').value = ''; disegnaDentro(); if (S.cod && S.cod.vers.length) mostraVersione(); };
 }
 
