@@ -490,7 +490,9 @@ const TOOLS = [
     calcola(v) {
       const sc = scagCiv(v); if (!sc) return { errore: 'Inserisci il valore della causa o scegli un valore indeterminabile.' };
       const ph = civMap()[v.comp + '|' + sc] || [], FA = colOpz('parametri_civili', 'fase'), lines = []; let base = 0;
-      ph.forEach(([c, med]) => { const x = (v.fasi || {})[String(c)]; if (!x || !x.on) return; let y = valoreFase(med, x); const dec = c === 40 || c === 80; if (v.conc && dec) y *= 1 + parV('compensi', 'conciliazione', 25) / 100; lines.push([`${FA[c] || 'Fase ' + c} (${etichettaFase(med, x)}${v.conc && dec ? ', +25% conciliazione' : ''})`, y]); base += y; });
+      if (!colOpz('parametri_civili', 'competenza')[v.comp]) return { errore: 'Scegli la competenza.' };
+      if (!ph.length) return { errore: 'La tabella di questa competenza non prevede valori per questo scaglione (il giudice di pace arriva a € 26.000).' };
+      ph.forEach(([c, med]) => { const x = (v.fasi || {})[String(c)]; if (!x || !x.on) return; let y = valoreFase(med, x); const dec = c === 40; if (v.conc && dec) y *= 1 + parV('compensi', 'conciliazione', 25) / 100; lines.push([`${FA[c] || 'Fase ' + c} (${etichettaFase(med, x)}${v.conc && dec ? ', +25% conciliazione' : ''})`, y]); base += y; });
       if (!lines.length) return { errore: 'Seleziona almeno una fase.' };
       const pp1 = parV('compensi', 'civ_parti', 30) / 100, pp2 = parV('compensi', 'civ_parti_oltre', 10) / 100, pa = partiAum(num(v.parti), pp1, pp2), pc = partiAum(num(v.contro), pp1, pp2), b0 = base;
       if (pa > 0) lines.push([`Aumento per più parti assistite (+${Math.round(pa * 100)}%)`, b0 * pa]);

@@ -43,6 +43,8 @@ Certificati: il servizio aggiunge da sé le radici che i Java non recenti non ha
 | `/webapp/strumenti/api/tabelle` e pagina | JSON che inizia con `{"utente":"<nome>"`; in alto a destra «Dati del server» |
 | CAP: Napoli, Via Domenico Fontana 22 · Partita IVA 00484960588 | 80128 · ENI S.p.A. |
 | Imposta di registro, «Conosco gli estremi»: Napoli 3 UT DPNA2, Tribunale di Napoli, sentenza civile 5384/2022 | € 462,75 |
+| Compenso giudiziale civile: «Procedimenti monitori (tab. 8)», € 20.000 · Compenso penale: «GIP / GUP» | una sola voce «Compenso» € 567,00 · fasi € 851, 756, 1.040, 1.418 |
+| Gestione → Tabelle → Parametri forensi civili | nessuna riga con origine «manuale» precedente all’aggiornamento: le tabelle sono state rifatte sul testo della G.U. n. 236/2022 e il servizio sostituisce da sé le righe di default, ma conserva quelle corrette a mano, che vanno ricontrollate |
 | Codici → c.p.c. art. 91 | testo, versioni, tasto «Giurisprudenza» con il numero di massime |
 | Gestione → riquadro «Scaricamenti e aggiornamenti» | tutte le righe «Riuscito» (o «Non ancora» per i servizi mai usati); «Scarica ora» e «Verifica ora» rifanno subito il tentativo |
 
