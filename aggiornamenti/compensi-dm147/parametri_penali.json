@@ -1,0 +1,674 @@
+{
+ "id": "parametri_penali",
+ "titolo": "Parametri forensi penali",
+ "fonte": "D.M. 55/2014, tabella 15, aggiornato dal D.M. 147/2022 (valori medi), in vigore fino ai nuovi parametri previsti dall’art. 11, comma 5, D.Lgs. 216/2026 (art. 93)",
+ "aggiornamento": "manuale",
+ "frequenza": "Ogni due anni, con il decreto del Ministro della giustizia (art. 11, comma 5, D.Lgs. 216/2026)",
+ "strumenti": [
+  "penale"
+ ],
+ "filtro": "procedimento",
+ "colonne": [
+  {
+   "k": "procedimento",
+   "l": "Procedimento",
+   "tipo": "testo",
+   "chiave": true
+  },
+  {
+   "k": "fase",
+   "l": "Fase",
+   "tipo": "scelta",
+   "chiave": true,
+   "opzioni": {
+    "studio": "Fase di studio",
+    "introduttiva": "Fase introduttiva",
+    "istruttoria": "Fase istruttoria / dibattimentale",
+    "decisionale": "Fase decisionale"
+   }
+  },
+  {
+   "k": "medio",
+   "l": "Valore medio",
+   "tipo": "euro"
+  }
+ ],
+ "righe": [
+  {
+   "id": "Tribunale monocratico|studio",
+   "v": {
+    "procedimento": "Tribunale monocratico",
+    "fase": "studio",
+    "medio": 473
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale monocratico|introduttiva",
+   "v": {
+    "procedimento": "Tribunale monocratico",
+    "fase": "introduttiva",
+    "medio": 567
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale monocratico|istruttoria",
+   "v": {
+    "procedimento": "Tribunale monocratico",
+    "fase": "istruttoria",
+    "medio": 1134
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale monocratico|decisionale",
+   "v": {
+    "procedimento": "Tribunale monocratico",
+    "fase": "decisionale",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale collegiale|studio",
+   "v": {
+    "procedimento": "Tribunale collegiale",
+    "fase": "studio",
+    "medio": 473
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale collegiale|introduttiva",
+   "v": {
+    "procedimento": "Tribunale collegiale",
+    "fase": "introduttiva",
+    "medio": 756
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale collegiale|istruttoria",
+   "v": {
+    "procedimento": "Tribunale collegiale",
+    "fase": "istruttoria",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale collegiale|decisionale",
+   "v": {
+    "procedimento": "Tribunale collegiale",
+    "fase": "decisionale",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "GIP / GUP, riti speciali|studio",
+   "v": {
+    "procedimento": "GIP / GUP, riti speciali",
+    "fase": "studio",
+    "medio": 851
+   },
+   "origine": "iniziale",
+   "data": "2026-12-21",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "GIP / GUP, riti speciali|introduttiva",
+   "v": {
+    "procedimento": "GIP / GUP, riti speciali",
+    "fase": "introduttiva",
+    "medio": 756
+   },
+   "origine": "iniziale",
+   "data": "2026-12-21",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "GIP / GUP, riti speciali|istruttoria",
+   "v": {
+    "procedimento": "GIP / GUP, riti speciali",
+    "fase": "istruttoria",
+    "medio": 1040
+   },
+   "origine": "iniziale",
+   "data": "2026-12-21",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "GIP / GUP, riti speciali|decisionale",
+   "v": {
+    "procedimento": "GIP / GUP, riti speciali",
+    "fase": "decisionale",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-12-21",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Indagini preliminari|studio",
+   "v": {
+    "procedimento": "Indagini preliminari",
+    "fase": "studio",
+    "medio": 851
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Indagini preliminari|introduttiva",
+   "v": {
+    "procedimento": "Indagini preliminari",
+    "fase": "introduttiva",
+    "medio": 662
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Indagini preliminari|istruttoria",
+   "v": {
+    "procedimento": "Indagini preliminari",
+    "fase": "istruttoria",
+    "medio": 1040
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Indagini preliminari|decisionale",
+   "v": {
+    "procedimento": "Indagini preliminari",
+    "fase": "decisionale",
+    "medio": 1229
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Indagini difensive|studio",
+   "v": {
+    "procedimento": "Indagini difensive",
+    "fase": "studio",
+    "medio": 851
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Indagini difensive|istruttoria",
+   "v": {
+    "procedimento": "Indagini difensive",
+    "fase": "istruttoria",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Convalida dell’arresto|studio",
+   "v": {
+    "procedimento": "Convalida dell’arresto",
+    "fase": "studio",
+    "medio": 378
+   },
+   "origine": "iniziale",
+   "data": "2026-12-21",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Convalida dell’arresto|istruttoria",
+   "v": {
+    "procedimento": "Convalida dell’arresto",
+    "fase": "istruttoria",
+    "medio": 473
+   },
+   "origine": "iniziale",
+   "data": "2026-12-21",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Convalida dell’arresto|decisionale",
+   "v": {
+    "procedimento": "Convalida dell’arresto",
+    "fase": "decisionale",
+    "medio": 709
+   },
+   "origine": "iniziale",
+   "data": "2026-12-21",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Giudice di pace|studio",
+   "v": {
+    "procedimento": "Giudice di pace",
+    "fase": "studio",
+    "medio": 378
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Giudice di pace|introduttiva",
+   "v": {
+    "procedimento": "Giudice di pace",
+    "fase": "introduttiva",
+    "medio": 473
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Giudice di pace|istruttoria",
+   "v": {
+    "procedimento": "Giudice di pace",
+    "fase": "istruttoria",
+    "medio": 756
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Giudice di pace|decisionale",
+   "v": {
+    "procedimento": "Giudice di pace",
+    "fase": "decisionale",
+    "medio": 662
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di assise|studio",
+   "v": {
+    "procedimento": "Corte di assise",
+    "fase": "studio",
+    "medio": 756
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di assise|introduttiva",
+   "v": {
+    "procedimento": "Corte di assise",
+    "fase": "introduttiva",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di assise|istruttoria",
+   "v": {
+    "procedimento": "Corte di assise",
+    "fase": "istruttoria",
+    "medio": 2363
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di assise|decisionale",
+   "v": {
+    "procedimento": "Corte di assise",
+    "fase": "decisionale",
+    "medio": 2835
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di appello|studio",
+   "v": {
+    "procedimento": "Corte di appello",
+    "fase": "studio",
+    "medio": 473
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di appello|introduttiva",
+   "v": {
+    "procedimento": "Corte di appello",
+    "fase": "introduttiva",
+    "medio": 945
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di appello|istruttoria",
+   "v": {
+    "procedimento": "Corte di appello",
+    "fase": "istruttoria",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di appello|decisionale",
+   "v": {
+    "procedimento": "Corte di appello",
+    "fase": "decisionale",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di assise d'appello|studio",
+   "v": {
+    "procedimento": "Corte di assise d'appello",
+    "fase": "studio",
+    "medio": 756
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di assise d'appello|introduttiva",
+   "v": {
+    "procedimento": "Corte di assise d'appello",
+    "fase": "introduttiva",
+    "medio": 1985
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di assise d'appello|istruttoria",
+   "v": {
+    "procedimento": "Corte di assise d'appello",
+    "fase": "istruttoria",
+    "medio": 2268
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di assise d'appello|decisionale",
+   "v": {
+    "procedimento": "Corte di assise d'appello",
+    "fase": "decisionale",
+    "medio": 2336
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di cassazione|studio",
+   "v": {
+    "procedimento": "Corte di cassazione",
+    "fase": "studio",
+    "medio": 945
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di cassazione|introduttiva",
+   "v": {
+    "procedimento": "Corte di cassazione",
+    "fase": "introduttiva",
+    "medio": 2646
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Corte di cassazione|decisionale",
+   "v": {
+    "procedimento": "Corte di cassazione",
+    "fase": "decisionale",
+    "medio": 2741
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Misure cautelari personali|studio",
+   "v": {
+    "procedimento": "Misure cautelari personali",
+    "fase": "studio",
+    "medio": 378
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Misure cautelari personali|introduttiva",
+   "v": {
+    "procedimento": "Misure cautelari personali",
+    "fase": "introduttiva",
+    "medio": 1229
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Misure cautelari personali|decisionale",
+   "v": {
+    "procedimento": "Misure cautelari personali",
+    "fase": "decisionale",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Misure cautelari reali|studio",
+   "v": {
+    "procedimento": "Misure cautelari reali",
+    "fase": "studio",
+    "medio": 378
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Misure cautelari reali|introduttiva",
+   "v": {
+    "procedimento": "Misure cautelari reali",
+    "fase": "introduttiva",
+    "medio": 1229
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Misure cautelari reali|decisionale",
+   "v": {
+    "procedimento": "Misure cautelari reali",
+    "fase": "decisionale",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale di sorveglianza|studio",
+   "v": {
+    "procedimento": "Tribunale di sorveglianza",
+    "fase": "studio",
+    "medio": 473
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale di sorveglianza|introduttiva",
+   "v": {
+    "procedimento": "Tribunale di sorveglianza",
+    "fase": "introduttiva",
+    "medio": 945
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale di sorveglianza|istruttoria",
+   "v": {
+    "procedimento": "Tribunale di sorveglianza",
+    "fase": "istruttoria",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Tribunale di sorveglianza|decisionale",
+   "v": {
+    "procedimento": "Tribunale di sorveglianza",
+    "fase": "decisionale",
+    "medio": 1418
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Magistrato di sorveglianza|studio",
+   "v": {
+    "procedimento": "Magistrato di sorveglianza",
+    "fase": "studio",
+    "medio": 315
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Magistrato di sorveglianza|introduttiva",
+   "v": {
+    "procedimento": "Magistrato di sorveglianza",
+    "fase": "introduttiva",
+    "medio": 378
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  },
+  {
+   "id": "Magistrato di sorveglianza|decisionale",
+   "v": {
+    "procedimento": "Magistrato di sorveglianza",
+    "fase": "decisionale",
+    "medio": 945
+   },
+   "origine": "iniziale",
+   "data": "2026-11-28",
+   "utente": "dati di default",
+   "nota": ""
+  }
+ ]
+}
